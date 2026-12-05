@@ -251,8 +251,8 @@ export function InvigilatorControls({
     : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#B8CDE6]';
 
   return (
-    <div className={`rounded-2xl border p-4 sm:p-5 shadow-xs space-y-3 ${cardBg}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={`rounded-2xl border p-3 sm:p-3.5 shadow-xs space-y-2.5 ${cardBg}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Left: Primary Timer Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
           {isIdle ? (

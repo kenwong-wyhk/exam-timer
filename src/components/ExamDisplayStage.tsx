@@ -202,7 +202,7 @@ function IndependentCountdownTile({
   return (
     <div
       className={`flex flex-col items-center justify-center rounded-2xl border border-t-4 ${accentBorder} ${
-        projectorMode ? 'px-5 py-2.5 sm:px-7 sm:py-3.5' : 'px-4 py-3 sm:px-5 sm:py-4'
+        projectorMode ? 'px-5 py-2.5 sm:px-7 sm:py-3.5' : 'px-3 py-2.5'
       } ${
         isDark
           ? 'bg-[#001633]/80 border-[#1C4D8C]'
@@ -212,7 +212,7 @@ function IndependentCountdownTile({
       <div className="flex flex-wrap items-center justify-center gap-2 mb-1 w-full">
         <span
           className={`font-bold truncate max-w-full leading-normal py-0.5 ${
-            projectorMode ? 'projector-label' : 'text-sm sm:text-base'
+            projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
           } ${
             boardIndex === 1
               ? isDark
@@ -230,7 +230,7 @@ function IndependentCountdownTile({
             className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
               projectorMode
                 ? 'px-3.5 py-0.5 text-sm sm:text-base lg:text-lg'
-                : 'px-3 py-0.5 text-xs sm:text-sm'
+                : 'px-2.5 py-0.5 text-[11px]'
             } ${statusPill.className}`}
           >
             {statusPill.label}
@@ -248,8 +248,8 @@ function IndependentCountdownTile({
       </div>
 
       <div
-        className={`relative mt-2 w-full overflow-hidden rounded-full ${
-          projectorMode ? 'h-3 sm:h-3.5' : 'h-2'
+        className={`relative w-full overflow-hidden rounded-full ${
+          projectorMode ? 'mt-2 h-3 sm:h-3.5' : 'mt-1.5 h-2'
         } ${isDark ? 'bg-[#002452]' : 'bg-[#DDE7F3]'}`}
       >
         <div
@@ -353,24 +353,24 @@ function ExamBoardCard({
       ? 'board-form-projector-dual'
       : 'board-form-projector-single'
     : isDual
-      ? 'text-2xl sm:text-3xl'
-      : 'text-2xl sm:text-3xl md:text-4xl';
+      ? 'text-base sm:text-lg'
+      : 'text-lg sm:text-xl';
 
   const subjectSizeClass = projectorMode
     ? isDual
       ? 'board-subject-projector-dual'
       : 'board-subject-projector-single'
     : isDual
-      ? 'text-2xl sm:text-3xl md:text-4xl'
-      : 'text-3xl sm:text-4xl md:text-5xl';
+      ? 'text-xl sm:text-2xl'
+      : 'text-2xl sm:text-3xl';
 
   const timeSizeClass = projectorMode
     ? isDual
       ? 'board-time-projector-dual'
       : 'board-time-projector-single'
     : isDual
-      ? 'text-2xl sm:text-3xl md:text-4xl'
-      : 'text-3xl sm:text-4xl md:text-5xl';
+      ? 'text-lg sm:text-xl'
+      : 'text-xl sm:text-2xl';
 
   const endTimeColorClass =
     session.phase === 'FINISHED' ||
@@ -395,7 +395,7 @@ function ExamBoardCard({
           ? isDual
             ? 'h-full px-[2.5vw] py-[2.5vh]'
             : 'h-full px-[4vw] py-[3vh]'
-          : 'px-6 py-5 sm:px-8 sm:py-6'
+          : 'px-4 py-3.5 sm:px-5 sm:py-4'
       } ${
         isDark
           ? 'bg-[#00142E]/92 border-[#1C4D8C]'
@@ -409,7 +409,7 @@ function ExamBoardCard({
             ? isDual
               ? 'gap-[1.8vh] min-h-0'
               : 'gap-[2.2vh] min-h-0'
-            : 'space-y-1.5 sm:space-y-2.5'
+            : 'space-y-1'
         }`}
       >
         <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
@@ -432,7 +432,7 @@ function ExamBoardCard({
           </div>
           <span
             className={`font-semibold tabular-nums ${
-              projectorMode ? 'projector-duration' : 'text-base sm:text-xl'
+              projectorMode ? 'projector-duration' : 'text-xs sm:text-sm'
             } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
           >
             · {exam.duration} min
@@ -447,8 +447,8 @@ function ExamBoardCard({
         </div>
 
         <div
-          className={`font-bold break-words pb-1 ${
-            projectorMode ? '' : 'leading-normal'
+          className={`font-bold break-words ${
+            projectorMode ? 'pb-1' : 'leading-normal pb-0.5'
           } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
           title={exam.subject}
         >
@@ -458,13 +458,13 @@ function ExamBoardCard({
         <div
           data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
           className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
-            projectorMode ? 'pt-[0.5vh]' : 'pt-1'
+            projectorMode ? 'pt-[0.5vh]' : 'pt-0.5'
           } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
         >
           {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
             <span
               className={`font-sans font-semibold uppercase tracking-wider ${
-                projectorMode ? 'projector-label' : 'text-sm sm:text-base'
+                projectorMode ? 'projector-label' : 'text-xs'
               } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
             >
               {isChinese ? '預定' : 'Scheduled'}
@@ -544,7 +544,9 @@ export function ExamDisplayStage({
     ? hasIndependentCountdowns
       ? 'clock-projector-dual-split'
       : 'clock-projector'
-    : 'clock-hero';
+    : hasIndependentCountdowns
+      ? 'clock-hero-dual-split'
+      : 'clock-hero';
 
   const countdownHeading =
     session.phase === 'IDLE'
@@ -575,7 +577,7 @@ export function ExamDisplayStage({
       className={`relative overflow-hidden flex flex-col ${
         projectorMode
           ? 'h-screen h-dvh w-full px-[3vw] py-[2.5vh] gap-[2.5vh]'
-          : 'justify-between rounded-2xl border px-6 py-6 sm:px-10 sm:py-8 shadow-sm'
+          : 'justify-between rounded-2xl border px-5 py-4 sm:px-6 sm:py-5 shadow-xs'
       } ${
         isDark
           ? projectorMode
@@ -632,130 +634,249 @@ export function ExamDisplayStage({
         className={
           projectorMode
             ? 'flex-1 basis-1/2 min-h-0 flex flex-col items-center justify-center w-full'
-            : 'my-auto flex flex-col items-center justify-center py-2 sm:py-4'
+            : 'flex flex-col items-center justify-center w-full'
         }
       >
-        {/* ROW 1: REAL TIME */}
-        <div className="text-center">
-          <div
-            className={`font-semibold uppercase tracking-[0.22em] ${
-              projectorMode ? 'projector-label mb-0.5' : 'text-sm sm:text-base mb-1'
-            } ${isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'}`}
-          >
-            {isChinese ? '現時時間' : 'Current Time'}
-          </div>
-          <div
-            data-testid="wall-clock"
-            className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
-              isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
-            }`}
-          >
-            {wallClockText}
-          </div>
-        </div>
-
-        {/* ROW 2A: SHARED REMAINING TIME (Single Mode or Dual Same-Duration Mode) */}
-        {!hasIndependentCountdowns && (
-          <div
-            className={`flex flex-col items-center w-full ${
-              projectorMode
-                ? 'mt-[1.4vh] max-w-6xl'
-                : 'mt-4 sm:mt-6 max-w-4xl'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
-              <span
-                className={`font-semibold uppercase tracking-[0.22em] ${
-                  projectorMode ? 'projector-label' : 'text-sm sm:text-base'
-                } ${isDark ? 'text-[#8AB4E8]' : 'text-slate-600'}`}
-              >
-                {countdownHeading}
-              </span>
-              {statusPill && (
-                <span
-                  data-testid="status-pill"
-                  className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
-                    projectorMode
-                      ? 'px-4 py-0.5 projector-label'
-                      : 'px-3 py-0.5 text-xs sm:text-sm'
-                  } ${statusPill.className}`}
-                >
-                  {statusPill.label}
-                </span>
-              )}
-            </div>
-
-            <div
-              data-testid="main-countdown"
-              className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 ${
-                projectorMode ? 'countdown-projector' : 'countdown-hero'
-              } ${countdownColorClass}`}
-            >
-              {countdownText}
-            </div>
-
-            {/* Ultra-clean Progress Bar */}
-            <div className={projectorMode ? 'mt-[1.6vh] w-full' : 'mt-4 sm:mt-5 w-full'}>
+        {projectorMode ? (
+          <>
+            {/* ROW 1: REAL TIME */}
+            <div className="text-center">
               <div
-                className={`relative w-full overflow-hidden rounded-full ${
-                  projectorMode ? 'h-3.5 sm:h-4' : 'h-2.5 sm:h-3'
-                } ${isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'}`}
+                className={`font-semibold uppercase tracking-[0.22em] projector-label mb-0.5 ${
+                  isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
+                }`}
               >
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
-                  style={{ width: `${metrics.progressPercent}%` }}
-                />
-                {marker15Pct !== null && (
-                  <div
-                    title="15 minutes remaining"
-                    className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
-                      isDark ? 'ring-black/40' : 'ring-white/80'
-                    }`}
-                    style={{ left: `${marker15Pct}%` }}
-                  />
-                )}
-                {marker5Pct !== null && (
-                  <div
-                    title="5 minutes remaining"
-                    className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
-                      isDark ? 'ring-black/40' : 'ring-white/80'
-                    }`}
-                    style={{ left: `${marker5Pct}%` }}
-                  />
-                )}
+                {isChinese ? '現時時間' : 'Current Time'}
+              </div>
+              <div
+                data-testid="wall-clock"
+                className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
+                  isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
+                }`}
+              >
+                {wallClockText}
               </div>
             </div>
-          </div>
-        )}
 
-        {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (kept inside Top 50% right above Exam Info!) */}
-        {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
-          <div
-            className={`grid grid-cols-1 md:grid-cols-2 w-full ${
-              projectorMode
-                ? 'mt-[1.5vh] gap-[2vw]'
-                : 'mt-4 sm:mt-5 gap-4 sm:gap-6'
-            }`}
-          >
-            <IndependentCountdownTile
-              exam={exam}
-              session={session}
-              nowMs={nowMs}
-              isDark={isDark}
-              projectorMode={projectorMode}
-              boardIndex={1}
-              isChinese={isChinese}
-            />
-            <IndependentCountdownTile
-              exam={secondaryExam}
-              session={secondarySession}
-              nowMs={nowMs}
-              isDark={isDark}
-              projectorMode={projectorMode}
-              boardIndex={2}
-              isChinese={isBoard2Chinese}
-            />
-          </div>
+            {/* ROW 2A: SHARED REMAINING TIME (Single Mode or Dual Same-Duration Mode) */}
+            {!hasIndependentCountdowns && (
+              <div className="flex flex-col items-center w-full mt-[1.4vh] max-w-6xl">
+                <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
+                  <span
+                    className={`font-semibold uppercase tracking-[0.22em] projector-label ${
+                      isDark ? 'text-[#8AB4E8]' : 'text-slate-600'
+                    }`}
+                  >
+                    {countdownHeading}
+                  </span>
+                  {statusPill && (
+                    <span
+                      data-testid="status-pill"
+                      className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-4 py-0.5 projector-label ${statusPill.className}`}
+                    >
+                      {statusPill.label}
+                    </span>
+                  )}
+                </div>
+
+                <div
+                  data-testid="main-countdown"
+                  className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 countdown-projector ${countdownColorClass}`}
+                >
+                  {countdownText}
+                </div>
+
+                {/* Ultra-clean Progress Bar */}
+                <div className="mt-[1.6vh] w-full">
+                  <div
+                    className={`relative w-full overflow-hidden rounded-full h-3.5 sm:h-4 ${
+                      isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
+                    }`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
+                      style={{ width: `${metrics.progressPercent}%` }}
+                    />
+                    {marker15Pct !== null && (
+                      <div
+                        title="15 minutes remaining"
+                        className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
+                          isDark ? 'ring-black/40' : 'ring-white/80'
+                        }`}
+                        style={{ left: `${marker15Pct}%` }}
+                      />
+                    )}
+                    {marker5Pct !== null && (
+                      <div
+                        title="5 minutes remaining"
+                        className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
+                          isDark ? 'ring-black/40' : 'ring-white/80'
+                        }`}
+                        style={{ left: `${marker5Pct}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (kept inside Top 50% right above Exam Info!) */}
+            {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
+              <div className="grid grid-cols-1 md:grid-cols-2 w-full mt-[1.5vh] gap-[2vw]">
+                <IndependentCountdownTile
+                  exam={exam}
+                  session={session}
+                  nowMs={nowMs}
+                  isDark={isDark}
+                  projectorMode={projectorMode}
+                  boardIndex={1}
+                  isChinese={isChinese}
+                />
+                <IndependentCountdownTile
+                  exam={secondaryExam}
+                  session={secondarySession}
+                  nowMs={nowMs}
+                  isDark={isDark}
+                  projectorMode={projectorMode}
+                  boardIndex={2}
+                  isChinese={isBoard2Chinese}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Compact Invigilator Console Top: Shared Remaining vs Independent Dual Countdowns */}
+            {!hasIndependentCountdowns ? (
+              <div className="w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-3 sm:gap-5 w-full">
+                  <div
+                    className={`flex flex-col items-center justify-center text-center sm:border-r sm:pr-5 ${
+                      isDark ? 'sm:border-[#1C4D8C]' : 'sm:border-[#D5E1EF]'
+                    }`}
+                  >
+                    <div
+                      className={`text-xs font-semibold uppercase tracking-[0.2em] mb-1 ${
+                        isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
+                      }`}
+                    >
+                      {isChinese ? '現時時間' : 'Current Time'}
+                    </div>
+                    <div
+                      data-testid="wall-clock"
+                      className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
+                        isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
+                      }`}
+                    >
+                      {wallClockText}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+                      <span
+                        className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                          isDark ? 'text-[#8AB4E8]' : 'text-slate-600'
+                        }`}
+                      >
+                        {countdownHeading}
+                      </span>
+                      {statusPill && (
+                        <span
+                          data-testid="status-pill"
+                          className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
+                        >
+                          {statusPill.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      data-testid="main-countdown"
+                      className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 countdown-hero ${countdownColorClass}`}
+                    >
+                      {countdownText}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Full-width Compact Progress Bar */}
+                <div className="mt-3.5 w-full">
+                  <div
+                    className={`relative w-full overflow-hidden rounded-full h-2.5 ${
+                      isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
+                    }`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
+                      style={{ width: `${metrics.progressPercent}%` }}
+                    />
+                    {marker15Pct !== null && (
+                      <div
+                        title="15 minutes remaining"
+                        className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
+                          isDark ? 'ring-black/40' : 'ring-white/80'
+                        }`}
+                        style={{ left: `${marker15Pct}%` }}
+                      />
+                    )}
+                    {marker5Pct !== null && (
+                      <div
+                        title="5 minutes remaining"
+                        className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
+                          isDark ? 'ring-black/40' : 'ring-white/80'
+                        }`}
+                        style={{ left: `${marker5Pct}%` }}
+                      />
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 mb-2.5">
+                  <span
+                    className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                      isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
+                    }`}
+                  >
+                    {isChinese ? '現時時間' : 'Current Time'}
+                  </span>
+                  <div
+                    data-testid="wall-clock"
+                    className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
+                      isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
+                    }`}
+                  >
+                    {wallClockText}
+                  </div>
+                </div>
+
+                {exam && secondaryExam && secondarySession && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 w-full gap-3">
+                    <IndependentCountdownTile
+                      exam={exam}
+                      session={session}
+                      nowMs={nowMs}
+                      isDark={isDark}
+                      projectorMode={projectorMode}
+                      boardIndex={1}
+                      isChinese={isChinese}
+                    />
+                    <IndependentCountdownTile
+                      exam={secondaryExam}
+                      session={secondarySession}
+                      nowMs={nowMs}
+                      isDark={isDark}
+                      projectorMode={projectorMode}
+                      boardIndex={2}
+                      isChinese={isBoard2Chinese}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+          </>
         )}
       </div>
 
@@ -767,10 +888,10 @@ export function ExamDisplayStage({
             ? `flex-1 basis-1/2 min-h-0 grid w-full ${
                 dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
               }`
-            : `mt-4 sm:mt-6 grid gap-4 sm:gap-6 ${
+            : `mt-3.5 grid gap-3 ${
                 dualMode
                   ? 'grid-cols-1 md:grid-cols-2'
-                  : 'grid-cols-1 max-w-4xl w-full mx-auto'
+                  : 'grid-cols-1 w-full'
               }`
         }`}
       >

@@ -105,7 +105,10 @@ import {
   InvigilatorControls,
   type AdjustTarget,
 } from './components/InvigilatorControls';
-import { CueTimelinePanel } from './components/CueTimelinePanel';
+import {
+  CueTimelinePanel,
+  InvigilatorRemindersStrip,
+} from './components/CueTimelinePanel';
 import { VenueSchedulePanel } from './components/VenueSchedulePanel';
 import { ConfirmModal } from './components/ConfirmModal';
 import { SetupModal, type SetupTabId } from './components/SetupModal';
@@ -256,7 +259,6 @@ function ExamTimerConsole() {
     () => INITIAL_ANNOUNCEMENT_STATE,
   );
   const [extensionNotice, setExtensionNotice] = useState<ExtensionNotice | null>(null);
-  const [isCuePanelCollapsed, setIsCuePanelCollapsed] = useState(false);
   const [isProjectorFullscreen, setIsProjectorFullscreen] = useState(false);
   const [fsControlsVisible, setFsControlsVisible] = useState(false);
   const fsHideTimerRef = useRef<number | null>(null);
@@ -2375,7 +2377,7 @@ function ExamTimerConsole() {
       </header>
 
       {/* Main Content Container */}
-      <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-3 px-4 py-3.5 sm:px-6 sm:py-4">
         {/* Recovered Live Session Notice (Invigilator-only) */}
         {recoveredNotice && (
           <div
@@ -2589,264 +2591,278 @@ function ExamTimerConsole() {
           />
         )}
 
-        {/* Primary Display Stage (Real Time + Remaining Time + 1 or 2 Exam Boards) */}
-        <ExamDisplayStage
-          exam={activeExam}
-          session={session}
-          dualMode={dualMode}
-          secondaryExam={secondaryExam}
-          secondarySession={dualMode ? session2 : null}
-          nowMs={virtualNowMs}
-          announcement={announcement}
-          theme={appData.preferences.theme}
-          clockFormat={appData.preferences.clockFormat}
-          resolvedLanguage={resolvedLanguage}
-          secondaryResolvedLanguage={dualMode ? resolvedSecondaryLanguage : undefined}
-          extensionNotice={extensionNotice}
-          showAnnouncementCaptions={appData.preferences.showAnnouncementCaptions}
-          projectorMode={false}
-          studentOnly={false}
-          onSkipPause={() => announcementController.skipCurrentPause()}
-          onPauseResumeSpeech={() => {
-            if (announcement.isPaused) announcementController.resumeSpeech();
-            else announcementController.pauseSpeech();
-          }}
-          onStopCurrentSpeaking={() => announcementController.stopCurrent()}
-          onStopSpeaking={() => announcementController.stopAll()}
-        />
+        {/* Two-Column Zero-Scroll Invigilator Cockpit */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_344px] gap-4 items-start">
+          <div className="min-w-0 space-y-3">
+            {/* Primary Display Stage (Real Time + Remaining Time + 1 or 2 Exam Boards) */}
+            <ExamDisplayStage
+              exam={activeExam}
+              session={session}
+              dualMode={dualMode}
+              secondaryExam={secondaryExam}
+              secondarySession={dualMode ? session2 : null}
+              nowMs={virtualNowMs}
+              announcement={announcement}
+              theme={appData.preferences.theme}
+              clockFormat={appData.preferences.clockFormat}
+              resolvedLanguage={resolvedLanguage}
+              secondaryResolvedLanguage={dualMode ? resolvedSecondaryLanguage : undefined}
+              extensionNotice={extensionNotice}
+              showAnnouncementCaptions={appData.preferences.showAnnouncementCaptions}
+              projectorMode={false}
+              studentOnly={false}
+              onSkipPause={() => announcementController.skipCurrentPause()}
+              onPauseResumeSpeech={() => {
+                if (announcement.isPaused) announcementController.resumeSpeech();
+                else announcementController.pauseSpeech();
+              }}
+              onStopCurrentSpeaking={() => announcementController.stopCurrent()}
+              onStopSpeaking={() => announcementController.stopAll()}
+            />
 
-        {/* Invigilator-Only Live "Now Speaking" Transport Bar (visible even when captions are OFF) */}
-        {showNowSpeakingBar && (
-          <div
-            data-testid="now-speaking-bar"
-            className={`relative overflow-hidden rounded-xl border px-4 py-2.5 shadow-xs ${
-              isDark
-                ? 'bg-[#00285C] border-[#EFBD2D]/80 text-white'
-                : 'bg-[#EBF2FA] border-[#004898] text-[#00326E]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {/* 3-Bar Equalizer Indicator (static when paused or chiming) */}
-                <div className="flex items-end gap-0.5 h-3.5 shrink-0" aria-hidden="true">
-                  {[0, 1, 2].map((bar) => (
-                    <span
-                      key={bar}
-                      className={`w-1 rounded-full ${
-                        isDark ? 'bg-[#EFBD2D]' : 'bg-[#004898]'
-                      } ${
-                        !announcement.isPaused && !announcement.isChimePlaying
-                          ? 'h-full animate-audio-bar'
-                          : 'h-1.5 opacity-60'
-                      }`}
-                      style={
-                        !announcement.isPaused && !announcement.isChimePlaying
-                          ? { animationDelay: `${bar * 160}ms` }
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-
-                {announcement.targetSubject && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${
-                      isDark ? 'bg-[#EFBD2D] text-[#001836]' : 'bg-[#D7000F] text-white'
-                    }`}
-                  >
-                    {announcement.targetSubject}
-                  </span>
-                )}
-
-                <span className="text-xs sm:text-sm font-bold truncate">
-                  {announcement.activeLabel || 'Announcement'}
-                </span>
-
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                    announcement.isPaused
-                      ? 'bg-amber-500 text-slate-950'
-                      : announcement.pauseRemainingSec > 0
-                        ? isDark
-                          ? 'bg-[#EFBD2D]/25 text-[#FCE28A] border border-[#EFBD2D]'
-                          : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
-                        : isDark
-                          ? 'bg-white/15 text-[#FCE28A]'
-                          : 'bg-[#004898]/15 text-[#004898]'
-                  }`}
-                >
-                  {announcement.isChimePlaying
-                    ? 'Chime...'
-                    : announcement.isPaused
-                      ? 'Paused'
-                      : announcement.pauseRemainingSec > 0
-                        ? `Pause: ${Math.ceil(announcement.pauseRemainingSec)}s`
-                        : 'Speaking'}
-                </span>
-
-                {announcement.queuedCueIds.length > 0 && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isDark ? 'bg-white/15 text-white' : 'bg-[#004898]/15 text-[#004898]'
-                    }`}
-                  >
-                    +{announcement.queuedCueIds.length} queued
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {announcement.pauseRemainingSec > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => announcementController.skipCurrentPause()}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                      isDark
-                        ? 'bg-[#EFBD2D] text-[#001836] hover:bg-[#F6D365]'
-                        : 'bg-[#C59436] text-white hover:bg-[#AE7E24]'
-                    }`}
-                  >
-                    <SkipForward className="h-3.5 w-3.5" />
-                    Skip Pause
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (announcement.isPaused) announcementController.resumeSpeech();
-                    else announcementController.pauseSpeech();
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                    isDark
-                      ? 'bg-white/15 text-white hover:bg-white/25'
-                      : 'bg-[#004898]/15 text-[#004898] hover:bg-[#004898]/25'
-                  }`}
-                >
-                  {announcement.isPaused ? (
-                    <>
-                      <Play className="h-3 w-3 fill-current" />
-                      Resume
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-3 w-3" />
-                      Pause
-                    </>
-                  )}
-                </button>
-                {announcement.queuedCueIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => announcementController.stopCurrent()}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition cursor-pointer ${
-                      isDark
-                        ? 'bg-[#001E44] text-white hover:bg-[#00316B] border-white/25'
-                        : 'bg-white text-[#004898] hover:bg-[#E1ECF8] border-[#004898]/35'
-                    }`}
-                  >
-                    <SkipForward className="h-3 w-3" />
-                    Skip Current
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => announcementController.stopAll()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#D7000F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#B8000D] transition cursor-pointer"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  Stop
-                </button>
-              </div>
-            </div>
-
-            {announcement.pauseRemainingSec > 0 && announcement.pauseTotalSec > 0 && (
+            {/* Invigilator-Only Live "Now Speaking" Transport Bar (visible even when captions are OFF) */}
+            {showNowSpeakingBar && (
               <div
-                className={`mt-2 h-1 w-full overflow-hidden rounded-full ${
-                  isDark ? 'bg-[#001430]' : 'bg-[#D0DCEB]'
+                data-testid="now-speaking-bar"
+                className={`relative overflow-hidden rounded-xl border px-4 py-2.5 shadow-xs ${
+                  isDark
+                    ? 'bg-[#00285C] border-[#EFBD2D]/80 text-white'
+                    : 'bg-[#EBF2FA] border-[#004898] text-[#00326E]'
                 }`}
               >
-                <div
-                  className="h-full bg-[#EFBD2D] transition-all duration-200"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        ((announcement.pauseTotalSec - announcement.pauseRemainingSec) /
-                          announcement.pauseTotalSec) *
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {/* 3-Bar Equalizer Indicator (static when paused or chiming) */}
+                    <div className="flex items-end gap-0.5 h-3.5 shrink-0" aria-hidden="true">
+                      {[0, 1, 2].map((bar) => (
+                        <span
+                          key={bar}
+                          className={`w-1 rounded-full ${
+                            isDark ? 'bg-[#EFBD2D]' : 'bg-[#004898]'
+                          } ${
+                            !announcement.isPaused && !announcement.isChimePlaying
+                              ? 'h-full animate-audio-bar'
+                              : 'h-1.5 opacity-60'
+                          }`}
+                          style={
+                            !announcement.isPaused && !announcement.isChimePlaying
+                              ? { animationDelay: `${bar * 160}ms` }
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+
+                    {announcement.targetSubject && (
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wide ${
+                          isDark ? 'bg-[#EFBD2D] text-[#001836]' : 'bg-[#D7000F] text-white'
+                        }`}
+                      >
+                        {announcement.targetSubject}
+                      </span>
+                    )}
+
+                    <span className="text-xs sm:text-sm font-bold truncate">
+                      {announcement.activeLabel || 'Announcement'}
+                    </span>
+
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                        announcement.isPaused
+                          ? 'bg-amber-500 text-slate-950'
+                          : announcement.pauseRemainingSec > 0
+                            ? isDark
+                              ? 'bg-[#EFBD2D]/25 text-[#FCE28A] border border-[#EFBD2D]'
+                              : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
+                            : isDark
+                              ? 'bg-white/15 text-[#FCE28A]'
+                              : 'bg-[#004898]/15 text-[#004898]'
+                      }`}
+                    >
+                      {announcement.isChimePlaying
+                        ? 'Chime...'
+                        : announcement.isPaused
+                          ? 'Paused'
+                          : announcement.pauseRemainingSec > 0
+                            ? `Pause: ${Math.ceil(announcement.pauseRemainingSec)}s`
+                            : 'Speaking'}
+                    </span>
+
+                    {announcement.queuedCueIds.length > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          isDark ? 'bg-white/15 text-white' : 'bg-[#004898]/15 text-[#004898]'
+                        }`}
+                      >
+                        +{announcement.queuedCueIds.length} queued
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {announcement.pauseRemainingSec > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => announcementController.skipCurrentPause()}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                          isDark
+                            ? 'bg-[#EFBD2D] text-[#001836] hover:bg-[#F6D365]'
+                            : 'bg-[#C59436] text-white hover:bg-[#AE7E24]'
+                        }`}
+                      >
+                        <SkipForward className="h-3.5 w-3.5" />
+                        Skip Pause
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (announcement.isPaused) announcementController.resumeSpeech();
+                        else announcementController.pauseSpeech();
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                        isDark
+                          ? 'bg-white/15 text-white hover:bg-white/25'
+                          : 'bg-[#004898]/15 text-[#004898] hover:bg-[#004898]/25'
+                      }`}
+                    >
+                      {announcement.isPaused ? (
+                        <>
+                          <Play className="h-3 w-3 fill-current" />
+                          Resume
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="h-3 w-3" />
+                          Pause
+                        </>
+                      )}
+                    </button>
+                    {announcement.queuedCueIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => announcementController.stopCurrent()}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition cursor-pointer ${
+                          isDark
+                            ? 'bg-[#001E44] text-white hover:bg-[#00316B] border-white/25'
+                            : 'bg-white text-[#004898] hover:bg-[#E1ECF8] border-[#004898]/35'
+                        }`}
+                      >
+                        <SkipForward className="h-3 w-3" />
+                        Skip Current
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => announcementController.stopAll()}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#D7000F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#B8000D] transition cursor-pointer"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      Stop
+                    </button>
+                  </div>
+                </div>
+
+                {announcement.pauseRemainingSec > 0 && announcement.pauseTotalSec > 0 && (
+                  <div
+                    className={`mt-2 h-1 w-full overflow-hidden rounded-full ${
+                      isDark ? 'bg-[#001430]' : 'bg-[#D0DCEB]'
+                    }`}
+                  >
+                    <div
+                      className="h-full bg-[#EFBD2D] transition-all duration-200"
+                      style={{
+                        width: `${Math.min(
                           100,
-                      ),
-                    )}%`,
-                  }}
-                />
+                          Math.max(
+                            0,
+                            ((announcement.pauseTotalSec - announcement.pauseRemainingSec) /
+                              announcement.pauseTotalSec) *
+                              100,
+                          ),
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Invigilator Controls */}
+            <InvigilatorControls
+              exam={activeExam}
+              session={session}
+              dualMode={dualMode}
+              secondaryExam={secondaryExam}
+              secondarySession={dualMode ? session2 : null}
+              adjustTarget={adjustTarget}
+              nowMs={virtualNowMs}
+              theme={appData.preferences.theme}
+              clockFormat={appData.preferences.clockFormat}
+              hasPreCues={hasPreCues}
+              isPopupOpen={isPopupOpen}
+              onSetAdjustTarget={setAdjustTarget}
+              onStartNow={handleStartNow}
+              onStartFromPreExam={handleStartFromPreExam}
+              onArmPreExam={handleArmPreExam}
+              onPauseResume={handlePauseResume}
+              onAdjustMinutes={handleAdjustMinutes}
+              onRequestReset={() => setShowResetConfirm(true)}
+              onEnterFullscreen={handleEnterFullscreen}
+              onOpenProjectorWindow={handleOpenProjectorWindow}
+            />
+
+            {appData.preferences.showInvigilatorReminders && (
+              <InvigilatorRemindersStrip
+                exam={activeExam}
+                session={session}
+                dualMode={dualMode}
+                secondaryExam={secondaryExam}
+                secondarySession={dualMode ? session2 : null}
+                nowMs={virtualNowMs}
+                theme={appData.preferences.theme}
+                emergencyContact={appData.preferences.emergencyContact}
+              />
+            )}
           </div>
-        )}
 
-        {/* Invigilator Controls */}
-        <InvigilatorControls
-          exam={activeExam}
-          session={session}
-          dualMode={dualMode}
-          secondaryExam={secondaryExam}
-          secondarySession={dualMode ? session2 : null}
-          adjustTarget={adjustTarget}
-          nowMs={virtualNowMs}
-          theme={appData.preferences.theme}
-          clockFormat={appData.preferences.clockFormat}
-          hasPreCues={hasPreCues}
-          isPopupOpen={isPopupOpen}
-          onSetAdjustTarget={setAdjustTarget}
-          onStartNow={handleStartNow}
-          onStartFromPreExam={handleStartFromPreExam}
-          onArmPreExam={handleArmPreExam}
-          onPauseResume={handlePauseResume}
-          onAdjustMinutes={handleAdjustMinutes}
-          onRequestReset={() => setShowResetConfirm(true)}
-          onEnterFullscreen={handleEnterFullscreen}
-          onOpenProjectorWindow={handleOpenProjectorWindow}
-        />
-
-        {/* Compact Play/Pause Announcement Cues Panel (Zero script clutter on main screen!) */}
-        <CueTimelinePanel
-          exam={activeExam}
-          cues={parsedScript.cues}
-          session={session}
-          dualMode={dualMode}
-          secondaryExam={secondaryExam}
-          secondaryCues={parsedSecondaryScript.cues}
-          secondarySession={dualMode ? session2 : null}
-          secondaryResolvedLanguage={resolvedSecondaryLanguage}
-          nowMs={virtualNowMs}
-          announcement={announcement}
-          resolvedLanguage={resolvedLanguage}
-          clockFormat={appData.preferences.clockFormat}
-          theme={appData.preferences.theme}
-          isCollapsed={isCuePanelCollapsed}
-          isMuted={appData.voiceSettings.muted}
-          onUnmute={() =>
-            handleUpdateVoiceSettings({
-              ...appData.voiceSettings,
-              muted: false,
-            })
-          }
-          nextPendingTimedCue={nextPendingTimedCue}
-          onToggleCollapse={() => setIsCuePanelCollapsed((v) => !v)}
-          onSpeakCueNow={handleSpeakCueNow}
-          onPauseResumeSpeech={() => {
-            if (announcement.isPaused) announcementController.resumeSpeech();
-            else announcementController.pauseSpeech();
-          }}
-          onSkipPause={() => announcementController.skipCurrentPause()}
-          onStopSpeech={() => announcementController.stopAll()}
-          onOpenScriptsSettings={() => {
-            setSetupInitialTab('scripts');
-            setSetupModalOpen(true);
-          }}
-          showInvigilatorReminders={appData.preferences.showInvigilatorReminders}
-          emergencyContact={appData.preferences.emergencyContact}
-        />
+          {/* Right-Hand Compact Announcements Sidebar (Zero-scroll 1-click Play/Pause/Stop) */}
+          <aside className="min-w-0 lg:sticky lg:top-[70px]">
+            <CueTimelinePanel
+              exam={activeExam}
+              cues={parsedScript.cues}
+              session={session}
+              dualMode={dualMode}
+              secondaryExam={secondaryExam}
+              secondaryCues={parsedSecondaryScript.cues}
+              secondarySession={dualMode ? session2 : null}
+              secondaryResolvedLanguage={resolvedSecondaryLanguage}
+              announcement={announcement}
+              resolvedLanguage={resolvedLanguage}
+              clockFormat={appData.preferences.clockFormat}
+              theme={appData.preferences.theme}
+              isMuted={appData.voiceSettings.muted}
+              onUnmute={() =>
+                handleUpdateVoiceSettings({
+                  ...appData.voiceSettings,
+                  muted: false,
+                })
+              }
+              onSpeakCueNow={handleSpeakCueNow}
+              onPauseResumeSpeech={() => {
+                if (announcement.isPaused) announcementController.resumeSpeech();
+                else announcementController.pauseSpeech();
+              }}
+              onSkipPause={() => announcementController.skipCurrentPause()}
+              onStopSpeech={() => announcementController.stopAll()}
+              onOpenScriptsSettings={() => {
+                setSetupInitialTab('scripts');
+                setSetupModalOpen(true);
+              }}
+            />
+          </aside>
+        </div>
       </main>
 
       {/* Setup & Configuration Modal */}

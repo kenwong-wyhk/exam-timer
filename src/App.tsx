@@ -62,9 +62,11 @@ import {
   fetchHostedExamConfig,
   isConfigNewer,
   loadAppData,
+  loadDeviceVenue,
   loadLiveSession,
   mergeHostedConfigUpdate,
   saveAppData,
+  saveDeviceVenue,
   saveLiveSession,
 } from './lib/storage';
 import {
@@ -89,6 +91,13 @@ import {
   formatDocumentTitle,
   getLocalIsoDate,
 } from './lib/uxHelpers';
+import {
+  buildVenueSessionsForDay,
+  extractVenueGroups,
+  findNextDateForVenue,
+  pickRecommendedSessionForTime,
+  type VenueExamSession,
+} from './lib/venueUtils';
 import { useVoices } from './hooks/useVoices';
 import { useWakeLock } from './hooks/useWakeLock';
 import { ExamDisplayStage } from './components/ExamDisplayStage';
@@ -97,6 +106,7 @@ import {
   type AdjustTarget,
 } from './components/InvigilatorControls';
 import { CueTimelinePanel } from './components/CueTimelinePanel';
+import { VenueSchedulePanel } from './components/VenueSchedulePanel';
 import { ConfirmModal } from './components/ConfirmModal';
 import { SetupModal, type SetupTabId } from './components/SetupModal';
 import { ProjectorWindowView } from './components/ProjectorWindowView';
@@ -139,11 +149,43 @@ function ExamTimerConsole() {
         (live.session.phase !== 'IDLE' ||
           (live.dualMode && live.session2.phase !== 'IDLE')),
     );
+
+    const bootNowMs = Date.now();
+    const bootTodayIso = getLocalIsoDate(bootNowMs);
+    const allDates = Array.from(
+      new Set(
+        data.exams
+          .map((e) => e.examDate)
+          .filter((d): d is string => Boolean(d)),
+      ),
+    ).sort();
+
+    const groups = extractVenueGroups(data.exams);
+    const allVenues = groups.flatMap((g) => g.venues);
+    const rawSavedVenue = loadDeviceVenue();
+    const matchedVenue = rawSavedVenue
+      ? (allVenues.find((v) => v.toLowerCase() === rawSavedVenue.toLowerCase()) ?? null)
+      : null;
+
+    const selectionMode: 'venue' | 'form' = allVenues.length > 0 ? 'venue' : 'form';
+
+    const initialVenueDate = (() => {
+      if (allDates.includes(bootTodayIso)) return bootTodayIso;
+      if (matchedVenue) {
+        const nextForVenue = findNextDateForVenue(data.exams, matchedVenue, bootTodayIso);
+        if (nextForVenue) return nextForVenue;
+        const firstForVenue = findNextDateForVenue(data.exams, matchedVenue, '');
+        if (firstForVenue) return firstForVenue;
+      }
+      return allDates.find((d) => d >= bootTodayIso) ?? allDates[0] ?? bootTodayIso;
+    })();
+
     if (hasRecoverable && live) {
       const nextSelected =
         live.session.examId && data.exams.some((e) => e.id === live.session.examId)
           ? live.session.examId
           : data.selectedExamId;
+      const recoveredExam = data.exams.find((e) => e.id === nextSelected) ?? null;
       return {
         data: { ...data, selectedExamId: nextSelected },
         session: live.session,
@@ -152,8 +194,40 @@ function ExamTimerConsole() {
         secondaryExamId: live.secondaryExamId,
         adjustTarget: live.adjustTarget,
         recovered: true,
+        selectedVenue: matchedVenue,
+        selectionMode,
+        initialVenueDate: recoveredExam?.examDate || initialVenueDate,
       };
     }
+
+    // Returning venue laptop with no active/recovered exam: zero-click load of current/next session
+    if (matchedVenue) {
+      const daySessions = buildVenueSessionsForDay(
+        data.exams,
+        matchedVenue,
+        initialVenueDate,
+      );
+      const recommended = pickRecommendedSessionForTime(
+        daySessions,
+        bootNowMs,
+        bootTodayIso,
+      );
+      if (recommended) {
+        return {
+          data: { ...data, selectedExamId: recommended.primaryExam.id },
+          session: createIdleSession(recommended.primaryExam.id),
+          session2: createIdleSession(recommended.secondaryExam?.id ?? null),
+          dualMode: recommended.isDual,
+          secondaryExamId: recommended.secondaryExam?.id ?? null,
+          adjustTarget: 'both' as AdjustTarget,
+          recovered: false,
+          selectedVenue: matchedVenue,
+          selectionMode,
+          initialVenueDate,
+        };
+      }
+    }
+
     return {
       data,
       session: createIdleSession(data.selectedExamId),
@@ -162,6 +236,9 @@ function ExamTimerConsole() {
       secondaryExamId: null as string | null,
       adjustTarget: 'both' as AdjustTarget,
       recovered: false,
+      selectedVenue: matchedVenue,
+      selectionMode,
+      initialVenueDate,
     };
   }, []);
 
@@ -198,6 +275,21 @@ function ExamTimerConsole() {
   // Quick Form / Date filters in main invigilator bar
   const [quickFormFilter, setQuickFormFilter] = useState<string>('ALL');
   const [quickDateFilter, setQuickDateFilter] = useState<string>('ALL');
+
+  // Venue & Date-first mode state (device-local room laptop assignment)
+  const [selectionMode, setSelectionMode] = useState<'venue' | 'form'>(
+    () => initialBoot.selectionMode,
+  );
+  const [selectedVenue, setSelectedVenue] = useState<string | null>(
+    () => initialBoot.selectedVenue,
+  );
+  const [selectedVenueDate, setSelectedVenueDate] = useState<string>(
+    () => initialBoot.initialVenueDate,
+  );
+  const [isVenuePickerOpen, setIsVenuePickerOpen] = useState<boolean>(
+    () => !initialBoot.selectedVenue,
+  );
+  const [isVenueScheduleCollapsed, setIsVenueScheduleCollapsed] = useState<boolean>(false);
 
   // Virtual clock anchor for drift-free Date.now() timing + rehearsal fast-forward
   const clockAnchorRef = useRef<ClockAnchor>({
@@ -242,6 +334,34 @@ function ExamTimerConsole() {
     () => availableDates.some(([iso]) => iso === todayIso),
     [availableDates, todayIso],
   );
+
+  const venueGroups = useMemo(
+    () => extractVenueGroups(appData.exams),
+    [appData.exams],
+  );
+
+  const effectiveSelectionMode: 'venue' | 'form' =
+    venueGroups.length > 0 ? selectionMode : 'form';
+
+  const validSelectedVenue = useMemo(() => {
+    if (!selectedVenue) return null;
+    for (const group of venueGroups) {
+      const found = group.venues.find(
+        (v) => v.toLowerCase() === selectedVenue.toLowerCase(),
+      );
+      if (found) return found;
+    }
+    return null;
+  }, [selectedVenue, venueGroups]);
+
+  const venueSessions = useMemo<VenueExamSession[]>(() => {
+    if (!validSelectedVenue) return [];
+    return buildVenueSessionsForDay(
+      appData.exams,
+      validSelectedVenue,
+      selectedVenueDate,
+    );
+  }, [appData.exams, validSelectedVenue, selectedVenueDate]);
 
   const filteredQuickExams = useMemo(() => {
     return appData.exams.filter((e) => {
@@ -1547,6 +1667,118 @@ function ExamTimerConsole() {
     syncExamToQuickFilters(quickFormFilter, nextDate);
   };
 
+  const applyVenueSession = (
+    venueSession: VenueExamSession,
+    loadMode: 'auto' | 'primaryOnly' | 'secondaryOnly' = 'auto',
+  ) => {
+    const nextPrimaryId =
+      loadMode === 'secondaryOnly' && venueSession.secondaryExam
+        ? venueSession.secondaryExam.id
+        : venueSession.primaryExam.id;
+    const nextDual =
+      loadMode === 'auto' && venueSession.isDual && venueSession.secondaryExam !== null;
+    const nextSecondaryId =
+      nextDual && venueSession.secondaryExam ? venueSession.secondaryExam.id : null;
+
+    announcementController.stopAll();
+    setAppData((prev) => ({ ...prev, selectedExamId: nextPrimaryId }));
+    setDualMode(nextDual);
+    setSecondaryExamId(nextSecondaryId);
+
+    const idle1 = createIdleSession(nextPrimaryId);
+    stateRef.current.session = idle1;
+    setSession(idle1);
+
+    const idle2 = createIdleSession(nextSecondaryId);
+    stateRef.current.session2 = idle2;
+    setSession2(idle2);
+    setAdjustTarget('both');
+    setExtensionNotice(null);
+    setRecoveredNotice(false);
+  };
+
+  const handleLoadVenueSession = (
+    venueSession: VenueExamSession,
+    loadMode: 'auto' | 'primaryOnly' | 'secondaryOnly' = 'auto',
+  ) => {
+    const targetPrimaryId =
+      loadMode === 'secondaryOnly' && venueSession.secondaryExam
+        ? venueSession.secondaryExam.id
+        : venueSession.primaryExam.id;
+    const targetDual =
+      loadMode === 'auto' && venueSession.isDual && venueSession.secondaryExam !== null;
+    const targetSecondaryId =
+      targetDual && venueSession.secondaryExam ? venueSession.secondaryExam.id : null;
+
+    if (
+      activeExam?.id === targetPrimaryId &&
+      dualMode === targetDual &&
+      secondaryExamId === targetSecondaryId
+    ) {
+      return;
+    }
+
+    if (!isAnyBoardActive) {
+      applyVenueSession(venueSession, loadMode);
+    } else {
+      setPendingConfirm({
+        title: 'Switch Room Session During Active Exam?',
+        message:
+          'An examination timer is currently running (Board 1 or Board 2). Loading another session will stop and reset the current countdown(s).',
+        confirmLabel: 'Load Session',
+        destructive: true,
+        onConfirm: () => {
+          setPendingConfirm(null);
+          applyVenueSession(venueSession, loadMode);
+        },
+      });
+    }
+  };
+
+  const handleSelectVenue = (nextVenue: string) => {
+    setSelectedVenue(nextVenue);
+    saveDeviceVenue(nextVenue);
+    setIsVenuePickerOpen(false);
+    setIsVenueScheduleCollapsed(false);
+
+    if (!isAnyBoardActive && session.phase === 'IDLE') {
+      const daySessions = buildVenueSessionsForDay(
+        appData.exams,
+        nextVenue,
+        selectedVenueDate,
+      );
+      const rec = pickRecommendedSessionForTime(
+        daySessions,
+        getVirtualNow(),
+        todayIso,
+      );
+      if (rec) {
+        applyVenueSession(rec, 'auto');
+      }
+    }
+  };
+
+  const handleSelectVenueDate = (nextDate: string) => {
+    setSelectedVenueDate(nextDate);
+    setIsVenueScheduleCollapsed(false);
+
+    if (!isAnyBoardActive && session.phase === 'IDLE' && validSelectedVenue) {
+      const daySessions = buildVenueSessionsForDay(
+        appData.exams,
+        validSelectedVenue,
+        nextDate,
+      );
+      const rec = pickRecommendedSessionForTime(
+        daySessions,
+        getVirtualNow(),
+        todayIso,
+      );
+      if (rec) {
+        applyVenueSession(rec, 'auto');
+      }
+    }
+  };
+
   const touchMeta = (meta: ConfigMetadata): ConfigMetadata => ({
     ...meta,
     updatedAt: new Date().toISOString(),
@@ -2061,129 +2293,271 @@ function ExamTimerConsole() {
             )}
           </div>
 
-          {/* Quick Form + Date Filters & One-Click Exam Selector */}
-          <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[240px] max-w-2xl">
-            {availableForms.length > 0 && (
-              <select
-                aria-label="Filter by Form"
-                data-testid="quick-form-filter"
-                value={quickFormFilter}
-                onChange={(e) => handleQuickFormChange(e.target.value)}
-                className={`rounded-xl border px-2.5 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+          {/* Exam Lookup Mode (By Venue | By Form) + Quick Selectors */}
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[240px] max-w-3xl">
+            {venueGroups.length > 0 && (
+              <div
+                role="group"
+                aria-label="Exam Lookup Mode"
+                className={`inline-flex rounded-xl border p-0.5 shrink-0 ${
                   isDark
-                    ? 'bg-[#002B5E] border-white/25 text-white'
-                    : 'bg-[#F5F8FC] border-[#B8CDE6] text-[#004898]'
+                    ? 'border-white/25 bg-[#00214A]'
+                    : 'border-[#B8CDE6] bg-[#EDF3FA]'
                 }`}
               >
-                <option value="ALL">All Forms</option>
-                {availableForms.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
+                <button
+                  type="button"
+                  data-testid="mode-by-venue-btn"
+                  onClick={() => setSelectionMode('venue')}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    effectiveSelectionMode === 'venue'
+                      ? isDark
+                        ? 'bg-[#EFBD2D] text-[#001836]'
+                        : 'bg-[#004898] text-white'
+                      : isDark
+                        ? 'text-[#CFE4FF] hover:text-white'
+                        : 'text-[#004898] hover:bg-white/70'
+                  }`}
+                >
+                  By Venue
+                </button>
+                <button
+                  type="button"
+                  data-testid="mode-by-form-btn"
+                  onClick={() => setSelectionMode('form')}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    effectiveSelectionMode === 'form'
+                      ? isDark
+                        ? 'bg-[#EFBD2D] text-[#001836]'
+                        : 'bg-[#004898] text-white'
+                      : isDark
+                        ? 'text-[#CFE4FF] hover:text-white'
+                        : 'text-[#004898] hover:bg-white/70'
+                  }`}
+                >
+                  By Form
+                </button>
+              </div>
             )}
 
-            {availableDates.length > 0 && (
-              <select
-                aria-label="Filter by Date"
-                data-testid="quick-date-filter"
-                value={quickDateFilter}
-                onChange={(e) => handleQuickDateChange(e.target.value)}
-                className={`rounded-xl border px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                  isDark
-                    ? 'bg-[#002B5E] border-white/25 text-white'
-                    : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
-                }`}
-              >
-                <option value="ALL">All Days</option>
-                {availableDates.map(([iso, label]) => (
-                  <option key={iso} value={iso}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
+            {effectiveSelectionMode === 'venue' ? (
+              <>
+                <select
+                  aria-label="Select Room or Venue"
+                  data-testid="venue-selector"
+                  value={validSelectedVenue ?? ''}
+                  onChange={(e) => {
+                    if (e.target.value) handleSelectVenue(e.target.value);
+                  }}
+                  className={`min-w-[155px] rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+                    isDark
+                      ? 'bg-[#002B5E] border-white/25 text-white'
+                      : 'bg-[#F5F8FC] border-[#B8CDE6] text-[#004898]'
+                  }`}
+                >
+                  {!validSelectedVenue && (
+                    <option value="">Choose Room / Venue…</option>
+                  )}
+                  {venueGroups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.venues.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
 
-            {hasTodayInTimetable && quickDateFilter !== todayIso && (
-              <button
-                type="button"
-                onClick={() => handleQuickDateChange(todayIso)}
-                data-testid="quick-today-btn"
-                title="Jump to today's examinations"
-                className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                  isDark
-                    ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836] border-[#FCE28A]'
-                    : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border-[#C59436]'
-                }`}
-              >
-                Today
-              </button>
-            )}
+                {(availableDates.length > 0 || selectedVenueDate) && (
+                  <select
+                    aria-label="Select Exam Date"
+                    data-testid="venue-date-selector"
+                    value={selectedVenueDate}
+                    onChange={(e) => handleSelectVenueDate(e.target.value)}
+                    className={`rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+                      isDark
+                        ? 'bg-[#002B5E] border-white/25 text-white'
+                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
+                    }`}
+                  >
+                    {selectedVenueDate &&
+                      !availableDates.some(([iso]) => iso === selectedVenueDate) && (
+                        <option value={selectedVenueDate}>
+                          {formatWyhkDate(selectedVenueDate, true)}
+                          {selectedVenueDate === todayIso ? ' · Today (No Exams)' : ''}
+                        </option>
+                      )}
+                    {availableDates.map(([iso, label]) => (
+                      <option key={iso} value={iso}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
-            {(quickFormFilter !== 'ALL' || quickDateFilter !== 'ALL') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickFormFilter('ALL');
-                  setQuickDateFilter('ALL');
-                }}
-                aria-label="Clear filters"
-                data-testid="clear-quick-filters-btn"
-                title="Clear Form & Day filters"
-                className={`inline-flex items-center justify-center rounded-xl border p-2 text-xs font-bold transition cursor-pointer ${
-                  isDark
-                    ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
-                    : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
-                }`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+                {hasTodayInTimetable && selectedVenueDate !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectVenueDate(todayIso)}
+                    data-testid="venue-header-today-btn"
+                    title="Jump to today's examinations"
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      isDark
+                        ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836] border-[#FCE28A]'
+                        : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border-[#C59436]'
+                    }`}
+                  >
+                    Today
+                  </button>
+                )}
 
-            <label htmlFor="quick-exam-select" className="sr-only">
-              Select Exam
-            </label>
-            <select
-              id="quick-exam-select"
-              data-testid="exam-selector"
-              value={activeExam?.id ?? ''}
-              onChange={(e) => handleSelectExam(e.target.value)}
-              className={`min-w-[170px] flex-1 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                isDark
-                  ? 'bg-[#002B5E] border-white/25 text-white'
-                  : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
-              }`}
-            >
-              {activeOutsideFilter && activeExam && (
-                <option value={activeExam.id}>
-                  {filteredQuickExams.length === 0
-                    ? `No ${quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams${quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''} — Loaded: ${activeExam.subject}`
-                    : `[Loaded] ${activeExam.examDate ? `${formatWyhkDate(activeExam.examDate, true)} ` : ''}${activeExam.subject} (${activeExam.duration}m)`}
-                </option>
-              )}
-              {!activeOutsideFilter && filteredQuickExams.length === 0 && (
-                <option value="" disabled>
-                  No {quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams
-                  {quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''}
-                </option>
-              )}
-              {filteredQuickExams.map((exam) => {
-                const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
-                const timePrefix = exam.scheduledStart
-                  ? formatScheduleTime(exam.scheduledStart, appData.preferences.clockFormat)
-                  : '';
-                const slot = [datePrefix, timePrefix].filter(Boolean).join(' ');
-                return (
-                  <option key={exam.id} value={exam.id}>
-                    {slot ? `[${slot}] ` : ''}
-                    {exam.subject} ({exam.duration}m
-                    {exam.readingTime > 0 ? ` +${exam.readingTime}m` : ''}
-                    {exam.venue ? ` • ${exam.venue.split(',')[0]}` : ''})
-                  </option>
-                );
-              })}
-            </select>
+                {validSelectedVenue && (
+                  <button
+                    type="button"
+                    onClick={() => setIsVenuePickerOpen((prev) => !prev)}
+                    data-testid="venue-header-grid-btn"
+                    title="Open visual room & venue picker"
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      isVenuePickerOpen
+                        ? isDark
+                          ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
+                          : 'bg-[#004898] text-white border-[#004898]'
+                        : isDark
+                          ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
+                          : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
+                    }`}
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span className="hidden md:inline">Rooms</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {availableForms.length > 0 && (
+                  <select
+                    aria-label="Filter by Form"
+                    data-testid="quick-form-filter"
+                    value={quickFormFilter}
+                    onChange={(e) => handleQuickFormChange(e.target.value)}
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+                      isDark
+                        ? 'bg-[#002B5E] border-white/25 text-white'
+                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-[#004898]'
+                    }`}
+                  >
+                    <option value="ALL">All Forms</option>
+                    {availableForms.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {availableDates.length > 0 && (
+                  <select
+                    aria-label="Filter by Date"
+                    data-testid="quick-date-filter"
+                    value={quickDateFilter}
+                    onChange={(e) => handleQuickDateChange(e.target.value)}
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+                      isDark
+                        ? 'bg-[#002B5E] border-white/25 text-white'
+                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
+                    }`}
+                  >
+                    <option value="ALL">All Days</option>
+                    {availableDates.map(([iso, label]) => (
+                      <option key={iso} value={iso}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {hasTodayInTimetable && quickDateFilter !== todayIso && (
+                  <button
+                    type="button"
+                    onClick={() => handleQuickDateChange(todayIso)}
+                    data-testid="quick-today-btn"
+                    title="Jump to today's examinations"
+                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      isDark
+                        ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836] border-[#FCE28A]'
+                        : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border-[#C59436]'
+                    }`}
+                  >
+                    Today
+                  </button>
+                )}
+
+                {(quickFormFilter !== 'ALL' || quickDateFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickFormFilter('ALL');
+                      setQuickDateFilter('ALL');
+                    }}
+                    aria-label="Clear filters"
+                    data-testid="clear-quick-filters-btn"
+                    title="Clear Form & Day filters"
+                    className={`inline-flex items-center justify-center rounded-xl border p-2 text-xs font-bold transition cursor-pointer ${
+                      isDark
+                        ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
+                        : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
+                    }`}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+
+                <label htmlFor="quick-exam-select" className="sr-only">
+                  Select Exam
+                </label>
+                <select
+                  id="quick-exam-select"
+                  data-testid="exam-selector"
+                  value={activeExam?.id ?? ''}
+                  onChange={(e) => handleSelectExam(e.target.value)}
+                  className={`min-w-[170px] flex-1 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
+                    isDark
+                      ? 'bg-[#002B5E] border-white/25 text-white'
+                      : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
+                  }`}
+                >
+                  {activeOutsideFilter && activeExam && (
+                    <option value={activeExam.id}>
+                      {filteredQuickExams.length === 0
+                        ? `No ${quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams${quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''} — Loaded: ${activeExam.subject}`
+                        : `[Loaded] ${activeExam.examDate ? `${formatWyhkDate(activeExam.examDate, true)} ` : ''}${activeExam.subject} (${activeExam.duration}m)`}
+                    </option>
+                  )}
+                  {!activeOutsideFilter && filteredQuickExams.length === 0 && (
+                    <option value="" disabled>
+                      No {quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams
+                      {quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''}
+                    </option>
+                  )}
+                  {filteredQuickExams.map((exam) => {
+                    const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
+                    const timePrefix = exam.scheduledStart
+                      ? formatScheduleTime(exam.scheduledStart, appData.preferences.clockFormat)
+                      : '';
+                    const slot = [datePrefix, timePrefix].filter(Boolean).join(' ');
+                    return (
+                      <option key={exam.id} value={exam.id}>
+                        {slot ? `[${slot}] ` : ''}
+                        {exam.subject} ({exam.duration}m
+                        {exam.readingTime > 0 ? ` +${exam.readingTime}m` : ''}
+                        {exam.venue ? ` • ${exam.venue.split(',')[0]}` : ''})
+                      </option>
+                    );
+                  })}
+                </select>
+              </>
+            )}
           </div>
 
           {/* Right Quick Actions */}
@@ -2474,6 +2848,33 @@ function ExamTimerConsole() {
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+        )}
+
+        {/* Invigilator-Only Room Schedule Panel (By Venue Mode) */}
+        {effectiveSelectionMode === 'venue' && (
+          <VenueSchedulePanel
+            exams={appData.exams}
+            venueGroups={venueGroups}
+            selectedVenue={validSelectedVenue}
+            selectedDate={selectedVenueDate}
+            availableDates={availableDates}
+            sessions={venueSessions}
+            todayIso={todayIso}
+            nowMs={virtualNowMs}
+            isPickerOpen={isVenuePickerOpen}
+            isCollapsed={isVenueScheduleCollapsed}
+            activeExamId={activeExam?.id ?? null}
+            dualMode={dualMode}
+            secondaryExamId={secondaryExam?.id ?? null}
+            theme={appData.preferences.theme}
+            clockFormat={appData.preferences.clockFormat}
+            onSelectVenue={handleSelectVenue}
+            onSelectDate={handleSelectVenueDate}
+            onTogglePicker={setIsVenuePickerOpen}
+            onToggleCollapse={() => setIsVenueScheduleCollapsed((prev) => !prev)}
+            onLoadSession={handleLoadVenueSession}
+            onSwitchToByForm={() => setSelectionMode('form')}
+          />
         )}
 
         {/* Invigilator-Only Exam Context Strip (Venue, Date, Calculator Rule, Concurrent Pair Prompt) */}

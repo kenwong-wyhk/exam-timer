@@ -54,11 +54,23 @@ import {
   buildPreconfiguredOfflineHtml,
   clearLiveSession,
   exportBackupJson,
+  loadDeviceVenue,
   loadLiveSession,
   mergeHostedConfigUpdate,
+  saveDeviceVenue,
   saveLiveSession,
   validateAndNormalizeBackup,
 } from '../storage';
+import {
+  buildVenueSessionsForDay,
+  examMatchesVenue,
+  expandVenueString,
+  extractVenueGroups,
+  findActiveVenuesOnDate,
+  findNextDateForVenue,
+  getSessionTimeStatus,
+  pickRecommendedSessionForTime,
+} from '../venueUtils';
 import {
   CHINESE_WRITTEN_SCRIPT,
   createStarterAppData,
@@ -1201,4 +1213,206 @@ describe('UX Helpers & Workflow Ergonomics', () => {
     );
   });
 });
+
+describe('Venue & Date-First Room Schedule', () => {
+  it('expands WYHK classroom ranges, floor aliases, and multi-venue strings cleanly', () => {
+    expect(expandVenueString('Rm 3W - Rm 3K, Rm 2W - Rm 2K, Rm 1W - Rm 1Y')).toEqual([
+      'Rm 3W',
+      'Rm 3Y',
+      'Rm 3H',
+      'Rm 3K',
+      'Rm 2W',
+      'Rm 2Y',
+      'Rm 2H',
+      'Rm 2K',
+      'Rm 1W',
+      'Rm 1Y',
+    ]);
+    expect(expandVenueString('Rm 5W - Rm 5K')).toEqual([
+      'Rm 5W',
+      'Rm 5Y',
+      'Rm 5H',
+      'Rm 5K',
+    ]);
+    expect(expandVenueString('2/F classrooms, IHC')).toEqual([
+      'Rm 2W',
+      'Rm 2Y',
+      'Rm 2H',
+      'Rm 2K',
+      'IHC',
+    ]);
+    expect(expandVenueString("G/F classrooms, Innovator's Hub")).toEqual([
+      'G/F classrooms',
+      "Innovator's Hub",
+    ]);
+    expect(expandVenueString('Hall')).toEqual(['Hall']);
+
+    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 2H')).toBe(true);
+    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'ihc')).toBe(true);
+    expect(examMatchesVenue({ venue: 'Rm 5W' }, 'Rm 5Y')).toBe(false);
+  });
+
+  it('extracts grouped Main, 1/F–5/F Classrooms, and Other Venues across the WYHK timetable', () => {
+    const groups = extractVenueGroups(STARTER_EXAMS);
+    expect(groups.map((g) => g.label)).toEqual([
+      'Main Venues',
+      '1/F Classrooms',
+      '2/F Classrooms',
+      '3/F Classrooms',
+      '4/F Classrooms',
+      '5/F Classrooms',
+      'Other Venues',
+    ]);
+    expect(groups[0].venues).toEqual(['Hall', 'IHC']);
+    expect(groups[1].venues).toEqual(['Rm 1W', 'Rm 1Y']);
+    expect(groups[2].venues).toEqual(['Rm 2W', 'Rm 2Y', 'Rm 2H', 'Rm 2K']);
+    expect(groups[5].venues).toEqual(['Rm 5W', 'Rm 5Y', 'Rm 5H', 'Rm 5K']);
+  });
+
+  it('builds chronological room sessions on Rm 3W (2026-12-03 & 2026-12-04) without mixing Regular and NCS', () => {
+    const dec03 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-03');
+    expect(dec03.length).toBeGreaterThan(0);
+    for (let i = 1; i < dec03.length; i++) {
+      expect(dec03[i].scheduledStart >= dec03[i - 1].scheduledStart).toBe(true);
+    }
+    for (const sess of dec03) {
+      expect(examMatchesVenue(sess.primaryExam, 'Rm 3W')).toBe(true);
+      if (sess.secondaryExam) {
+        expect(examMatchesVenue(sess.secondaryExam, 'Rm 3W')).toBe(true);
+      }
+    }
+
+    // 2026-12-04 08:15 in F1/F2 rooms has F1/F2 Chin. 1 (Regular) and F1/F2 NCS Chin. 1 (NCS) -> 2 Dual cards
+    const dec04Morning = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-04').filter(
+      (s) => s.scheduledStart === '08:15',
+    );
+    expect(dec04Morning).toHaveLength(2);
+    const regularCard = dec04Morning.find((s) => s.streamLabel === 'Regular');
+    const ncsCard = dec04Morning.find((s) => s.streamLabel === 'NCS');
+    expect(regularCard?.isDual).toBe(true);
+    expect(regularCard?.primaryExam.subject).toBe('F1 Chin. 1 (Reading)');
+    expect(regularCard?.secondaryExam?.subject).toBe('F2 Chin. 1 (Reading)');
+    expect(ncsCard?.isDual).toBe(true);
+    expect(ncsCard?.primaryExam.subject).toBe('F1 NCS Chin. 1 (Reading)');
+    expect(ncsCard?.secondaryExam?.subject).toBe('F2 NCS Chin. 1 (Reading)');
+  });
+
+  it('handles multi-paper Hall schedules (2026-12-09 & 2026-12-12) cleanly', () => {
+    // Hall on 2026-12-09 at 10:30 has F4 Chin. 2 (Writing), F4 NCS Chin. 2 (Writing), and F5 Chemistry
+    const dec09_1030 = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-09').filter(
+      (s) => s.scheduledStart === '10:30',
+    );
+    expect(dec09_1030).toHaveLength(2);
+    const dualChin = dec09_1030.find((s) => s.isDual);
+    const soloChem = dec09_1030.find((s) => !s.isDual);
+    expect(dualChin?.primaryExam.subject).toBe('F4 Chin. 2 (Writing)');
+    expect(dualChin?.secondaryExam?.subject).toBe('F4 NCS Chin. 2 (Writing)');
+    expect(soloChem?.primaryExam.subject).toBe('F5 Chemistry');
+
+    // Saturday Hall exams on 2026-12-12
+    const dec12Hall = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-12');
+    expect(dec12Hall.length).toBeGreaterThan(0);
+    for (const s of dec12Hall) {
+      expect(examMatchesVenue(s.primaryExam, 'Hall')).toBe(true);
+    }
+  });
+
+  it('isolates room-specific exceptions: Rm 5W vs Rm 5Y (2026-12-08) and Rm 4K vs Rm 4W (2026-12-09)', () => {
+    const rm5wDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5W', '2026-12-08');
+    const rm5yDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5Y', '2026-12-08');
+    const hasPutonghua = (sessions: ReturnType<typeof buildVenueSessionsForDay>) =>
+      sessions.some(
+        (s) =>
+          s.primaryExam.subject.includes('Putonghua') ||
+          Boolean(s.secondaryExam?.subject.includes('Putonghua')),
+      );
+    expect(hasPutonghua(rm5wDec08)).toBe(true);
+    expect(hasPutonghua(rm5yDec08)).toBe(false);
+
+    const rm4k0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4K', '2026-12-09').find(
+      (s) => s.scheduledStart === '08:15',
+    );
+    const rm4w0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4W', '2026-12-09').find(
+      (s) => s.scheduledStart === '08:15',
+    );
+    expect(rm4k0815?.isDual).toBe(true);
+    expect(rm4k0815?.primaryExam.subject).toBe('F4 Chin. 1 (Reading)');
+    expect(rm4k0815?.secondaryExam?.subject).toBe('F4 NCS Chin. 1 (Reading)');
+
+    expect(rm4w0815?.isDual).toBe(false);
+    expect(rm4w0815?.primaryExam.subject).toBe('F4 Chin. 1 (Reading)');
+  });
+
+  it('handles empty days (Rm 3W on 2026-12-05) and finds next venue date & active venues', () => {
+    expect(buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-05')).toEqual([]);
+    expect(findNextDateForVenue(STARTER_EXAMS, 'Rm 3W', '2026-12-05')).toBe('2026-12-07');
+
+    const activeDec05 = findActiveVenuesOnDate(STARTER_EXAMS, '2026-12-05');
+    expect(activeDec05).toContain('Hall');
+    expect(activeDec05).not.toContain('Rm 3W');
+
+    const hallDec05 = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-05');
+    expect(hallDec05.some((s) => s.isDual && s.primaryExam.subject === 'F4 Physics' && s.secondaryExam?.subject === 'F5 Physics')).toBe(
+      true,
+    );
+  });
+
+  it('recommends active/upcoming sessions based on local time and classifies statuses', () => {
+    const sessions = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-07');
+    expect(sessions.length).toBeGreaterThanOrEqual(2);
+    const today = '2026-12-07';
+
+    // 07:45 before morning exam -> picks first session (upcoming)
+    const ms0745 = new Date(2026, 11, 7, 7, 45, 0).getTime();
+    expect(pickRecommendedSessionForTime(sessions, ms0745, today)?.id).toBe(sessions[0].id);
+    expect(getSessionTimeStatus(sessions[0], ms0745, today)).toBe('upcoming');
+
+    // 08:30 during morning exam -> picks first session (now)
+    const ms0830 = new Date(2026, 11, 7, 8, 30, 0).getTime();
+    expect(pickRecommendedSessionForTime(sessions, ms0830, today)?.id).toBe(sessions[0].id);
+    expect(getSessionTimeStatus(sessions[0], ms0830, today)).toBe('now');
+
+    // 09:30 after morning exam (ends 09:15) & before second exam (10:00) -> skips finished and picks next session
+    const ms0930 = new Date(2026, 11, 7, 9, 30, 0).getTime();
+    expect(getSessionTimeStatus(sessions[0], ms0930, today)).toBe('finished');
+    expect(pickRecommendedSessionForTime(sessions, ms0930, today)?.id).toBe(sessions[1].id);
+    expect(getSessionTimeStatus(sessions[1], ms0930, today)).toBe('upcoming');
+
+    // Viewing a future date relative to todayIso='2026-12-01' -> picks first session as upcoming
+    const msDec01 = new Date(2026, 11, 1, 14, 0, 0).getTime();
+    expect(getSessionTimeStatus(sessions[0], msDec01, '2026-12-01')).toBe('upcoming');
+    expect(pickRecommendedSessionForTime(sessions, msDec01, '2026-12-01')?.id).toBe(sessions[0].id);
+  });
+
+  it('persists and clears assigned device venue independently in localStorage', () => {
+    const store = new Map<string, string>();
+    const prevStorage = window.localStorage;
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          store.set(k, v);
+        },
+        removeItem: (k: string) => {
+          store.delete(k);
+        },
+      },
+    });
+
+    try {
+      expect(loadDeviceVenue()).toBeNull();
+      saveDeviceVenue('  Rm 3W  ');
+      expect(loadDeviceVenue()).toBe('Rm 3W');
+      saveDeviceVenue(null);
+      expect(loadDeviceVenue()).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
+});
+
 

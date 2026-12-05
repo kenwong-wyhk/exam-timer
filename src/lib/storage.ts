@@ -17,6 +17,7 @@ import { normalizeLanguageInput } from './languageUtils';
 
 export const STORAGE_KEY = 'school-exam-timer:data:v2';
 export const LIVE_SESSION_KEY = 'school-exam-timer:live-session:v1';
+export const DEVICE_VENUE_KEY = 'school-exam-timer:device-venue:v1';
 const LIVE_SESSION_MAX_AGE_MS = 8 * 60 * 60_000; // 8 hours
 
 /**
@@ -67,6 +68,29 @@ export function saveAppData(data: PersistedAppData): void {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (err) {
     console.warn('Unable to persist exam timer data to localStorage:', err);
+  }
+}
+
+export function loadDeviceVenue(): string | null {
+  try {
+    const raw = window.localStorage.getItem(DEVICE_VENUE_KEY);
+    const trimmed = raw?.trim();
+    return trimmed ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDeviceVenue(venue: string | null): void {
+  try {
+    const trimmed = venue?.trim();
+    if (trimmed) {
+      window.localStorage.setItem(DEVICE_VENUE_KEY, trimmed);
+    } else {
+      window.localStorage.removeItem(DEVICE_VENUE_KEY);
+    }
+  } catch (err) {
+    console.warn('Unable to persist device venue to localStorage:', err);
   }
 }
 

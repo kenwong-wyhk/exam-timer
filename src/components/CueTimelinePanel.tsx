@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -14,6 +14,7 @@ import {
   SkipForward,
   Square,
   Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   AnnouncementState,
@@ -29,6 +30,7 @@ import {
   haveSameWritingEnd,
 } from '../lib/dualAnnouncementUtils';
 import { getCueScheduledTimestamp, getTimerMetrics } from '../lib/timerEngine';
+import { formatRelativeCountdown, getNextRecommendedCueId } from '../lib/uxHelpers';
 
 interface CueTimelinePanelProps {
   exam: ExamItem | null;
@@ -45,6 +47,9 @@ interface CueTimelinePanelProps {
   clockFormat: '24h' | '12h';
   theme: 'dark' | 'light';
   isCollapsed: boolean;
+  isMuted?: boolean;
+  onUnmute?: () => void;
+  nextPendingTimedCue?: { cue: ParsedCue; triggerAtMs: number } | null;
   onToggleCollapse: () => void;
   onSpeakCueNow: (cue: ParsedCue, board: 1 | 2) => void;
   onPauseResumeSpeech: () => void;
@@ -92,6 +97,9 @@ export function CueTimelinePanel({
   clockFormat,
   theme,
   isCollapsed,
+  isMuted = false,
+  onUnmute,
+  nextPendingTimedCue = null,
   onToggleCollapse,
   onSpeakCueNow,
   onPauseResumeSpeech,
@@ -104,6 +112,15 @@ export function CueTimelinePanel({
   const isDark = theme === 'dark';
   const [selectedBoard, setSelectedBoard] = useState<1 | 2>(1);
   const [f1Acknowledged, setF1Acknowledged] = useState<boolean>(false);
+
+  const isSessionIdleForReset =
+    session.phase === 'IDLE' && (!secondarySession || secondarySession.phase === 'IDLE');
+
+  useEffect(() => {
+    if (isSessionIdleForReset) {
+      setF1Acknowledged(false);
+    }
+  }, [isSessionIdleForReset]);
 
   const hasSeparateBoardCues = Boolean(
     dualMode &&
@@ -118,6 +135,20 @@ export function CueTimelinePanel({
   const viewCues = activeBoard === 2 ? secondaryCues : cues;
   const viewSession = activeBoard === 2 ? secondarySession ?? session : session;
   const cuePrefix = activeBoard === 2 ? 'board2' : undefined;
+
+  const recommendedCueId = getNextRecommendedCueId(viewSession, viewCues);
+
+  const isBoard1Speaking = Boolean(
+    announcement.activeCueId &&
+      !announcement.isLingering &&
+      !announcement.activeCueId.startsWith('board2-') &&
+      !announcement.activeCueId.startsWith('test-'),
+  );
+  const isBoard2Speaking = Boolean(
+    announcement.activeCueId &&
+      !announcement.isLingering &&
+      announcement.activeCueId.startsWith('board2-'),
+  );
 
   const metrics1 = getTimerMetrics(session, exam, nowMs);
   const metrics2 =
@@ -193,6 +224,21 @@ export function CueTimelinePanel({
           >
             {doneCount} / {viewCues.length} Done
           </span>
+          {nextPendingTimedCue && session.phase !== 'IDLE' && (
+            <span
+              data-testid="next-auto-cue-pill"
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                isDark
+                  ? 'bg-[#002B5E] border-[#3B82D6]/60 text-[#FCE28A]'
+                  : 'bg-[#EBF2FA] border-[#004898]/35 text-[#004898]'
+              }`}
+            >
+              <Clock className="h-3 w-3 shrink-0" />
+              Next: {stripSectionPrefix(nextPendingTimedCue.cue.label)} ·{' '}
+              {formatClockTime(nextPendingTimedCue.triggerAtMs, clockFormat, false)} (
+              {formatRelativeCountdown(nextPendingTimedCue.triggerAtMs - nowMs)})
+            </span>
+          )}
           <span
             className={`hidden sm:inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
               isDark
@@ -205,7 +251,30 @@ export function CueTimelinePanel({
           </span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isMuted && (
+            <span
+              data-testid="cue-panel-muted-chip"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                isDark
+                  ? 'bg-[#D7000F]/25 border-[#FF5A65]/70 text-[#FFD6D9]'
+                  : 'bg-[#FDF0F1] border-[#D7000F]/60 text-[#D7000F]'
+              }`}
+            >
+              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+              <span>Muted</span>
+              {onUnmute && (
+                <button
+                  type="button"
+                  onClick={onUnmute}
+                  className="underline underline-offset-2 font-extrabold hover:opacity-80 cursor-pointer"
+                >
+                  Unmute
+                </button>
+              )}
+            </span>
+          )}
+
           <button
             type="button"
             onClick={onOpenScriptsSettings}
@@ -250,7 +319,15 @@ export function CueTimelinePanel({
                   }`}
                 >
                   <Columns2 className="h-3.5 w-3.5" />
-                  Board 1: {exam?.subject ?? 'Primary'} ({cues.filter((c) => session.firedCueIds.includes(c.id)).length}/{cues.length})
+                  <span>
+                    Board 1: {exam?.subject ?? 'Primary'} ({cues.filter((c) => session.firedCueIds.includes(c.id)).length}/{cues.length})
+                  </span>
+                  {isBoard1Speaking && (
+                    <Volume2
+                      aria-label="Board 1 speaking"
+                      className="h-3.5 w-3.5 text-[#EFBD2D] animate-gentle-pulse"
+                    />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -265,7 +342,15 @@ export function CueTimelinePanel({
                   }`}
                 >
                   <Columns2 className="h-3.5 w-3.5" />
-                  Board 2: {secondaryExam.subject} ({secondaryCues.filter((c) => secondarySession.firedCueIds.includes(c.id)).length}/{secondaryCues.length})
+                  <span>
+                    Board 2: {secondaryExam.subject} ({secondaryCues.filter((c) => secondarySession.firedCueIds.includes(c.id)).length}/{secondaryCues.length})
+                  </span>
+                  {isBoard2Speaking && (
+                    <Volume2
+                      aria-label="Board 2 speaking"
+                      className="h-3.5 w-3.5 animate-gentle-pulse"
+                    />
+                  )}
                 </button>
               </div>
             </div>
@@ -293,6 +378,7 @@ export function CueTimelinePanel({
                       const status = getCueStatus(cue, viewSession, announcement, cuePrefix);
                       const isThisCueActive = status === 'speaking';
                       const isThisCuePaused = isThisCueActive && announcement.isPaused;
+                      const isUpNext = status === 'pending' && cue.id === recommendedCueId;
                       const scheduledMs = getCueScheduledTimestamp(cue, viewSession);
                       const cleanLabel = stripSectionPrefix(cue.label);
                       const dualHint = getDualCueHintBadge({
@@ -316,13 +402,17 @@ export function CueTimelinePanel({
                               ? isDark
                                 ? 'bg-[#00387A] border-[#EFBD2D] shadow-xs'
                                 : 'bg-[#EBF2FA] border-[#004898] shadow-xs'
-                              : status === 'done'
+                              : isUpNext
                                 ? isDark
-                                  ? 'bg-[#001532]/70 border-[#143D70]'
-                                  : 'bg-[#F8FAFD] border-[#DCE6F2]'
-                                : isDark
-                                  ? 'bg-[#001635] border-[#1A4E8C]'
-                                  : 'bg-white border-[#D3E0EE]'
+                                  ? 'bg-[#00214B] border-[#3B8CE8] shadow-xs'
+                                  : 'bg-[#F5F9FF] border-[#004898] shadow-xs'
+                                : status === 'done'
+                                  ? isDark
+                                    ? 'bg-[#001532]/70 border-[#143D70]'
+                                    : 'bg-[#F8FAFD] border-[#DCE6F2]'
+                                  : isDark
+                                    ? 'bg-[#001635] border-[#1A4E8C]'
+                                    : 'bg-white border-[#D3E0EE]'
                           }`}
                         >
                           <div className="min-w-0 flex-1 space-y-1">
@@ -344,6 +434,19 @@ export function CueTimelinePanel({
                               >
                                 {cue.triggerTag}
                               </span>
+
+                              {isUpNext && (
+                                <span
+                                  data-testid={`up-next-badge-${cue.id}`}
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${
+                                    isDark
+                                      ? 'bg-[#3B8CE8]/25 text-[#9EC6F5] border border-[#3B8CE8]/60'
+                                      : 'bg-[#004898] text-white'
+                                  }`}
+                                >
+                                  Up Next
+                                </span>
+                              )}
 
                               {dualHint && (
                                 <span

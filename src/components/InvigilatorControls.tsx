@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowLeftRight,
   Clock,
   Columns2,
   ExternalLink,
@@ -11,14 +12,22 @@ import {
   RotateCcw,
   Sparkles,
   Timer,
+  X,
 } from 'lucide-react';
 import type { ExamItem, TimerSession } from '../types';
 import {
   addMinutesToScheduleTime,
+  formatClockTime,
   formatScheduleTime,
   formatWyhkDate,
 } from '../lib/languageUtils';
-import { isSessionActive } from '../lib/timerEngine';
+import { getTimerMetrics, isSessionActive } from '../lib/timerEngine';
+import {
+  formatPausedDuration,
+  formatRelativeCountdown,
+  getLocalIsoDate,
+  shouldDefaultToClockSchedule,
+} from '../lib/uxHelpers';
 
 export type AdjustTarget = 'both' | 'board1' | 'board2';
 
@@ -35,10 +44,13 @@ interface InvigilatorControlsProps {
   theme: 'dark' | 'light';
   clockFormat: '24h' | '12h';
   hasPreCues: boolean;
+  isPopupOpen?: boolean;
   onToggleDualMode: () => void;
   onSelectSecondaryExam: (examId: string) => void;
   onSetAdjustTarget: (target: AdjustTarget) => void;
   onStartNow: () => void;
+  onStartFromPreExam?: () => void;
+  onSwapBoards?: () => void;
   onArmPreExam: (preExamMs: number, exactTargetStartMs?: number) => void;
   onPauseResume: () => void;
   onAdjustMinutes: (delta: number) => void;
@@ -80,10 +92,13 @@ export function InvigilatorControls({
   theme,
   clockFormat,
   hasPreCues,
+  isPopupOpen = false,
   onToggleDualMode,
   onSelectSecondaryExam,
   onSetAdjustTarget,
   onStartNow,
+  onStartFromPreExam,
+  onSwapBoards,
   onArmPreExam,
   onPauseResume,
   onAdjustMinutes,
@@ -93,7 +108,9 @@ export function InvigilatorControls({
 }: InvigilatorControlsProps) {
   const isDark = theme === 'dark';
   const [showPreExamPanel, setShowPreExamPanel] = useState(false);
-  const [preMode, setPreMode] = useState<'countdown' | 'clock'>('countdown');
+  const [preMode, setPreMode] = useState<'countdown' | 'clock'>(() =>
+    shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs) ? 'clock' : 'countdown',
+  );
   const [preMinutes, setPreMinutes] = useState<number>(2);
   const [scheduledTime, setScheduledTime] = useState<string>(() =>
     getDefaultScheduledTime(nowMs, exam?.scheduledStart),
@@ -101,6 +118,9 @@ export function InvigilatorControls({
   const [scheduleError, setScheduleError] = useState<string>('');
   const [board2FormFilter, setBoard2FormFilter] = useState<string>('ALL');
   const [board2DateFilter, setBoard2DateFilter] = useState<string>('ALL');
+
+  const todayIso = getLocalIsoDate(nowMs);
+  const timetableStartIsFuture = shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs);
 
   const availableForms = useMemo(() => {
     const set = new Set<string>();
@@ -113,14 +133,14 @@ export function InvigilatorControls({
   const availableBoard2Dates = useMemo(() => {
     const map = new Map<string, string>();
     for (const e of allExams) {
-      if (board2FormFilter !== 'ALL' && e.form !== board2FormFilter) continue;
       if (e.examDate && !map.has(e.examDate)) {
         const pretty = formatWyhkDate(e.examDate, true);
-        map.set(e.examDate, e.examDay ? `${pretty} (${e.examDay})` : pretty);
+        const dayText = e.examDay ? `${pretty} (${e.examDay})` : pretty;
+        map.set(e.examDate, e.examDate === todayIso ? `${dayText} · Today` : dayText);
       }
     }
     return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [allExams, board2FormFilter]);
+  }, [allExams, todayIso]);
 
   const board2Options = useMemo(() => {
     return allExams.filter((e) => {
@@ -130,6 +150,47 @@ export function InvigilatorControls({
       return true;
     });
   }, [allExams, exam, board2FormFilter, board2DateFilter]);
+
+  const schedulePreview = useMemo(() => {
+    if (!exam) return null;
+    const readingMs = Math.max(0, exam.readingTime) * 60_000;
+    const writingMs = Math.max(1, exam.duration) * 60_000;
+
+    let diffMs: number | null = null;
+    if (preMode === 'countdown') {
+      const mins = Number(preMinutes);
+      if (Number.isFinite(mins) && mins >= 0.5) {
+        diffMs = Math.round(mins * 60_000);
+      }
+    } else {
+      const [hStr, mStr] = scheduledTime.split(':');
+      const hours = Number(hStr);
+      const mins = Number(mStr);
+      if (Number.isFinite(hours) && Number.isFinite(mins)) {
+        const target = new Date(nowMs);
+        target.setHours(hours, mins, 0, 0);
+        diffMs = target.getTime() - nowMs;
+      }
+    }
+
+    if (diffMs === null) return null;
+    if (diffMs <= 5000) {
+      return { passed: true as const };
+    }
+
+    const previewStartMs = nowMs + diffMs;
+    const writingStartMs = previewStartMs + readingMs;
+    const writingEndMs = writingStartMs + writingMs;
+
+    return {
+      passed: false as const,
+      diffMs,
+      previewStartMs,
+      writingStartMs,
+      writingEndMs,
+      pre1TimeMs: previewStartMs - 60_000,
+    };
+  }, [exam, preMode, preMinutes, scheduledTime, nowMs]);
 
   const handleArmSubmit = () => {
     setScheduleError('');
@@ -153,7 +214,7 @@ export function InvigilatorControls({
     const diffMs = targetMs - nowMs;
     if (diffMs <= 5000) {
       setScheduleError(
-        'Scheduled start time has already passed. Use "+15m Delay (E.2)" or "Next Minute" below.',
+        'Scheduled start time has already passed. Use "+15m Delay (E.2)" or "Next Min (:00)" below.',
       );
       return;
     }
@@ -193,10 +254,40 @@ export function InvigilatorControls({
   const isBoard1Active = isSessionActive(session);
   const isBoard2Active = Boolean(dualMode && isSessionActive(secondarySession));
   const isAnyActive = isBoard1Active || isBoard2Active;
-  const isAnyPaused =
-    (isBoard1Active && session.isPaused) ||
-    (isBoard2Active && Boolean(secondarySession?.isPaused));
-  const isIdle = session.phase === 'IDLE' && (!dualMode || !secondarySession || secondarySession.phase === 'IDLE');
+  const pausedBoard1 = isBoard1Active && session.isPaused;
+  const pausedBoard2 = isBoard2Active && Boolean(secondarySession?.isPaused);
+  const isAnyPaused = pausedBoard1 || pausedBoard2;
+  const isIdle =
+    session.phase === 'IDLE' &&
+    (!dualMode || !secondarySession || secondarySession.phase === 'IDLE');
+
+  const activePausedSession = pausedBoard1
+    ? session
+    : pausedBoard2
+      ? secondarySession ?? null
+      : null;
+  const activePausedExam = pausedBoard1 ? exam : pausedBoard2 ? secondaryExam : null;
+
+  let pausedBadgeText: string | null = null;
+  if (activePausedSession && activePausedSession.pausedAtMs !== null) {
+    const pausedDuration = formatPausedDuration(activePausedSession.pausedAtMs, nowMs);
+    const metrics = getTimerMetrics(activePausedSession, activePausedExam, nowMs);
+    const pausedDeltaMs = Math.max(0, nowMs - activePausedSession.pausedAtMs);
+    const projectedEndMs =
+      metrics.displayEndTimeMs !== null ? metrics.displayEndTimeMs + pausedDeltaMs : null;
+    pausedBadgeText = projectedEndMs
+      ? `Paused ${pausedDuration} · Est. End ${formatClockTime(projectedEndMs, clockFormat, false)}`
+      : `Paused ${pausedDuration}`;
+  }
+
+  const adjustTargetDesc =
+    dualMode && secondaryExam
+      ? adjustTarget === 'board1'
+        ? 'Board 1 only'
+        : adjustTarget === 'board2'
+          ? 'Board 2 only'
+          : 'both boards'
+      : 'active timer';
 
   const cardBg = isDark
     ? 'bg-[#001D44] border-[#1A5CA8]/70'
@@ -228,6 +319,11 @@ export function InvigilatorControls({
                 type="button"
                 disabled={!exam}
                 onClick={() => {
+                  setPreMode(
+                    shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs)
+                      ? 'clock'
+                      : 'countdown',
+                  );
                   setScheduledTime(getDefaultScheduledTime(nowMs, exam?.scheduledStart));
                   setScheduleError('');
                   setShowPreExamPanel((v) => !v);
@@ -269,6 +365,37 @@ export function InvigilatorControls({
                 </button>
               )}
 
+              {pausedBadgeText && (
+                <span
+                  data-testid="paused-duration-badge"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold tabular-nums ${
+                    isDark
+                      ? 'bg-[#C59436]/20 border-[#EFBD2D]/70 text-[#FCE28A]'
+                      : 'bg-[#FEF4D6] border-[#C59436] text-[#8A5600]'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  {pausedBadgeText}
+                </span>
+              )}
+
+              {session.phase === 'PRE_EXAM' && onStartFromPreExam && (
+                <button
+                  type="button"
+                  onClick={onStartFromPreExam}
+                  data-testid="start-from-pre-exam-btn"
+                  title="Skip remaining pre-exam wait and start the examination immediately"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                    isDark
+                      ? 'bg-emerald-600/25 border-emerald-400/70 text-emerald-100 hover:bg-emerald-600/40'
+                      : 'bg-emerald-50 border-emerald-600 text-emerald-900 hover:bg-emerald-100'
+                  }`}
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Start Now
+                </button>
+              )}
+
               {/* Live Time Adjustments (+ Dual Target Switcher when Dual Mode active) */}
               {isAnyActive && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -286,22 +413,28 @@ export function InvigilatorControls({
                           ['board1', 'Board 1'],
                           ['board2', 'Board 2'],
                         ] as const
-                      ).map(([val, label]) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => onSetAdjustTarget(val)}
-                          className={`rounded-lg px-2 py-1 transition cursor-pointer ${
-                            adjustTarget === val
-                              ? 'bg-[#004898] text-white'
-                              : isDark
-                                ? 'text-[#9EC4F0] hover:text-white'
-                                : 'text-[#004898]/75 hover:text-[#004898]'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                      ).map(([val, label]) => {
+                        const activeCls =
+                          val === 'board2'
+                            ? 'bg-[#C59436] text-white'
+                            : 'bg-[#004898] text-white';
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => onSetAdjustTarget(val)}
+                            className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                              adjustTarget === val
+                                ? activeCls
+                                : isDark
+                                  ? 'text-[#9EC4F0] hover:text-white'
+                                  : 'text-[#004898]/75 hover:text-[#004898]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -319,6 +452,7 @@ export function InvigilatorControls({
                         type="button"
                         onClick={() => onAdjustMinutes(delta)}
                         data-testid={`adjust-${delta > 0 ? `plus-${delta}` : `minus-${Math.abs(delta)}`}`}
+                        title={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
                         className={`inline-flex items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums transition cursor-pointer ${
                           delta < 0
                             ? isDark
@@ -364,7 +498,11 @@ export function InvigilatorControls({
             type="button"
             onClick={onToggleDualMode}
             data-testid="toggle-dual-boards-btn"
-            title="Show two concurrent exams side-by-side (e.g. Form 1 + Form 2 in the same venue)"
+            title={
+              !dualMode && suggestedConcurrentExam
+                ? `Enable Dual Boards — concurrent exam detected: ${suggestedConcurrentExam.subject}`
+                : 'Show two concurrent exams side-by-side (e.g. Form 1 + Form 2 in the same venue)'
+            }
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
               dualMode
                 ? 'bg-[#C59436] hover:bg-[#AE7E24] text-white border border-[#EFBD2D]'
@@ -372,18 +510,40 @@ export function InvigilatorControls({
             }`}
           >
             <Columns2 className="h-4 w-4" />
-            {dualMode ? 'Dual Boards: ON' : 'Dual Boards (2 Exams)'}
+            <span>{dualMode ? 'Dual Boards: ON' : 'Dual Boards (2 Exams)'}</span>
+            {!dualMode && suggestedConcurrentExam && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  isDark
+                    ? 'bg-[#EFBD2D] text-[#001836]'
+                    : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
+                }`}
+              >
+                Pair Ready
+              </span>
+            )}
           </button>
 
           <button
             type="button"
             onClick={onOpenProjectorWindow}
             data-testid="popout-projector-btn"
-            title="Opens a student-only display window you can drag onto an extended projector screen"
+            title={
+              isPopupOpen
+                ? 'Student Display window is open — click to bring it to the front'
+                : 'Opens a student-only display window you can drag onto an extended projector screen'
+            }
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${secondaryBtn}`}
           >
-            <ExternalLink className="h-4 w-4" />
-            Pop-Out Display
+            {isPopupOpen ? (
+              <span
+                className="h-2 w-2 rounded-full bg-emerald-400 shrink-0"
+                aria-hidden="true"
+              />
+            ) : (
+              <ExternalLink className="h-4 w-4" />
+            )}
+            {isPopupOpen ? 'Pop-Out Live' : 'Pop-Out Display'}
           </button>
 
           <button
@@ -423,10 +583,7 @@ export function InvigilatorControls({
               <select
                 aria-label="Filter Board 2 by Form"
                 value={board2FormFilter}
-                onChange={(e) => {
-                  setBoard2FormFilter(e.target.value);
-                  setBoard2DateFilter('ALL');
-                }}
+                onChange={(e) => setBoard2FormFilter(e.target.value)}
                 className={`rounded-lg border px-2 py-1.5 text-xs font-bold cursor-pointer ${
                   isDark
                     ? 'bg-[#00285C] border-[#2868B5] text-white'
@@ -462,6 +619,25 @@ export function InvigilatorControls({
               </select>
             )}
 
+            {(board2FormFilter !== 'ALL' || board2DateFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBoard2FormFilter('ALL');
+                  setBoard2DateFilter('ALL');
+                }}
+                aria-label="Clear Board 2 filters"
+                title="Clear Board 2 Form & Day filters"
+                className={`inline-flex items-center justify-center rounded-lg border p-1.5 text-xs font-bold transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00285C] border-[#2868B5] text-[#9EC4F0] hover:text-white'
+                    : 'bg-white border-[#C5D5E8] text-[#004898] hover:bg-[#EBF2FA]'
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+
             <select
               aria-label="Select Board 2 Exam"
               data-testid="secondary-exam-selector"
@@ -475,8 +651,15 @@ export function InvigilatorControls({
             >
               {secondaryExam && !board2Options.some((o) => o.id === secondaryExam.id) && (
                 <option value={secondaryExam.id}>
-                  {secondaryExam.examDate ? `[${formatWyhkDate(secondaryExam.examDate, true)}] ` : ''}
-                  {secondaryExam.subject} ({secondaryExam.duration}m)
+                  {board2Options.length === 0
+                    ? `No ${board2FormFilter !== 'ALL' ? `${board2FormFilter} ` : ''}exams${board2DateFilter !== 'ALL' ? ` on ${formatWyhkDate(board2DateFilter, true)}` : ''} — Loaded: ${secondaryExam.subject}`
+                    : `[Loaded] ${secondaryExam.examDate ? `${formatWyhkDate(secondaryExam.examDate, true)} ` : ''}${secondaryExam.subject} (${secondaryExam.duration}m)`}
+                </option>
+              )}
+              {!secondaryExam && board2Options.length === 0 && (
+                <option value="" disabled>
+                  No {board2FormFilter !== 'ALL' ? `${board2FormFilter} ` : ''}exams
+                  {board2DateFilter !== 'ALL' ? ` on ${formatWyhkDate(board2DateFilter, true)}` : ''}
                 </option>
               )}
               {board2Options.map((item) => {
@@ -496,22 +679,45 @@ export function InvigilatorControls({
             </select>
           </div>
 
-          {suggestedConcurrentExam && suggestedConcurrentExam.id !== secondaryExam?.id && (
-            <button
-              type="button"
-              onClick={() => onSelectSecondaryExam(suggestedConcurrentExam.id)}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[#004898] hover:bg-[#0058B8] text-white cursor-pointer"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-[#EFBD2D]" />
-              Pair Concurrent: {suggestedConcurrentExam.subject}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {isIdle && exam && secondaryExam && onSwapBoards && (
+              <button
+                type="button"
+                onClick={onSwapBoards}
+                data-testid="swap-boards-btn"
+                title="Swap Board 1 and Board 2 exams"
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border-[#C5D5E8]'
+                }`}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Swap
+              </button>
+            )}
+
+            {suggestedConcurrentExam && suggestedConcurrentExam.id !== secondaryExam?.id && (
+              <button
+                type="button"
+                onClick={() => onSelectSecondaryExam(suggestedConcurrentExam.id)}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[#004898] hover:bg-[#0058B8] text-white cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#EFBD2D]" />
+                Pair Concurrent: {suggestedConcurrentExam.subject}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* Expandable Pre-Exam Countdown / Scheduled Start Configurator */}
       {isIdle && showPreExamPanel && (
-        <div
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleArmSubmit();
+          }}
           className={`rounded-xl border p-4 ${
             isDark
               ? 'bg-[#001430] border-[#1D5396]'
@@ -603,12 +809,17 @@ export function InvigilatorControls({
                       setScheduledTime(exam.scheduledStart);
                     }}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                      isDark
-                        ? 'bg-[#002E63] hover:bg-[#004088] text-[#EFBD2D] border border-[#2868B5]'
-                        : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
+                      !timetableStartIsFuture
+                        ? isDark
+                          ? 'bg-[#001E42] text-[#7D9FC9] border border-[#1D487D] opacity-75'
+                          : 'bg-slate-100 text-slate-500 border border-slate-300'
+                        : isDark
+                          ? 'bg-[#002E63] hover:bg-[#004088] text-[#EFBD2D] border border-[#2868B5]'
+                          : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
                     }`}
                   >
                     Timetable ({formatScheduleTime(exam.scheduledStart, clockFormat)})
+                    {!timetableStartIsFuture ? ' (Passed)' : ''}
                   </button>
                 )}
                 <button
@@ -638,23 +849,83 @@ export function InvigilatorControls({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={handleArmSubmit}
-              data-testid="confirm-arm-pre-exam-btn"
-              className="rounded-lg bg-[#004898] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
-            >
-              Start Countdown
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="submit"
+                data-testid="confirm-arm-pre-exam-btn"
+                className="rounded-lg bg-[#004898] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+              >
+                Start Countdown
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPreExamPanel(false)}
+                aria-label="Close schedule drawer"
+                className={`rounded-lg p-1.5 cursor-pointer ${
+                  isDark
+                    ? 'text-[#9EC4F0] hover:bg-[#00295C] hover:text-white'
+                    : 'text-slate-500 hover:bg-[#EBF2FA] hover:text-[#004898]'
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
+
+          {schedulePreview && (
+            <div
+              data-testid="schedule-preview-strip"
+              className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5 text-xs ${
+                schedulePreview.passed
+                  ? isDark
+                    ? 'bg-amber-950/35 border-[#EFBD2D]/40 text-[#FCE28A]'
+                    : 'bg-[#FEF4D6] border-[#C59436]/60 text-[#8A5600]'
+                  : isDark
+                    ? 'bg-[#00214B] border-[#2868B5]/60 text-[#CFE4FF]'
+                    : 'bg-white border-[#C5D5E8] text-[#00326E]'
+              }`}
+            >
+              {schedulePreview.passed ? (
+                <span>
+                  Selected time has passed today — choose <strong>+15m Delay (E.2)</strong> or{' '}
+                  <strong>Next Min (:00)</strong>.
+                </span>
+              ) : (
+                <>
+                  <span className="font-bold tabular-nums">
+                    Starts {formatRelativeCountdown(schedulePreview.diffMs)} · Exam:{' '}
+                    {formatClockTime(schedulePreview.writingStartMs, clockFormat, false)} –{' '}
+                    {formatClockTime(schedulePreview.writingEndMs, clockFormat, false)}
+                  </span>
+                  {hasPreCues && (
+                    <span
+                      className={`font-semibold ${
+                        schedulePreview.diffMs < 60_000
+                          ? isDark
+                            ? 'text-[#FCE28A]'
+                            : 'text-[#8A5600]'
+                          : 'opacity-85'
+                      }`}
+                    >
+                      {schedulePreview.diffMs < 60_000
+                        ? '· Under 1 min — [PRE-1] will play immediately'
+                        : `· Auto Check Pages ([PRE-1]) at ${formatClockTime(schedulePreview.pre1TimeMs, clockFormat, false)}`}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {scheduleError && (
             <p className="mt-2 text-xs font-semibold text-[#FF6B74]">{scheduleError}</p>
           )}
           <p className={`mt-2 text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
             Starts a pre-exam countdown and unlocks browser audio immediately. Scheduled pre-exam cues (such as Check Pages 1 min before start) will play automatically before the exam begins.
           </p>
-        </div>
+        </form>
       )}
     </div>
   );
 }
+

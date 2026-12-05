@@ -33,6 +33,7 @@ import {
 } from '../speechEngine';
 import {
   adjustSessionTime,
+  createIdleSession,
   getTimerMetrics,
   pauseSession,
   resumeSession,
@@ -41,6 +42,14 @@ import {
   tickSession,
   wouldAdjustmentEndSession,
 } from '../timerEngine';
+import {
+  formatDocumentTitle,
+  formatPausedDuration,
+  formatRelativeCountdown,
+  getLocalIsoDate,
+  getNextRecommendedCueId,
+  shouldDefaultToClockSchedule,
+} from '../uxHelpers';
 import {
   buildPreconfiguredOfflineHtml,
   clearLiveSession,
@@ -1094,3 +1103,102 @@ describe('P0 & P1 Audit Regression Suite', () => {
     expect(pairOf('F4 Eng. 4 (Speaking)')).toBeNull();
   });
 });
+
+describe('UX Helpers & Workflow Ergonomics', () => {
+  it('formats local ISO dates, relative countdowns, and paused durations accurately', () => {
+    const localMorning = new Date(2026, 11, 3, 0, 15, 0).getTime();
+    expect(getLocalIsoDate(localMorning)).toBe('2026-12-03');
+
+    expect(formatRelativeCountdown(-2000)).toBe('now');
+    expect(formatRelativeCountdown(5000)).toBe('now');
+    expect(formatRelativeCountdown(30_000)).toBe('in <1m');
+    expect(formatRelativeCountdown(5 * 60_000)).toBe('in 5m');
+    expect(formatRelativeCountdown(60 * 60_000)).toBe('in 1h');
+    expect(formatRelativeCountdown(75 * 60_000)).toBe('in 1h 15m');
+
+    expect(formatPausedDuration(null, localMorning)).toBe('00:00');
+    expect(formatPausedDuration(localMorning, localMorning + 134_000)).toBe('02:14');
+    expect(formatPausedDuration(localMorning, localMorning + 3903_000)).toBe('1:05:03');
+  });
+
+  it('guides the invigilator through pre-exam, active timed, and post-exam cues', () => {
+    const cues = parseScript(STANDARD_WRITTEN_SCRIPT).cues;
+    const e4 = cues.find((c) => c.label.includes('E.4'))!;
+    const e5 = cues.find((c) => c.label.includes('E.5'))!;
+    const e6 = cues.find((c) => c.label.includes('E.6 Check Desk Items'))!;
+    const remain15 = cues.find((c) => c.triggerTag === '[REMAIN-15]')!;
+    const g5 = cues.find((c) => c.stage === 'post')!;
+
+    const f1Math = STARTER_EXAMS.find((e) => e.subject === 'F1 Maths. 1 (Conventional)')!;
+    const idle0 = createIdleSession(f1Math.id);
+    expect(getNextRecommendedCueId(idle0, cues)).toBe(e4.id);
+
+    const idle1 = { ...idle0, firedCueIds: [e4.id] };
+    expect(getNextRecommendedCueId(idle1, cues)).toBe(e5.id);
+
+    const idle2 = { ...idle0, firedCueIds: [e4.id, e5.id] };
+    expect(getNextRecommendedCueId(idle2, cues)).toBe(e6.id);
+
+    const t0 = new Date(2026, 11, 10, 8, 15, 0).getTime();
+    const writing = startExamSession(f1Math, t0, { cues }).session;
+    expect(getNextRecommendedCueId(writing, cues)).toBe(remain15.id);
+
+    const finished = tickSession(writing, t0 + 75 * 60_000, cues).session;
+    expect(finished.phase).toBe('FINISHED');
+    expect(getNextRecommendedCueId(finished, cues)).toBe(g5.id);
+  });
+
+  it('detects whether timetable scheduledStart is in the future and formats live browser tab titles', () => {
+    const t800 = new Date(2026, 11, 4, 8, 0, 0).getTime();
+    const t815 = new Date(2026, 11, 4, 8, 15, 0).getTime();
+    const t820 = new Date(2026, 11, 4, 8, 20, 0).getTime();
+
+    expect(shouldDefaultToClockSchedule('08:15', t800)).toBe(true);
+    expect(shouldDefaultToClockSchedule('08:15', t815)).toBe(false);
+    expect(shouldDefaultToClockSchedule('08:15', t820)).toBe(false);
+    expect(shouldDefaultToClockSchedule('', t800)).toBe(false);
+
+    const readingExam: ExamItem = {
+      ...STARTER_EXAMS.find((e) => e.subject === 'F4 Eng. 1 (Reading)')!,
+      readingTime: 10,
+      duration: 90,
+    };
+    const cues = parseScript(
+      STARTER_SCRIPTS.find((s) => s.examType === 'Written with Reading Time')!.rawScript,
+    ).cues;
+
+    expect(formatDocumentTitle(readingExam, createIdleSession(readingExam.id), t800)).toBe(
+      'F4 Eng. 1 (Reading) — Exam Timer',
+    );
+    expect(formatDocumentTitle(null, createIdleSession(null), t800)).toBe('Exam Timer');
+
+    const preSess = startExamSession(readingExam, t800, {
+      preExamMs: 5 * 60_000,
+      cues,
+    }).session;
+    expect(formatDocumentTitle(readingExam, preSess, t800)).toBe(
+      'Starts in 05:00 · F4 Eng. 1 (Reading) — Exam Timer',
+    );
+
+    const readingSess = tickSession(preSess, t800 + 5 * 60_000, cues).session;
+    expect(formatDocumentTitle(readingExam, readingSess, t800 + 5 * 60_000)).toBe(
+      'Reading 10:00 · F4 Eng. 1 (Reading) — Exam Timer',
+    );
+
+    const writingSess = tickSession(readingSess, t800 + 15 * 60_000, cues).session;
+    expect(formatDocumentTitle(readingExam, writingSess, t800 + 15 * 60_000)).toBe(
+      '1:30:00 · F4 Eng. 1 (Reading) — Exam Timer',
+    );
+
+    const pausedSess = pauseSession(writingSess, t800 + 25 * 60_000);
+    expect(formatDocumentTitle(readingExam, pausedSess, t800 + 30 * 60_000)).toBe(
+      'PAUSED 1:20:00 · F4 Eng. 1 (Reading) — Exam Timer',
+    );
+
+    const finishedSess = tickSession(writingSess, t800 + 105 * 60_000, cues).session;
+    expect(formatDocumentTitle(readingExam, finishedSess, t800 + 105 * 60_000)).toBe(
+      'TIME IS UP · F4 Eng. 1 (Reading) — Exam Timer',
+    );
+  });
+});
+

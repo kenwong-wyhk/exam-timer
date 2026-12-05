@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2, WifiOff } from 'lucide-react';
 import type { ProjectorSyncPayload } from '../types';
 import { subscribeProjectorReceiver } from '../lib/projectorSync';
@@ -16,8 +16,21 @@ export function ProjectorWindowView() {
   const [lastReceivedAtMs, setLastReceivedAtMs] = useState<number>(0);
   const [localNow, setLocalNow] = useState<number>(() => Date.now());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [controlsVisible, setControlsVisible] = useState<boolean>(false);
+  const hideTimerRef = useRef<number | null>(null);
 
   useWakeLock(true);
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+    }
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      setControlsVisible(false);
+    }, 2500);
+  }, []);
 
   useEffect(() => {
     document.title = 'Exam Hall Display — Wah Yan College, Hong Kong';
@@ -36,12 +49,28 @@ export function ProjectorWindowView() {
   }, []);
 
   useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const nextFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(nextFs);
+      if (nextFs) {
+        revealControls();
+      } else {
+        setControlsVisible(false);
+      }
+    };
     document.addEventListener('fullscreenchange', onFsChange);
     return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [revealControls]);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+      }
+    };
   }, []);
 
-  const toggleFullscreen = async () => {
+  const toggleFullscreen = useCallback(async () => {
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
@@ -51,7 +80,28 @@ export function ProjectorWindowView() {
     } catch {
       // Ignore fullscreen denial
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        void toggleFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleFullscreen]);
 
   const interpolatedNowMs = payload
     ? payload.virtualNowMs +
@@ -65,6 +115,8 @@ export function ProjectorWindowView() {
 
   return (
     <div
+      onMouseMove={isFullscreen ? revealControls : undefined}
+      onTouchStart={isFullscreen ? revealControls : undefined}
       className={`relative h-screen h-dvh w-full overflow-hidden ${
         theme === 'dark' ? 'bg-[#00204A]' : 'bg-white'
       }`}
@@ -100,9 +152,23 @@ export function ProjectorWindowView() {
       <button
         type="button"
         onClick={() => void toggleFullscreen()}
-        title={isFullscreen ? 'Exit Full Screen' : 'Enter Full Screen on Projector'}
+        onMouseEnter={() => {
+          if (isFullscreen) {
+            if (hideTimerRef.current !== null) {
+              window.clearTimeout(hideTimerRef.current);
+              hideTimerRef.current = null;
+            }
+            setControlsVisible(true);
+          }
+        }}
+        onMouseLeave={isFullscreen ? revealControls : undefined}
+        title={isFullscreen ? 'Exit Full Screen (Esc / F)' : 'Enter Full Screen on Projector (F)'}
         className={`fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity duration-300 cursor-pointer ${
-          isFullscreen ? 'opacity-0 hover:opacity-85' : 'opacity-75 hover:opacity-100'
+          isFullscreen
+            ? controlsVisible
+              ? 'opacity-95 pointer-events-auto'
+              : 'opacity-0 pointer-events-none hover:opacity-90 hover:pointer-events-auto'
+            : 'opacity-80 hover:opacity-100 pointer-events-auto'
         } ${
           theme === 'dark'
             ? 'bg-[#004898] text-white border border-white/30'
@@ -115,3 +181,4 @@ export function ProjectorWindowView() {
     </div>
   );
 }
+

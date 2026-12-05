@@ -26,6 +26,7 @@ export type SetupTabId = 'exams' | 'scripts' | 'voice' | 'rehearsal';
 interface SetupModalProps {
   isOpen: boolean;
   initialTab: SetupTabId;
+  activeExamType?: string | null;
   appData: PersistedAppData;
   voices: SpeechSynthesisVoice[];
   isSpeechSupported: boolean;
@@ -58,6 +59,7 @@ interface SetupModalProps {
 export function SetupModal({
   isOpen,
   initialTab,
+  activeExamType = null,
   appData,
   voices,
   isSpeechSupported,
@@ -107,6 +109,9 @@ export function SetupModal({
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-2 sm:p-5 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
@@ -185,6 +190,7 @@ export function SetupModal({
               selectedExamId={appData.selectedExamId}
               voices={voices}
               theme={appData.preferences.theme}
+              clockFormat={appData.preferences.clockFormat}
               onUpdateConfigMeta={onUpdateConfigMeta}
               onSaveExam={onSaveExam}
               onBulkUpdateExams={onBulkUpdateExams}
@@ -200,6 +206,7 @@ export function SetupModal({
           {activeTab === 'scripts' && (
             <ScriptsManagerTab
               scripts={appData.scripts}
+              initialExamType={activeExamType}
               voices={voices}
               theme={appData.preferences.theme}
               onUpdateScript={onUpdateScript}

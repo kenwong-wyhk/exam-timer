@@ -16,6 +16,7 @@ import type { ConfigMetadata, ExamItem, ExamLanguage, ScriptConfig } from '../..
 import { computeMinutesBetween, exportExamsToCsv, parseExamsCsv } from '../../lib/csvParser';
 import {
   addMinutesToScheduleTime,
+  formatScheduleTime,
   formatWyhkDate,
   getLanguageDisplayName,
   resolveExamLanguage,
@@ -30,6 +31,7 @@ interface ExamsManagerTabProps {
   selectedExamId: string | null;
   voices: SpeechSynthesisVoice[];
   theme: 'dark' | 'light';
+  clockFormat: '24h' | '12h';
   onUpdateConfigMeta: (next: ConfigMetadata) => void;
   onSaveExam: (exam: ExamItem) => void;
   onBulkUpdateExams: (examIds: string[], patch: Partial<ExamItem>) => void;
@@ -70,6 +72,7 @@ export function ExamsManagerTab({
   selectedExamId,
   voices,
   theme,
+  clockFormat,
   onUpdateConfigMeta,
   onSaveExam,
   onBulkUpdateExams,
@@ -385,12 +388,12 @@ export function ExamsManagerTab({
           <button
             type="button"
             onClick={() => setFormFilter('ALL')}
-            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition ${
               formFilter === 'ALL'
-                ? 'bg-sky-600 text-white'
+                ? 'bg-[#004898] text-white'
                 : isDark
-                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                  ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
+                  : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
             }`}
           >
             All ({exams.length})
@@ -402,12 +405,12 @@ export function ExamsManagerTab({
                 key={f}
                 type="button"
                 onClick={() => setFormFilter(f)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition ${
                   formFilter === f
-                    ? 'bg-sky-600 text-white'
+                    ? 'bg-[#004898] text-white'
                     : isDark
-                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                      ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
+                      : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 {f} ({count})
@@ -429,7 +432,7 @@ export function ExamsManagerTab({
               scrollEditorIntoView();
             }}
             data-testid="toggle-add-exam-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Exam
@@ -441,10 +444,10 @@ export function ExamsManagerTab({
             data-testid="toggle-csv-panel-btn"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
               showCsvPanel
-                ? 'bg-emerald-600 text-white'
+                ? 'bg-emerald-700 text-white'
                 : isDark
-                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                  ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                  : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
             }`}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -456,8 +459,8 @@ export function ExamsManagerTab({
             onClick={handleExportCsv}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
               isDark
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
             }`}
           >
             <Download className="h-3.5 w-3.5" />
@@ -466,30 +469,70 @@ export function ExamsManagerTab({
         </div>
       </div>
 
-      {/* Date Filter + Search Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <select
-          value={dateFilter}
-          onChange={(e) => setDateFilter(e.target.value)}
-          className={inputCls}
-        >
-          <option value="ALL">All Dates ({availableDates.length} exam days)</option>
-          {availableDates.map(([iso, label]) => (
-            <option key={iso} value={iso}>
-              {label}
-            </option>
-          ))}
-        </select>
+      {/* Date Filter + Search Bar + Showing X of Y badge */}
+      <div className="space-y-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <select
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className={inputCls}
+          >
+            <option value="ALL">All Dates ({availableDates.length} exam days)</option>
+            {availableDates.map(([iso, label]) => (
+              <option key={iso} value={iso}>
+                {label}
+              </option>
+            ))}
+          </select>
 
-        <div className="sm:col-span-2 relative">
-          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter by subject, venue (e.g. Hall, IHC), or notes..."
-            className={`${inputCls} pl-9`}
-          />
+          <div className="sm:col-span-2 relative">
+            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by subject, venue (e.g. Hall, IHC), or notes..."
+              className={`${inputCls} pl-9 ${searchQuery ? 'pr-9' : ''}`}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                title="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${
+              isDark
+                ? 'bg-[#00285C] text-[#B8D4F6]'
+                : 'bg-[#EBF2FA] text-[#004898]'
+            }`}
+          >
+            Showing {filteredExams.length} of {exams.length} exams
+          </span>
+          {(formFilter !== 'ALL' || dateFilter !== 'ALL' || searchQuery.trim()) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormFilter('ALL');
+                setDateFilter('ALL');
+                setSearchQuery('');
+              }}
+              className={`font-bold underline underline-offset-2 cursor-pointer ${
+                isDark ? 'text-[#EFBD2D] hover:text-[#FCE28A]' : 'text-[#004898] hover:text-[#003570]'
+              }`}
+            >
+              Clear Filters
+            </button>
+          )}
         </div>
       </div>
 
@@ -726,13 +769,13 @@ export function ExamsManagerTab({
             </div>
           </div>
 
-          {formError && <p className="mt-2 text-xs font-semibold text-rose-400">{formError}</p>}
+          {formError && <p className="mt-2 text-xs font-semibold text-[#FF7A82]">{formError}</p>}
 
           <div className="mt-4 flex justify-end">
             <button
               type="submit"
               data-testid="save-exam-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-sky-500 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-[#0058B8] cursor-pointer"
             >
               {isEditingExisting ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {isEditingExisting ? 'Update Exam' : 'Add Exam'}
@@ -758,7 +801,9 @@ export function ExamsManagerTab({
                   setCsvText(SAMPLE_CSV);
                   setCsvFeedback(null);
                 }}
-                className="text-xs font-semibold text-sky-400 hover:underline cursor-pointer"
+                className={`text-xs font-semibold hover:underline cursor-pointer ${
+                  isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'
+                }`}
               >
                 Load Sample CSV
               </button>
@@ -774,8 +819,8 @@ export function ExamsManagerTab({
                 onClick={() => fileInputRef.current?.click()}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-100'
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 <Upload className="h-3.5 w-3.5" />
@@ -784,7 +829,7 @@ export function ExamsManagerTab({
             </div>
           </div>
 
-          <p className={`text-xs mb-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <p className={`text-xs mb-2 ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
             Paste directly from <strong>Excel / Google Sheets</strong> (tab-separated) or standard CSV. Automatically normalizes Excel dates (<code className="font-mono">3/12/2026</code>, <code className="font-mono">3-Dec-26</code>) and times (<code className="font-mono">8:15:00 AM</code>).
           </p>
 
@@ -806,11 +851,11 @@ export function ExamsManagerTab({
               className={`mt-2 rounded-xl border px-3 py-2 text-xs space-y-1 ${
                 csvPreview.errors.length > 0
                   ? isDark
-                    ? 'bg-rose-950/35 border-rose-500/50 text-rose-200'
-                    : 'bg-rose-50 border-rose-300 text-rose-900'
+                    ? 'bg-rose-950/35 border-[#FF5A65]/50 text-rose-200'
+                    : 'bg-rose-50 border-[#D7000F]/40 text-rose-900'
                   : csvPreview.warnings.length > 0
                     ? isDark
-                      ? 'bg-amber-950/35 border-amber-500/50 text-amber-200'
+                      ? 'bg-amber-950/35 border-[#EFBD2D]/50 text-[#FCE28A]'
                       : 'bg-amber-50 border-amber-400 text-amber-950'
                     : isDark
                       ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
@@ -854,7 +899,7 @@ export function ExamsManagerTab({
               disabled={!csvText.trim()}
               onClick={() => handleCsvProcess(csvText)}
               data-testid="import-csv-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-40 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
               {replaceOnImport ? 'Replace Timetable from CSV' : 'Import Rows'}
@@ -874,7 +919,7 @@ export function ExamsManagerTab({
                 </p>
               ))}
               {csvFeedback.errors.map((err, i) => (
-                <p key={`e-${i}`} className="text-rose-400">
+                <p key={`e-${i}`} className="text-[#FF7A82]">
                   {err}
                 </p>
               ))}
@@ -888,8 +933,8 @@ export function ExamsManagerTab({
         <div
           className={`flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
             isDark
-              ? 'bg-sky-950/50 border-sky-500/50 text-sky-100'
-              : 'bg-sky-50 border-sky-400 text-sky-950'
+              ? 'bg-[#00285C]/70 border-[#2868B5] text-[#DCEBFF]'
+              : 'bg-[#EBF2FA] border-[#004898]/40 text-[#00326E]'
           }`}
         >
           <span className="font-bold">{checkedIds.size} selected:</span>
@@ -926,14 +971,14 @@ export function ExamsManagerTab({
           <button
             type="button"
             onClick={handleApplyBulkPatch}
-            className="rounded-lg bg-sky-600 px-3 py-1 font-bold text-white hover:bg-sky-500 cursor-pointer"
+            className="rounded-lg bg-[#004898] px-3 py-1 font-bold text-white hover:bg-[#0058B8] cursor-pointer"
           >
             Apply to Selected
           </button>
           <button
             type="button"
             onClick={handleRequestBulkDelete}
-            className="ml-auto rounded-lg bg-rose-600/90 px-3 py-1 font-bold text-white hover:bg-rose-500 cursor-pointer"
+            className="ml-auto rounded-lg bg-[#D7000F] px-3 py-1 font-bold text-white hover:bg-[#B8000D] cursor-pointer"
           >
             Delete Selected
           </button>
@@ -975,8 +1020,27 @@ export function ExamsManagerTab({
           <tbody className="divide-y divide-current/10">
             {filteredExams.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-6 text-center opacity-70">
-                  No exam papers match the current filter.
+                <td colSpan={8} className="p-6 text-center">
+                  <div className="space-y-2">
+                    <p className="opacity-70">No exam papers match the current filter.</p>
+                    {(formFilter !== 'ALL' || dateFilter !== 'ALL' || searchQuery.trim()) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormFilter('ALL');
+                          setDateFilter('ALL');
+                          setSearchQuery('');
+                        }}
+                        className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                          isDark
+                            ? 'bg-[#004898] hover:bg-[#0058B8] text-white'
+                            : 'bg-[#004898] hover:bg-[#0058B8] text-white'
+                        }`}
+                      >
+                        Clear Filters
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ) : (
@@ -991,11 +1055,11 @@ export function ExamsManagerTab({
                     className={`transition ${
                       isSelected
                         ? isDark
-                          ? 'bg-sky-950/40'
-                          : 'bg-sky-50'
+                          ? 'bg-[#002B5E]/65'
+                          : 'bg-[#EBF2FA]'
                         : isDark
-                          ? 'hover:bg-slate-900/60'
-                          : 'hover:bg-slate-50'
+                          ? 'hover:bg-[#001A3B]'
+                          : 'hover:bg-[#F5F8FC]'
                     }`}
                   >
                     <td className="p-2.5 align-top">
@@ -1016,8 +1080,12 @@ export function ExamsManagerTab({
                     <td className="p-2.5 align-top whitespace-nowrap tabular-nums">
                       {exam.scheduledStart ? (
                         <>
-                          <div className="font-semibold">{exam.scheduledStart}</div>
-                          <div className="text-[11px] opacity-65">– {exam.scheduledEnd || ''}</div>
+                          <div className="font-semibold">
+                            {formatScheduleTime(exam.scheduledStart, clockFormat)}
+                          </div>
+                          <div className="text-[11px] opacity-65">
+                            – {exam.scheduledEnd ? formatScheduleTime(exam.scheduledEnd, clockFormat) : ''}
+                          </div>
                         </>
                       ) : (
                         <span className="opacity-50">—</span>
@@ -1064,7 +1132,11 @@ export function ExamsManagerTab({
                         <span className="opacity-65">m</span>
                       </div>
                       {exam.readingTime > 0 && (
-                        <div className="text-[10px] text-indigo-400 mt-0.5">
+                        <div
+                          className={`text-[10px] mt-0.5 font-semibold ${
+                            isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'
+                          }`}
+                        >
                           +{exam.readingTime}m read
                         </div>
                       )}
@@ -1108,10 +1180,10 @@ export function ExamsManagerTab({
                           onClick={() => onSelectExam(exam.id)}
                           className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                             isSelected
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-emerald-700 text-white'
                               : isDark
-                                ? 'bg-slate-800 hover:bg-sky-600 text-slate-100'
-                                : 'bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-800'
+                                ? 'bg-[#00285C] hover:bg-[#004898] text-white'
+                                : 'bg-[#F0F5FB] hover:bg-[#004898] hover:text-white text-[#004898]'
                           }`}
                         >
                           {isSelected ? 'Loaded' : 'Load'}
@@ -1128,7 +1200,7 @@ export function ExamsManagerTab({
                           }}
                           title="Edit all details"
                           className={`rounded-lg p-1.5 cursor-pointer ${
-                            isDark ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-100 text-slate-700'
+                            isDark ? 'hover:bg-[#00285C] text-[#CFE4FF]' : 'hover:bg-[#EBF2FA] text-[#004898]'
                           }`}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
@@ -1138,7 +1210,7 @@ export function ExamsManagerTab({
                           onClick={() => handleDuplicate(exam)}
                           title="Duplicate row"
                           className={`rounded-lg p-1.5 cursor-pointer ${
-                            isDark ? 'hover:bg-slate-800 text-slate-300' : 'hover:bg-slate-100 text-slate-700'
+                            isDark ? 'hover:bg-[#00285C] text-[#CFE4FF]' : 'hover:bg-[#EBF2FA] text-[#004898]'
                           }`}
                         >
                           <Copy className="h-3.5 w-3.5" />
@@ -1150,7 +1222,7 @@ export function ExamsManagerTab({
                           }
                           title="Delete exam"
                           className={`rounded-lg p-1.5 cursor-pointer ${
-                            isDark ? 'hover:bg-rose-500/20 text-rose-400' : 'hover:bg-rose-100 text-rose-600'
+                            isDark ? 'hover:bg-[#D7000F]/20 text-[#FF7A82]' : 'hover:bg-[#FDF0F1] text-[#D7000F]'
                           }`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

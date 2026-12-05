@@ -156,3 +156,44 @@
 .animate-gentle-pulse {
   animation: gentlePulse 2s ease-in-out infinite;
 }
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #efbd2d;
+  outline-offset: 2px;
+}
+
+.stage-surface-dark {
+  background-color: #001c42;
+  background-image: radial-gradient(ellipse 85% 60% at 50% 0%, #00285c 0%, #001c42 75%);
+}
+
+.stage-surface-light {
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+@keyframes audioBarBounce {
+  0%,
+  100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-audio-bar {
+  transform-origin: bottom;
+  animation: audioBarBounce 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-gentle-pulse,
+  .animate-audio-bar {
+    animation: none;
+  }
+}
+

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -19,6 +19,7 @@ import { ConfirmModal } from '../ConfirmModal';
 
 interface ScriptsManagerTabProps {
   scripts: ScriptConfig[];
+  initialExamType?: string | null;
   voices: SpeechSynthesisVoice[];
   theme: 'dark' | 'light';
   onUpdateScript: (script: ScriptConfig) => void;
@@ -49,6 +50,7 @@ const INSERT_CHIPS = [
 
 export function ScriptsManagerTab({
   scripts,
+  initialExamType = null,
   voices,
   theme,
   onUpdateScript,
@@ -56,15 +58,26 @@ export function ScriptsManagerTab({
   onDeleteScript,
 }: ScriptsManagerTabProps) {
   const isDark = theme === 'dark';
-  const [selectedType, setSelectedType] = useState<string>(
-    () => scripts[0]?.examType ?? 'Standard Written',
-  );
+  const [selectedType, setSelectedType] = useState<string>(() => {
+    if (initialExamType && scripts.some((s) => s.examType === initialExamType)) {
+      return initialExamType;
+    }
+    return scripts[0]?.examType ?? 'Standard Written';
+  });
   const [newTypeName, setNewTypeName] = useState('');
   const [uploadStatus, setUploadStatus] = useState<string>('');
   const [uploadError, setUploadError] = useState<string>('');
   const [pendingDeleteType, setPendingDeleteType] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
+  const scriptsRef = useRef(scripts);
+  scriptsRef.current = scripts;
+
+  useEffect(() => {
+    if (initialExamType && scriptsRef.current.some((s) => s.examType === initialExamType)) {
+      setSelectedType(initialExamType);
+    }
+  }, [initialExamType]);
 
   const activeScript =
     scripts.find((s) => s.examType === selectedType) ?? scripts[0] ?? null;
@@ -153,7 +166,7 @@ export function ScriptsManagerTab({
       {/* Exam Type selector & creation */}
       <div
         className={`rounded-2xl border p-4 space-y-3 ${
-          isDark ? 'bg-slate-900/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+          isDark ? 'bg-[#001F47]/90 border-[#1A4E8C]' : 'bg-[#F5F8FC] border-[#C5D5E8]'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -169,10 +182,10 @@ export function ScriptsManagerTab({
                 }}
                 className={`rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   activeScript?.examType === s.examType
-                    ? 'bg-sky-600 text-white'
+                    ? 'bg-[#004898] text-white shadow-xs'
                     : isDark
-                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                      : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                      ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
+                      : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 {s.examType}
@@ -188,14 +201,14 @@ export function ScriptsManagerTab({
               placeholder="New Exam Type (e.g. Listening)"
               className={`rounded-xl border px-3 py-1.5 text-xs ${
                 isDark
-                  ? 'bg-slate-950 border-slate-700 text-white'
-                  : 'bg-white border-slate-300 text-slate-900'
+                  ? 'bg-[#001028] border-[#1D5396] text-white placeholder:text-[#7DA4D4]'
+                  : 'bg-white border-[#B8CDE6] text-black'
               }`}
             />
             <button
               type="button"
               onClick={handleCreateScript}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Type
@@ -226,7 +239,7 @@ export function ScriptsManagerTab({
                 <option value="zh-HK">Cantonese (zh-HK)</option>
                 <option value="zh-CN">Putonghua (zh-CN)</option>
               </select>
-              <p className={`mt-1 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <p className={`mt-1 text-[11px] ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
                 Note: Exams marked Putonghua (or named Putonghua / 普通話) automatically override to Putonghua (zh-CN).
               </p>
             </div>
@@ -271,8 +284,8 @@ export function ScriptsManagerTab({
                 onClick={() => fileInputRef.current?.click()}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-100'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 <Upload className="h-3.5 w-3.5" />
@@ -290,8 +303,8 @@ export function ScriptsManagerTab({
                 }
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 <Download className="h-3.5 w-3.5" />
@@ -309,8 +322,8 @@ export function ScriptsManagerTab({
                 }
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
                   isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -322,7 +335,11 @@ export function ScriptsManagerTab({
               <button
                 type="button"
                 onClick={() => setPendingDeleteType(activeScript.examType)}
-                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  isDark
+                    ? 'text-[#FF7A82] hover:bg-[#D7000F]/20'
+                    : 'text-[#D7000F] hover:bg-[#FDF0F1]'
+                }`}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete Exam Type
@@ -331,11 +348,11 @@ export function ScriptsManagerTab({
           </div>
 
           {uploadStatus && <p className="text-xs font-semibold text-emerald-400">{uploadStatus}</p>}
-          {uploadError && <p className="text-xs font-semibold text-rose-400">{uploadError}</p>}
+          {uploadError && <p className="text-xs font-semibold text-[#FF7A82]">{uploadError}</p>}
 
           {/* Quick-Insert Tag & Placeholder Chips */}
           <div>
-            <div className={`text-[11px] font-semibold mb-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <div className={`text-[11px] font-semibold mb-1.5 ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
               Click to insert trigger, pause, or placeholder at cursor:
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -346,8 +363,8 @@ export function ScriptsManagerTab({
                   onClick={() => handleInsertChip(chip)}
                   className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold transition cursor-pointer ${
                     isDark
-                      ? 'bg-slate-800 hover:bg-sky-600 text-sky-300 hover:text-white border border-slate-700'
-                      : 'bg-slate-100 hover:bg-sky-600 text-sky-800 hover:text-white border border-slate-300'
+                      ? 'bg-[#00285C] hover:bg-[#004898] text-[#9EC6F5] hover:text-white border border-[#2868B5]'
+                      : 'bg-[#F0F5FB] hover:bg-[#004898] text-[#004898] hover:text-white border border-[#C5D5E8]'
                   }`}
                 >
                   {chip.trim()}

@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, Info, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Bell, Info, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
 import type { ChimeStyle, ResolvedLanguage, VoiceSettings } from '../../types';
 import { groupVoicesByLanguage, hasVoiceForLanguage } from '../../lib/speechEngine';
 
@@ -23,6 +23,12 @@ export function VoiceAudioTab({
 }: VoiceAudioTabProps) {
   const isDark = theme === 'dark';
   const voiceGroups = groupVoicesByLanguage(voices);
+
+  const hasNonDefaultDelivery =
+    Math.abs(voiceSettings.rate - 1.0) > 0.001 ||
+    Math.abs(voiceSettings.pitch - 1.0) > 0.001 ||
+    Math.abs(voiceSettings.volume - 1.0) > 0.001 ||
+    Math.abs(voiceSettings.chimeVolume - 0.7) > 0.001;
 
   const selectCls = `w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#004898] ${
     isDark
@@ -62,8 +68,8 @@ export function VoiceAudioTab({
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                   isDark
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                    : 'bg-sky-100 text-sky-900 border border-sky-400'
+                    ? 'bg-[#004898]/50 text-[#CFE4FF] border border-[#3B82D6]/50'
+                    : 'bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
                 }`}
               >
                 Online Only
@@ -76,8 +82,8 @@ export function VoiceAudioTab({
               onClick={() => onTestLanguageVoice(testLang)}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                 isDark
-                  ? 'bg-sky-500/20 text-sky-300 hover:bg-sky-500/30'
-                  : 'bg-sky-100 text-sky-900 hover:bg-sky-200'
+                  ? 'bg-[#00285C] text-[#CFE4FF] hover:bg-[#004898] border border-[#2868B5]'
+                  : 'bg-[#EBF2FA] text-[#004898] hover:bg-[#D8E7F7] border border-[#B8CDE6]'
               }`}
             >
               <Volume2 className="h-3 w-3" />
@@ -108,11 +114,11 @@ export function VoiceAudioTab({
         className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs ${
           isSpeechSupported
             ? isDark
-              ? 'bg-sky-950/35 border-sky-500/40 text-sky-100'
-              : 'bg-sky-50 border-sky-300 text-sky-950'
+              ? 'bg-[#00285C]/55 border-[#2868B5]/60 text-[#DCEBFF]'
+              : 'bg-[#EBF2FA] border-[#B8CDE6] text-[#00326E]'
             : isDark
-              ? 'bg-rose-950/40 border-rose-500/50 text-rose-200'
-              : 'bg-rose-50 border-rose-400 text-rose-900'
+              ? 'bg-rose-950/40 border-[#FF5A65]/50 text-rose-200'
+              : 'bg-rose-50 border-[#D7000F]/50 text-rose-900'
         }`}
       >
         <Info className="h-4 w-4 shrink-0 mt-0.5" />
@@ -148,7 +154,7 @@ export function VoiceAudioTab({
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 Prefer Offline Local OS Voices (Recommended for Exam Halls)
               </strong>
-              <span className={`block text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <span className={`block text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
                 Prioritizes locally installed Windows/macOS voices over cloud voices that can fail or hang on flaky hall Wi-Fi. Cloud voices also automatically fall back to local OS voices if an error occurs.
               </span>
             </span>
@@ -235,15 +241,40 @@ export function VoiceAudioTab({
       <div className={cardCls}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold uppercase tracking-wider">Speech Delivery &amp; Chime</h3>
-          <button
-            type="button"
-            onClick={onTestActiveExamVoice}
-            data-testid="test-audio-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
-          >
-            <Volume2 className="h-4 w-4" />
-            Test Audio (Active Exam)
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasNonDefaultDelivery && (
+              <button
+                type="button"
+                data-testid="reset-voice-defaults-btn"
+                onClick={() =>
+                  onUpdateVoiceSettings({
+                    ...voiceSettings,
+                    rate: 1.0,
+                    pitch: 1.0,
+                    volume: 1.0,
+                    chimeVolume: 0.7,
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold border transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#FCE28A] border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border-[#B8CDE6]'
+                }`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Defaults
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onTestActiveExamVoice}
+              data-testid="test-audio-btn"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-4 py-2 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+            >
+              <Volume2 className="h-4 w-4" />
+              Test Audio (Active Exam)
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -261,7 +292,7 @@ export function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, rate: Number(e.target.value) })
               }
-              className="w-full accent-sky-500"
+              className="w-full accent-[#004898]"
             />
             <div className="flex justify-between text-[10px] opacity-60">
               <span>0.7x Slower</span>
@@ -284,7 +315,7 @@ export function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, pitch: Number(e.target.value) })
               }
-              className="w-full accent-sky-500"
+              className="w-full accent-[#004898]"
             />
           </div>
 
@@ -302,7 +333,7 @@ export function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, volume: Number(e.target.value) })
               }
-              className="w-full accent-sky-500"
+              className="w-full accent-[#004898]"
             />
           </div>
         </div>
@@ -316,9 +347,9 @@ export function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, chimeEnabled: e.target.checked })
               }
-              className="h-4 w-4 accent-sky-500"
+              className="h-4 w-4 accent-[#004898]"
             />
-            <Bell className="h-4 w-4 text-sky-400" />
+            <Bell className={`h-4 w-4 ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`} />
             Pre-Announcement Chime
           </label>
 
@@ -356,7 +387,7 @@ export function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, chimeVolume: Number(e.target.value) })
               }
-              className="w-full accent-sky-500 disabled:opacity-40"
+              className="w-full accent-[#004898] disabled:opacity-40"
             />
           </div>
         </div>
@@ -364,3 +395,4 @@ export function VoiceAudioTab({
     </div>
   );
 }
+

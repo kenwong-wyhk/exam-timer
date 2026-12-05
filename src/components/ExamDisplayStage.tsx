@@ -227,7 +227,7 @@ function IndependentCountdownTile({
         </span>
         {statusPill && (
           <span
-            className={`rounded-full border font-bold uppercase tracking-wide ${
+            className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
               projectorMode
                 ? 'px-3.5 py-0.5 text-sm sm:text-base lg:text-lg'
                 : 'px-3 py-0.5 text-xs sm:text-sm'
@@ -240,7 +240,7 @@ function IndependentCountdownTile({
 
       <div
         data-testid={`board-countdown-${boardIndex}`}
-        className={`tabular-nums font-wyhk-display font-extrabold select-none ${
+        className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 ${
           projectorMode ? 'countdown-dual-col-projector' : 'countdown-dual-col'
         } ${countdownColor}`}
       >
@@ -258,13 +258,17 @@ function IndependentCountdownTile({
         />
         {marker15Pct !== null && (
           <div
-            className="absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D]"
+            className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
+              isDark ? 'ring-black/40' : 'ring-white/80'
+            }`}
             style={{ left: `${marker15Pct}%` }}
           />
         )}
         {marker5Pct !== null && (
           <div
-            className="absolute top-0 bottom-0 w-1.5 bg-[#D7000F]"
+            className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
+              isDark ? 'ring-black/40' : 'ring-white/80'
+            }`}
             style={{ left: `${marker5Pct}%` }}
           />
         )}
@@ -559,6 +563,13 @@ export function ExamDisplayStage({
             ? '尚餘時間'
             : 'Remaining Time';
 
+  const anyFinished =
+    session.phase === 'FINISHED' ||
+    Boolean(activeDual && secondarySession?.phase === 'FINISHED');
+  const anyPaused =
+    session.isPaused ||
+    Boolean(activeDual && secondarySession?.isPaused);
+
   return (
     <div
       className={`relative overflow-hidden flex flex-col ${
@@ -568,18 +579,36 @@ export function ExamDisplayStage({
       } ${
         isDark
           ? projectorMode
-            ? 'bg-[#00204A] text-white'
-            : 'bg-[#001D44] border-[#194A87] text-white'
+            ? 'stage-surface-dark text-white'
+            : `stage-surface-dark text-white ${
+                session.phase === 'FINISHED' ? 'border-[#D7000F]/80' : 'border-[#194A87]'
+              }`
           : projectorMode
-            ? 'bg-white text-black'
-            : 'bg-white border-[#D0DCEB] text-black'
+            ? 'stage-surface-light text-black'
+            : `stage-surface-light text-black ${
+                session.phase === 'FINISHED' ? 'border-[#D7000F]/80' : 'border-[#D0DCEB]'
+              }`
       }`}
     >
-      {/* Subtle WYHK Top Hairline Accent (Royal Blue + Cross Red — zero clutter) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex h-1" aria-hidden="true">
-        <div className="h-full flex-1 bg-[#004898]" />
-        <div className="h-full w-24 sm:w-40 bg-[#D7000F]" />
-      </div>
+      {/* Subtle WYHK Top Hairline Accent — phase-responsive (Finished Red / Paused Gold / Standard Royal Blue + Cross Red) */}
+      {anyFinished ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-[#D7000F] transition-colors duration-300"
+          aria-hidden="true"
+        />
+      ) : anyPaused ? (
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 h-1.5 transition-colors duration-300 ${
+            isDark ? 'bg-[#EFBD2D]' : 'bg-[#C59436]'
+          }`}
+          aria-hidden="true"
+        />
+      ) : (
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex h-1" aria-hidden="true">
+          <div className="h-full flex-1 bg-[#004898]" />
+          <div className="h-full w-24 sm:w-40 bg-[#D7000F]" />
+        </div>
+      )}
 
       {/* Temporary Student-Facing Extension Confirmation Strip (Overlays cleanly, zero layout jump) */}
       {showExtensionBanner && extensionNotice && (
@@ -645,7 +674,7 @@ export function ExamDisplayStage({
               {statusPill && (
                 <span
                   data-testid="status-pill"
-                  className={`rounded-full border font-bold uppercase tracking-wide ${
+                  className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
                     projectorMode
                       ? 'px-4 py-0.5 projector-label'
                       : 'px-3 py-0.5 text-xs sm:text-sm'
@@ -658,7 +687,7 @@ export function ExamDisplayStage({
 
             <div
               data-testid="main-countdown"
-              className={`tabular-nums font-wyhk-display font-extrabold select-none ${
+              className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 ${
                 projectorMode ? 'countdown-projector' : 'countdown-hero'
               } ${countdownColorClass}`}
             >
@@ -679,14 +708,18 @@ export function ExamDisplayStage({
                 {marker15Pct !== null && (
                   <div
                     title="15 minutes remaining"
-                    className="absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D]"
+                    className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
+                      isDark ? 'ring-black/40' : 'ring-white/80'
+                    }`}
                     style={{ left: `${marker15Pct}%` }}
                   />
                 )}
                 {marker5Pct !== null && (
                   <div
                     title="5 minutes remaining"
-                    className="absolute top-0 bottom-0 w-1.5 bg-[#D7000F]"
+                    className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
+                      isDark ? 'ring-black/40' : 'ring-white/80'
+                    }`}
                     style={{ left: `${marker5Pct}%` }}
                   />
                 )}

@@ -136,7 +136,7 @@ export function RehearsalBackupTab({
             Publish &amp; Distribute Settings (Zero-Code Teacher Workflow)
           </h3>
         </div>
-        <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+        <p className={`text-xs leading-relaxed ${isDark ? 'text-[#DCEBFF]' : 'text-slate-700'}`}>
           Current Pack: <strong>{appData.configMeta.schoolName}</strong> —{' '}
           <strong>{appData.configMeta.termName}</strong> ({appData.exams.length} exam papers,{' '}
           {appData.scripts.length} script templates).
@@ -146,13 +146,13 @@ export function RehearsalBackupTab({
           {/* Option 1: Hosted School Web Server */}
           <div
             className={`rounded-xl border p-3.5 space-y-2 ${
-              isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-white border-slate-200'
+              isDark ? 'bg-[#00122A]/85 border-[#1D5396]' : 'bg-white border-[#C5D5E8]'
             }`}
           >
-            <div className="text-xs font-bold text-sky-400">
+            <div className={`text-xs font-bold ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`}>
               Option 1 — School Intranet / Web Hosting (Recommended)
             </div>
-            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
               Edit the timetable in the <strong>Exams &amp; CSV</strong> tab, click below to download{' '}
               <code className="font-mono">exam-config.json</code>, and replace that single file next to{' '}
               <code className="font-mono">index.html</code> on the school web server. All exam-room laptops auto-detect updates on next open (and stay cached offline).
@@ -161,7 +161,7 @@ export function RehearsalBackupTab({
               type="button"
               onClick={handleExportPublishedJson}
               data-testid="export-backup-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-500 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
               Export exam-config.json
@@ -171,13 +171,13 @@ export function RehearsalBackupTab({
           {/* Option 2: Zero-Server Offline HTML */}
           <div
             className={`rounded-xl border p-3.5 space-y-2 ${
-              isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-white border-slate-200'
+              isDark ? 'bg-[#00122A]/85 border-[#1D5396]' : 'bg-white border-[#C5D5E8]'
             }`}
           >
-            <div className="text-xs font-bold text-emerald-400">
+            <div className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
               Option 2 — Pre-Configured Standalone Offline HTML (USB)
             </div>
-            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
               Packages the entire app + your latest edited timetable &amp; scripts into a single self-contained{' '}
               <code className="font-mono">.html</code> file. Copy onto USB sticks and double-click on any offline room laptop — no manual import needed.
             </p>
@@ -185,7 +185,7 @@ export function RehearsalBackupTab({
               type="button"
               onClick={handleExportPreconfiguredHtml}
               data-testid="export-offline-html-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
             >
               <FileCode2 className="h-3.5 w-3.5" />
               Download Pre-Configured Offline HTML
@@ -208,8 +208,8 @@ export function RehearsalBackupTab({
             data-testid="import-backup-btn"
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer ${
               isDark
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700'
-                : 'bg-white hover:bg-slate-100 text-slate-900 border border-slate-300'
+                ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
@@ -219,7 +219,11 @@ export function RehearsalBackupTab({
           <button
             type="button"
             onClick={onRequestFactoryReset}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+            className={`ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
+              isDark
+                ? 'text-[#FF7A82] hover:bg-[#D7000F]/20'
+                : 'text-[#D7000F] hover:bg-[#FDF0F1]'
+            }`}
           >
             Restore Built-In WYHK 2026–27 Defaults
           </button>
@@ -230,18 +234,18 @@ export function RehearsalBackupTab({
             {backupMessage}
           </p>
         )}
-        {backupError && <p className="text-xs font-semibold text-rose-400">{backupError}</p>}
+        {backupError && <p className="text-xs font-semibold text-[#FF7A82]">{backupError}</p>}
       </div>
 
       {/* Rehearsal & Fast-Forward Testing */}
       <div className={cardCls}>
         <div className="flex items-center gap-2">
-          <FastForward className="h-4 w-4 text-amber-400" />
+          <FastForward className="h-4 w-4 text-[#EFBD2D]" />
           <h3 className="text-sm font-bold uppercase tracking-wider">
             Exam Rehearsal / Fast-Forward Simulator
           </h3>
         </div>
-        <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+        <p className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
           Test an entire exam schedule, phase transition, and voice cue sequence in seconds before exam day. Remember to return to <strong>1x (Real Time)</strong> before a real examination.
         </p>
 
@@ -262,11 +266,11 @@ export function RehearsalBackupTab({
               className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                 speedMultiplier === speed
                   ? speed > 1
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'bg-emerald-600 text-white'
+                    ? 'bg-[#EFBD2D] text-[#001836]'
+                    : 'bg-emerald-700 text-white'
                   : isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
               }`}
             >
               {speed === 1 ? '1x (Real Time)' : `${speed}x Fast-Forward`}
@@ -280,7 +284,7 @@ export function RehearsalBackupTab({
             disabled={!nextPendingCue}
             onClick={onJumpToNextCue}
             data-testid="jump-next-cue-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C59436] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#AE7E24] disabled:opacity-40 cursor-pointer"
           >
             <SkipForward className="h-3.5 w-3.5" />
             {nextPendingCue
@@ -293,7 +297,7 @@ export function RehearsalBackupTab({
             disabled={!canTestNextAnnouncement}
             onClick={onTestNextAnnouncement}
             data-testid="test-next-announcement-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] hover:bg-[#0058B8] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5" />
             Test Next Announcement
@@ -304,8 +308,8 @@ export function RehearsalBackupTab({
             onClick={onResetClockToRealTime}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
               isDark
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                : 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
+                : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
             }`}
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -317,7 +321,7 @@ export function RehearsalBackupTab({
       {/* Display & Invigilator Preferences */}
       <div className={cardCls}>
         <div className="flex items-center gap-2">
-          <Sliders className="h-4 w-4 text-sky-400" />
+          <Sliders className={`h-4 w-4 ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`} />
           <h3 className="text-sm font-bold uppercase tracking-wider">Display &amp; Invigilator Preferences</h3>
         </div>
 
@@ -368,11 +372,11 @@ export function RehearsalBackupTab({
                     showAnnouncementCaptions: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 accent-sky-500"
+                className="mt-0.5 h-4 w-4 accent-[#004898]"
               />
               <span>
                 <strong className="block">Show Announcement Script on Screen While Speaking</strong>
-                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <span className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
                   Off by default to keep the exam timer clean. Turn on to display live spoken announcement captions on the display and student projector.
                 </span>
               </span>
@@ -391,11 +395,11 @@ export function RehearsalBackupTab({
                     showInvigilatorReminders: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 accent-sky-500"
+                className="mt-0.5 h-4 w-4 accent-[#004898]"
               />
               <span>
                 <strong className="block">Show Invigilator-Only Notes in Cue Panel</strong>
-                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <span className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
                   Off by default. Turn on to show invigilator-only handbook reminders and emergency contact in the Cue Panel; strictly hidden in Full-Screen Projector Mode and the Pop-Out Student Display window.
                 </span>
               </span>

@@ -131,7 +131,7 @@ const RAW_TIMETABLE_ROWS: CompactExamRow[] = [
   ['wyhk-2627-f3-20', 'F3', '2026-12-16', 'Day 12', '08:15', '09:15', 'F3 Geography', 60, F3_ROOMS, 'English Written (Calculator)', 'en'],
   ['wyhk-2627-f3-21', 'F3', '2026-12-16', 'Day 12', '09:45', '11:45', 'F3 Putonghua (Oral) -3K', 120, 'Rm 5W', 'Chinese / Putonghua Oral', 'zh-CN', '口試資料', 'Putonghua oral session — announcements spoken in Putonghua (zh-CN).'],
 
-  // ===================== FORM 4 (21 papers) =====================
+  // ===================== FORM 4 (20 papers) =====================
   ['wyhk-2627-f4-01', 'F4', '2026-12-03', 'Day 1', '08:15', '09:15', 'F4 Ignatian Values Education', 60, F4_ROOMS, 'English Written (No Calculator)', 'en'],
   ['wyhk-2627-f4-02', 'F4', '2026-12-03', 'Day 1', '10:00', '11:30', 'F4 Biology', 90, F4_ROOMS, 'English Written (Calculator)', 'en'],
   ['wyhk-2627-f4-03', 'F4', '2026-12-04', 'Day 2', '08:15', '09:45', 'F4 Eng. 1 (Reading)', 90, 'Hall', 'English Written (No Calculator)', 'en', 'one Question-Answer Book and one Reading Passages Booklet', FLAG_RAISING_NOTE],
@@ -152,9 +152,8 @@ const RAW_TIMETABLE_ROWS: CompactExamRow[] = [
   ['wyhk-2627-f4-18', 'F4', '2026-12-14', 'Day 10', '10:30', '11:45', 'F4 Economics', 75, 'IHC', 'English Written (Calculator)', 'en'],
   ['wyhk-2627-f4-19', 'F4', '2026-12-15', 'Day 11', '08:15', '09:45', 'F4 Chemistry', 90, 'IHC', 'English Written (Calculator)', 'en'],
   ['wyhk-2627-f4-20', 'F4', '2026-12-15', 'Day 11', '10:30', '12:00', 'F4 Geography', 90, 'IHC', 'English Written (Calculator)', 'en'],
-  ['wyhk-2627-f4-21', 'F4', '2026-12-16', 'Day 12', '13:00', '16:30', 'F4 Eng. 4 (Speaking)', 210, "G/F classrooms, Innovator's Hub", 'English Oral / Speaking', 'en', 'speaking materials', 'Oral / Speaking examination session.'],
 
-  // ===================== FORM 5 (23 papers) =====================
+  // ===================== FORM 5 (22 papers) =====================
   ['wyhk-2627-f5-01', 'F5', '2026-12-03', 'Day 1', '08:15', '09:45', 'F5 Chin. 1 (Reading)', 90, 'Hall', 'Chinese Written', 'zh-HK', '試題答題簿一本及閱讀能力考材一本'],
   ['wyhk-2627-f5-02', 'F5', '2026-12-03', 'Day 1', '08:15', '09:15', 'F5 NCS Chin. 1 (Reading)', 60, 'Hall', 'Chinese Written', 'zh-HK', '試題答題簿一本'],
   ['wyhk-2627-f5-03', 'F5', '2026-12-03', 'Day 1', '10:30', '12:45', 'F5 Chin. 2 (Writing)', 135, 'Hall', 'Chinese Written', 'zh-HK', '試卷一份及寫作答題簿一本'],
@@ -174,7 +173,6 @@ const RAW_TIMETABLE_ROWS: CompactExamRow[] = [
   ['wyhk-2627-f5-17', 'F5', '2026-12-12', 'Day 9', '10:30', '12:15', 'F5 History', 105, 'Hall', 'English Written (No Calculator)', 'en'],
   ['wyhk-2627-f5-18', 'F5', '2026-12-14', 'Day 10', '08:15', '09:45', 'F5 Chinese History', 90, 'IHC', 'Chinese Written', 'zh-HK', '試題答題簿一本'],
   ['wyhk-2627-f5-19', 'F5', '2026-12-14', 'Day 10', '10:30', '12:00', 'F5 Information & Communication Technology', 90, 'IHC', 'English Written (Calculator)', 'en'],
-  ['wyhk-2627-f5-20', 'F5', '2026-12-15', 'Day 11', '13:00', '16:30', 'F5 Eng. 4 (Speaking)', 210, '2/F classrooms, IHC', 'English Oral / Speaking', 'en', 'speaking materials', 'Oral / Speaking examination session.'],
   ['wyhk-2627-f5-21', 'F5', '2026-12-16', 'Day 12', '08:15', '09:15', 'F5 Ignatian Values Education', 60, 'Hall', 'English Written (No Calculator)', 'en'],
   ['wyhk-2627-f5-22', 'F5', '2026-12-16', 'Day 12', '10:00', '11:30', 'F5 Mathematics (M1)', 90, 'Hall', 'English Written (Calculator)', 'en', 'one Question-Answer Book and one Rough Work Sheet'],
   ['wyhk-2627-f5-23', 'F5', '2026-12-16', 'Day 12', '10:00', '11:30', 'F5 Mathematics (M2)', 90, 'Hall', 'English Written (Calculator)', 'en', 'one Question-Answer Book and one Rough Work Sheet'],

@@ -1,5 +1,6 @@
 import type { ExamItem } from '../types';
 import { normalizeLanguageInput } from './languageUtils';
+import { isSpeakingExam } from './venueUtils';
 
 export interface CsvImportResult {
   exams: ExamItem[];
@@ -298,6 +299,13 @@ export function parseExamsCsv(
 
     if (!subject) {
       errors.push(`Row ${rowNum}: Missing subject name.`);
+      continue;
+    }
+
+    if (isSpeakingExam({ subject, examType })) {
+      warnings.push(
+        `Row ${rowNum} ("${subject}"): Skipped Speaking examination (not timed by Exam Timer).`,
+      );
       continue;
     }
 

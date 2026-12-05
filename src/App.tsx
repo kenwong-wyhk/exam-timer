@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Calculator,
+  ChevronDown,
   Download,
   FastForward,
   Info,
+  Layers,
   MapPin,
   Minimize2,
   Moon,
@@ -40,9 +41,7 @@ import {
   formatScheduleTime,
   formatSpokenSubjectName,
   formatWyhkDate,
-  getCalculatorPolicy,
   getLanguageDisplayName,
-  isCalculatorMismatch,
   resolveExamLanguage,
 } from './lib/languageUtils';
 import {
@@ -95,6 +94,7 @@ import {
   buildVenueSessionsForDay,
   extractVenueGroups,
   findNextDateForVenue,
+  getVenueFloorLabel,
   getVenueRoomCode,
   pickRecommendedSessionForTime,
   type VenueExamSession,
@@ -168,8 +168,6 @@ function ExamTimerConsole() {
       ? (allVenues.find((v) => v.toLowerCase() === rawSavedVenue.toLowerCase()) ?? null)
       : null;
 
-    const selectionMode: 'venue' | 'form' = allVenues.length > 0 ? 'venue' : 'form';
-
     const initialVenueDate = (() => {
       if (allDates.includes(bootTodayIso)) return bootTodayIso;
       if (matchedVenue) {
@@ -196,8 +194,8 @@ function ExamTimerConsole() {
         adjustTarget: live.adjustTarget,
         recovered: true,
         selectedVenue: matchedVenue,
-        selectionMode,
         initialVenueDate: recoveredExam?.examDate || initialVenueDate,
+        initialVenuePopover: 'closed' as const,
       };
     }
 
@@ -223,10 +221,23 @@ function ExamTimerConsole() {
           adjustTarget: 'both' as AdjustTarget,
           recovered: false,
           selectedVenue: matchedVenue,
-          selectionMode,
           initialVenueDate,
+          initialVenuePopover: 'closed' as const,
         };
       }
+      // Assigned venue has 0 exams on default date -> pop open slots notice immediately
+      return {
+        data,
+        session: createIdleSession(data.selectedExamId),
+        session2: createIdleSession(null),
+        dualMode: false,
+        secondaryExamId: null as string | null,
+        adjustTarget: 'both' as AdjustTarget,
+        recovered: false,
+        selectedVenue: matchedVenue,
+        initialVenueDate,
+        initialVenuePopover: 'slots' as const,
+      };
     }
 
     return {
@@ -238,8 +249,8 @@ function ExamTimerConsole() {
       adjustTarget: 'both' as AdjustTarget,
       recovered: false,
       selectedVenue: matchedVenue,
-      selectionMode,
       initialVenueDate,
+      initialVenuePopover: allVenues.length > 0 ? ('rooms' as const) : ('closed' as const),
     };
   }, []);
 
@@ -273,24 +284,16 @@ function ExamTimerConsole() {
   const popupWindowRef = useRef<Window | null>(null);
   const [hostedUpdate, setHostedUpdate] = useState<PersistedAppData | null>(null);
 
-  // Quick Form / Date filters in main invigilator bar
-  const [quickFormFilter, setQuickFormFilter] = useState<string>('ALL');
-  const [quickDateFilter, setQuickDateFilter] = useState<string>('ALL');
-
-  // Venue & Date-first mode state (device-local room laptop assignment)
-  const [selectionMode, setSelectionMode] = useState<'venue' | 'form'>(
-    () => initialBoot.selectionMode,
-  );
+  // Venue & Date-first mode state (device-local room laptop assignment + floating pop-out)
   const [selectedVenue, setSelectedVenue] = useState<string | null>(
     () => initialBoot.selectedVenue,
   );
   const [selectedVenueDate, setSelectedVenueDate] = useState<string>(
     () => initialBoot.initialVenueDate,
   );
-  const [isVenuePickerOpen, setIsVenuePickerOpen] = useState<boolean>(
-    () => !initialBoot.selectedVenue,
+  const [venuePopover, setVenuePopover] = useState<'closed' | 'rooms' | 'slots'>(
+    () => initialBoot.initialVenuePopover,
   );
-  const [isVenueScheduleCollapsed, setIsVenueScheduleCollapsed] = useState<boolean>(false);
 
   // Virtual clock anchor for drift-free Date.now() timing + rehearsal fast-forward
   const clockAnchorRef = useRef<ClockAnchor>({
@@ -310,14 +313,6 @@ function ExamTimerConsole() {
   const { voices, isSupported: isSpeechSupported } = useVoices();
 
   const todayIso = getLocalIsoDate(virtualNowMs);
-
-  const availableForms = useMemo(() => {
-    const set = new Set<string>();
-    for (const e of appData.exams) {
-      if (e.form) set.add(e.form);
-    }
-    return Array.from(set).sort();
-  }, [appData.exams]);
 
   const availableDates = useMemo(() => {
     const map = new Map<string, string>();
@@ -341,9 +336,6 @@ function ExamTimerConsole() {
     [appData.exams],
   );
 
-  const effectiveSelectionMode: 'venue' | 'form' =
-    venueGroups.length > 0 ? selectionMode : 'form';
-
   const validSelectedVenue = useMemo(() => {
     if (!selectedVenue) return null;
     for (const group of venueGroups) {
@@ -363,14 +355,6 @@ function ExamTimerConsole() {
       selectedVenueDate,
     );
   }, [appData.exams, validSelectedVenue, selectedVenueDate]);
-
-  const filteredQuickExams = useMemo(() => {
-    return appData.exams.filter((e) => {
-      if (quickFormFilter !== 'ALL' && e.form !== quickFormFilter) return false;
-      if (quickDateFilter !== 'ALL' && e.examDate !== quickDateFilter) return false;
-      return true;
-    });
-  }, [appData.exams, quickFormFilter, quickDateFilter]);
 
   const activeExam = useMemo<ExamItem | null>(
     () =>
@@ -844,6 +828,7 @@ function ExamTimerConsole() {
     setupModalOpen: boolean;
     hasConfirmModalOpen: boolean;
     hasAnyModalOpen: boolean;
+    venuePopoverOpen: boolean;
     handleExitFullscreen: () => void;
     handleEnterFullscreen: () => void;
   }>({
@@ -851,6 +836,7 @@ function ExamTimerConsole() {
     setupModalOpen: false,
     hasConfirmModalOpen: false,
     hasAnyModalOpen: false,
+    venuePopoverOpen: false,
     handleExitFullscreen: () => {},
     handleEnterFullscreen: () => {},
   });
@@ -875,6 +861,8 @@ function ExamTimerConsole() {
           st.handleExitFullscreen();
         } else if (st.setupModalOpen && !st.hasConfirmModalOpen) {
           setSetupModalOpen(false);
+        } else if (st.venuePopoverOpen && !st.hasConfirmModalOpen) {
+          setVenuePopover('closed');
         }
       } else if (
         (e.key === 'f' || e.key === 'F') &&
@@ -1646,28 +1634,6 @@ function ExamTimerConsole() {
     }
   };
 
-  const syncExamToQuickFilters = (nextForm: string, nextDate: string) => {
-    if (isAnyBoardActive || session.phase !== 'IDLE') return;
-    const matchesFilters = (e: ExamItem) =>
-      (nextForm === 'ALL' || e.form === nextForm) &&
-      (nextDate === 'ALL' || e.examDate === nextDate);
-    if (activeExam && matchesFilters(activeExam)) return;
-    const firstMatch = appData.exams.find(matchesFilters);
-    if (firstMatch && firstMatch.id !== activeExam?.id) {
-      applyExamSwitch(firstMatch.id);
-    }
-  };
-
-  const handleQuickFormChange = (nextForm: string) => {
-    setQuickFormFilter(nextForm);
-    syncExamToQuickFilters(nextForm, quickDateFilter);
-  };
-
-  const handleQuickDateChange = (nextDate: string) => {
-    setQuickDateFilter(nextDate);
-    syncExamToQuickFilters(quickFormFilter, nextDate);
-  };
-
   const applyVenueSession = (
     venueSession: VenueExamSession,
     loadMode: 'auto' | 'primaryOnly' | 'secondaryOnly' = 'auto',
@@ -1716,11 +1682,13 @@ function ExamTimerConsole() {
       dualMode === targetDual &&
       secondaryExamId === targetSecondaryId
     ) {
+      setVenuePopover('closed');
       return;
     }
 
     if (!isAnyBoardActive) {
       applyVenueSession(venueSession, loadMode);
+      setVenuePopover('closed');
     } else {
       setPendingConfirm({
         title: 'Switch Room Session During Active Exam?',
@@ -1731,6 +1699,7 @@ function ExamTimerConsole() {
         onConfirm: () => {
           setPendingConfirm(null);
           applyVenueSession(venueSession, loadMode);
+          setVenuePopover('closed');
         },
       });
     }
@@ -1739,8 +1708,7 @@ function ExamTimerConsole() {
   const handleSelectVenue = (nextVenue: string) => {
     setSelectedVenue(nextVenue);
     saveDeviceVenue(nextVenue);
-    setIsVenuePickerOpen(false);
-    setIsVenueScheduleCollapsed(false);
+    setVenuePopover('slots');
 
     if (!isAnyBoardActive && session.phase === 'IDLE') {
       const daySessions = buildVenueSessionsForDay(
@@ -1761,7 +1729,7 @@ function ExamTimerConsole() {
 
   const handleSelectVenueDate = (nextDate: string) => {
     setSelectedVenueDate(nextDate);
-    setIsVenueScheduleCollapsed(false);
+    setVenuePopover(validSelectedVenue ? 'slots' : 'rooms');
 
     if (!isAnyBoardActive && session.phase === 'IDLE' && validSelectedVenue) {
       const daySessions = buildVenueSessionsForDay(
@@ -1954,8 +1922,6 @@ function ExamTimerConsole() {
     announcementController.stopAll();
     const merged = mergeHostedConfigUpdate(appData, incoming);
     setAppData(merged);
-    setQuickFormFilter('ALL');
-    setQuickDateFilter('ALL');
     setDualMode(false);
     setSecondaryExamId(null);
     const idle1 = createIdleSession(merged.selectedExamId);
@@ -1988,8 +1954,6 @@ function ExamTimerConsole() {
   const handleImportBackup = (data: PersistedAppData) => {
     announcementController.stopAll();
     setAppData(data);
-    setQuickFormFilter('ALL');
-    setQuickDateFilter('ALL');
     setDualMode(false);
     setSecondaryExamId(null);
     const idle1 = createIdleSession(data.selectedExamId);
@@ -2005,8 +1969,6 @@ function ExamTimerConsole() {
     announcementController.stopAll();
     const fresh = createStarterAppData();
     setAppData(fresh);
-    setQuickFormFilter('ALL');
-    setQuickDateFilter('ALL');
     setDualMode(false);
     setSecondaryExamId(null);
     const idle1 = createIdleSession(fresh.selectedExamId);
@@ -2033,6 +1995,7 @@ function ExamTimerConsole() {
   }, []);
 
   const executeEnterFullscreen = () => {
+    setVenuePopover('closed');
     setIsProjectorFullscreen(true);
     revealFsControls();
     void document.documentElement.requestFullscreen?.().catch(() => {});
@@ -2061,6 +2024,7 @@ function ExamTimerConsole() {
     setupModalOpen,
     hasConfirmModalOpen,
     hasAnyModalOpen,
+    venuePopoverOpen: venuePopover !== 'closed',
     handleExitFullscreen,
     handleEnterFullscreen,
   };
@@ -2218,13 +2182,9 @@ function ExamTimerConsole() {
     );
   }
 
-  const activeOutsideFilter =
-    activeExam && !filteredQuickExams.some((e) => e.id === activeExam.id);
-
-  const splitCalcRule = Boolean(
-    dualMode && secondaryExam && isCalculatorMismatch(activeExam, secondaryExam),
-  );
-  const primaryCalcPolicy = getCalculatorPolicy(activeExam);
+  const validRoomCode = validSelectedVenue ? getVenueRoomCode(validSelectedVenue) : null;
+  const validRoomFloor = validSelectedVenue ? getVenueFloorLabel(validSelectedVenue) : null;
+  const validRoomMeta = [validRoomCode, validRoomFloor].filter(Boolean).join(' · ');
 
   const showNowSpeakingBar = Boolean(
     announcement.activeCueId &&
@@ -2242,7 +2202,7 @@ function ExamTimerConsole() {
     >
       {/* Top Invigilator Navigation Bar — Clean, Minimal WYHK Header */}
       <header
-        className={`sticky top-0 z-20 border-b-2 border-[#D7000F] shadow-sm ${
+        className={`sticky top-0 z-30 border-b-2 border-[#D7000F] shadow-sm ${
           isDark ? 'bg-[#004898] text-white' : 'bg-white text-black'
         }`}
       >
@@ -2294,84 +2254,53 @@ function ExamTimerConsole() {
             )}
           </div>
 
-          {/* Exam Lookup Mode (By Venue | By Form) + Quick Selectors */}
-          <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[240px] max-w-3xl">
-            {venueGroups.length > 0 && (
-              <div
-                role="group"
-                aria-label="Exam Lookup Mode"
-                className={`inline-flex rounded-xl border p-0.5 shrink-0 ${
-                  isDark
-                    ? 'border-white/25 bg-[#00214A]'
-                    : 'border-[#B8CDE6] bg-[#EDF3FA]'
-                }`}
-              >
-                <button
-                  type="button"
-                  data-testid="mode-by-venue-btn"
-                  onClick={() => setSelectionMode('venue')}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    effectiveSelectionMode === 'venue'
-                      ? isDark
-                        ? 'bg-[#EFBD2D] text-[#001836]'
-                        : 'bg-[#004898] text-white'
-                      : isDark
-                        ? 'text-[#CFE4FF] hover:text-white'
-                        : 'text-[#004898] hover:bg-white/70'
-                  }`}
-                >
-                  By Venue
-                </button>
-                <button
-                  type="button"
-                  data-testid="mode-by-form-btn"
-                  onClick={() => setSelectionMode('form')}
-                  className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    effectiveSelectionMode === 'form'
-                      ? isDark
-                        ? 'bg-[#EFBD2D] text-[#001836]'
-                        : 'bg-[#004898] text-white'
-                      : isDark
-                        ? 'text-[#CFE4FF] hover:text-white'
-                        : 'text-[#004898] hover:bg-white/70'
-                  }`}
-                >
-                  By Form
-                </button>
-              </div>
-            )}
-
-            {effectiveSelectionMode === 'venue' ? (
+          {/* Single Clean Venue + Date + Exam Slots Controls */}
+          <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[220px] max-w-2xl">
+            {venueGroups.length > 0 ? (
               <>
-                <select
-                  aria-label="Select Room or Venue"
+                <button
+                  type="button"
                   data-testid="venue-selector"
-                  value={validSelectedVenue ?? ''}
-                  onChange={(e) => {
-                    if (e.target.value) handleSelectVenue(e.target.value);
-                  }}
-                  className={`min-w-[155px] rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                    isDark
-                      ? 'bg-[#002B5E] border-white/25 text-white'
-                      : 'bg-[#F5F8FC] border-[#B8CDE6] text-[#004898]'
+                  onClick={() =>
+                    setVenuePopover((prev) => (prev === 'rooms' ? 'closed' : 'rooms'))
+                  }
+                  title={
+                    validSelectedVenue
+                      ? `${validSelectedVenue}${validRoomMeta ? ` (${validRoomMeta})` : ''} — Click to change room / venue`
+                      : 'Select this room or venue'
+                  }
+                  aria-expanded={venuePopover === 'rooms'}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
+                    venuePopover === 'rooms'
+                      ? isDark
+                        ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
+                        : 'bg-[#004898] text-white border-[#004898]'
+                      : isDark
+                        ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
+                        : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
                   }`}
                 >
-                  {!validSelectedVenue && (
-                    <option value="">Choose Room / Venue…</option>
+                  <MapPin
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      venuePopover === 'rooms'
+                        ? ''
+                        : isDark
+                          ? 'text-[#EFBD2D]'
+                          : 'text-[#004898]'
+                    }`}
+                  />
+                  <span>{validSelectedVenue ?? 'Select Venue'}</span>
+                  {validRoomCode && (
+                    <span className="text-[11px] font-semibold opacity-75">
+                      ({validRoomCode})
+                    </span>
                   )}
-                  {venueGroups.map((group) => (
-                    <optgroup key={group.label} label={group.label}>
-                      {group.venues.map((v) => {
-                        const roomCode = getVenueRoomCode(v);
-                        return (
-                          <option key={v} value={v}>
-                            {roomCode ? `${v} (${roomCode})` : v}
-                          </option>
-                        );
-                      })}
-                    </optgroup>
-                  ))}
-                </select>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 opacity-80 transition-transform ${
+                      venuePopover === 'rooms' ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
                 {(availableDates.length > 0 || selectedVenueDate) && (
                   <select
@@ -2419,104 +2348,38 @@ function ExamTimerConsole() {
                 {validSelectedVenue && (
                   <button
                     type="button"
-                    onClick={() => setIsVenuePickerOpen((prev) => !prev)}
-                    data-testid="venue-header-grid-btn"
-                    title="Open visual room & venue picker"
-                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      isVenuePickerOpen
+                    data-testid="venue-slots-toggle-btn"
+                    onClick={() =>
+                      setVenuePopover((prev) => (prev === 'slots' ? 'closed' : 'slots'))
+                    }
+                    title="View or switch exam slots in this venue"
+                    aria-expanded={venuePopover === 'slots'}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                      venuePopover === 'slots'
                         ? isDark
                           ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
                           : 'bg-[#004898] text-white border-[#004898]'
                         : isDark
-                          ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
+                          ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-[#CFE4FF]'
                           : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
                     }`}
                   >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span className="hidden md:inline">Rooms</span>
+                    <Layers className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {venueSessions.length === 0
+                        ? 'No exams'
+                        : `${venueSessions.length} ${venueSessions.length === 1 ? 'slot' : 'slots'}`}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 opacity-80 transition-transform ${
+                        venuePopover === 'slots' ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
                 )}
               </>
             ) : (
               <>
-                {availableForms.length > 0 && (
-                  <select
-                    aria-label="Filter by Form"
-                    data-testid="quick-form-filter"
-                    value={quickFormFilter}
-                    onChange={(e) => handleQuickFormChange(e.target.value)}
-                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                      isDark
-                        ? 'bg-[#002B5E] border-white/25 text-white'
-                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-[#004898]'
-                    }`}
-                  >
-                    <option value="ALL">All Forms</option>
-                    {availableForms.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                {availableDates.length > 0 && (
-                  <select
-                    aria-label="Filter by Date"
-                    data-testid="quick-date-filter"
-                    value={quickDateFilter}
-                    onChange={(e) => handleQuickDateChange(e.target.value)}
-                    className={`rounded-xl border px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                      isDark
-                        ? 'bg-[#002B5E] border-white/25 text-white'
-                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
-                    }`}
-                  >
-                    <option value="ALL">All Days</option>
-                    {availableDates.map(([iso, label]) => (
-                      <option key={iso} value={iso}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                {hasTodayInTimetable && quickDateFilter !== todayIso && (
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDateChange(todayIso)}
-                    data-testid="quick-today-btn"
-                    title="Jump to today's examinations"
-                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      isDark
-                        ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836] border-[#FCE28A]'
-                        : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border-[#C59436]'
-                    }`}
-                  >
-                    Today
-                  </button>
-                )}
-
-                {(quickFormFilter !== 'ALL' || quickDateFilter !== 'ALL') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickFormFilter('ALL');
-                      setQuickDateFilter('ALL');
-                    }}
-                    aria-label="Clear filters"
-                    data-testid="clear-quick-filters-btn"
-                    title="Clear Form & Day filters"
-                    className={`inline-flex items-center justify-center rounded-xl border p-2 text-xs font-bold transition cursor-pointer ${
-                      isDark
-                        ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
-                        : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
-                    }`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-
                 <label htmlFor="quick-exam-select" className="sr-only">
                   Select Exam
                 </label>
@@ -2531,20 +2394,7 @@ function ExamTimerConsole() {
                       : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
                   }`}
                 >
-                  {activeOutsideFilter && activeExam && (
-                    <option value={activeExam.id}>
-                      {filteredQuickExams.length === 0
-                        ? `No ${quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams${quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''} — Loaded: ${activeExam.subject}`
-                        : `[Loaded] ${activeExam.examDate ? `${formatWyhkDate(activeExam.examDate, true)} ` : ''}${activeExam.subject} (${activeExam.duration}m)`}
-                    </option>
-                  )}
-                  {!activeOutsideFilter && filteredQuickExams.length === 0 && (
-                    <option value="" disabled>
-                      No {quickFormFilter !== 'ALL' ? `${quickFormFilter} ` : ''}exams
-                      {quickDateFilter !== 'ALL' ? ` on ${formatWyhkDate(quickDateFilter, true)}` : ''}
-                    </option>
-                  )}
-                  {filteredQuickExams.map((exam) => {
+                  {appData.exams.map((exam) => {
                     const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
                     const timePrefix = exam.scheduledStart
                       ? formatScheduleTime(exam.scheduledStart, appData.preferences.clockFormat)
@@ -2554,8 +2404,7 @@ function ExamTimerConsole() {
                       <option key={exam.id} value={exam.id}>
                         {slot ? `[${slot}] ` : ''}
                         {exam.subject} ({exam.duration}m
-                        {exam.readingTime > 0 ? ` +${exam.readingTime}m` : ''}
-                        {exam.venue ? ` • ${exam.venue.split(',')[0]}` : ''})
+                        {exam.readingTime > 0 ? ` +${exam.readingTime}m` : ''})
                       </option>
                     );
                   })}
@@ -2646,6 +2495,7 @@ function ExamTimerConsole() {
             <button
               type="button"
               onClick={() => {
+                setVenuePopover('closed');
                 setSetupInitialTab('exams');
                 setSetupModalOpen(true);
               }}
@@ -2854,21 +2704,17 @@ function ExamTimerConsole() {
           </div>
         )}
 
-        {/* Invigilator-Only Room Schedule Panel (By Venue Mode) */}
-        {effectiveSelectionMode === 'venue' && (
+        {/* Floating Invigilator-Only Room & Exam Slot Pop-Out (auto-hides after selection) */}
+        {venueGroups.length > 0 && venuePopover !== 'closed' && (
           <VenueSchedulePanel
+            mode={validSelectedVenue ? venuePopover : 'rooms'}
             exams={appData.exams}
             venueGroups={venueGroups}
             selectedVenue={validSelectedVenue}
             selectedDate={selectedVenueDate}
-            availableDates={availableDates}
             sessions={venueSessions}
             todayIso={todayIso}
             nowMs={virtualNowMs}
-            isPickerOpen={isVenuePickerOpen}
-            isCollapsed={isVenueScheduleCollapsed}
-            activeExam={activeExam}
-            secondaryExam={secondaryExam}
             activeExamId={activeExam?.id ?? null}
             dualMode={dualMode}
             secondaryExamId={secondaryExam?.id ?? null}
@@ -2876,86 +2722,10 @@ function ExamTimerConsole() {
             clockFormat={appData.preferences.clockFormat}
             onSelectVenue={handleSelectVenue}
             onSelectDate={handleSelectVenueDate}
-            onTogglePicker={setIsVenuePickerOpen}
-            onToggleCollapse={() => setIsVenueScheduleCollapsed((prev) => !prev)}
+            onSwitchMode={setVenuePopover}
+            onClose={() => setVenuePopover('closed')}
             onLoadSession={handleLoadVenueSession}
-            onSwitchToByForm={() => setSelectionMode('form')}
           />
-        )}
-
-        {/* Invigilator-Only Exam Context Strip (shown in By Form mode — By Venue already surfaces room, date, and calculator badge above) */}
-        {effectiveSelectionMode !== 'venue' && activeExam && (
-          <div
-            data-testid="invigilator-context-bar"
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs ${
-              isDark
-                ? 'bg-[#001836]/90 border-[#1A4E8C] text-[#CFE4FF]'
-                : 'bg-white border-[#D0DCEB] text-slate-700'
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {(activeExam.examDate || activeExam.examDay) && (
-                <span className="font-semibold">
-                  {activeExam.examDate ? formatWyhkDate(activeExam.examDate, true) : ''}
-                  {activeExam.examDate && activeExam.examDay ? ' · ' : ''}
-                  {activeExam.examDay}
-                </span>
-              )}
-              {activeExam.venue && (
-                <span className="inline-flex items-center gap-1 font-bold">
-                  <MapPin
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'
-                    }`}
-                  />
-                  {activeExam.venue}
-                </span>
-              )}
-              {splitCalcRule ? (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
-                    isDark
-                      ? 'bg-[#C59436]/20 border-[#EFBD2D]/60 text-[#FCE28A]'
-                      : 'bg-[#FEF4D6] border-[#C59436] text-[#8A5600]'
-                  }`}
-                >
-                  <Calculator className="h-3 w-3 shrink-0" />
-                  Split Calculator Rule
-                </span>
-              ) : primaryCalcPolicy !== 'neutral' ? (
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${
-                    primaryCalcPolicy === 'allowed'
-                      ? isDark
-                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                        : 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                      : isDark
-                        ? 'bg-[#D7000F]/25 border-[#FF5A65]/50 text-[#FFD6D9]'
-                        : 'bg-[#FDF0F1] border-[#D7000F]/50 text-[#D7000F]'
-                  }`}
-                >
-                  <Calculator className="h-3 w-3 shrink-0" />
-                  {primaryCalcPolicy === 'allowed' ? 'Calculator Permitted' : 'No Calculators'}
-                </span>
-              ) : null}
-              <span className="opacity-70">{activeExam.examType}</span>
-            </div>
-
-            {!dualMode && suggestedConcurrentExam && (
-              <button
-                type="button"
-                onClick={handleToggleDualMode}
-                data-testid="context-enable-dual-btn"
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
-                  isDark
-                    ? 'bg-[#002B5E] hover:bg-[#00397A] border-[#EFBD2D]/60 text-[#FCE28A]'
-                    : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] border-[#C59436] text-[#8A5600]'
-                }`}
-              >
-                Same venue: {suggestedConcurrentExam.subject} · Enable Dual Boards
-              </button>
-            )}
-          </div>
         )}
 
         {/* Primary Display Stage (Real Time + Remaining Time + 1 or 2 Exam Boards) */}
@@ -3288,7 +3058,7 @@ function ExamTimerConsole() {
       <ConfirmModal
         isOpen={showFactoryResetConfirm}
         title="Restore Built-In WYHK 2026–27 Defaults?"
-        message="This replaces your current timetable, scripts, and voice settings with the built-in WYHK 2026–27 Mid-Year Examination configuration (97 papers). Consider exporting exam-config.json first."
+        message="This replaces your current timetable, scripts, and voice settings with the built-in WYHK 2026–27 Mid-Year Examination configuration (95 papers). Consider exporting exam-config.json first."
         confirmLabel="Restore Defaults"
         theme={appData.preferences.theme}
         onConfirm={handleConfirmFactoryReset}

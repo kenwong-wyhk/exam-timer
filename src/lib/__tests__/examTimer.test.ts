@@ -71,6 +71,7 @@ import {
   getSessionTimeStatus,
   getVenueFloorLabel,
   getVenueRoomCode,
+  isSpeakingExam,
   pickRecommendedSessionForTime,
 } from '../venueUtils';
 import {
@@ -94,15 +95,16 @@ function makeVoice(name: string, lang: string, localService = true): SpeechSynth
 }
 
 describe('WYHK 2026-27 Mid-Year Timetable Integrity (F1–F5)', () => {
-  it('contains all 97 official papers across F1–F5 with accurate Start/End durations', () => {
-    expect(STARTER_EXAMS).toHaveLength(97);
+  it('contains all 95 official timed papers across F1–F5 with accurate Start/End durations (excluding Speaking)', () => {
+    expect(STARTER_EXAMS).toHaveLength(95);
+    expect(STARTER_EXAMS.some((e) => isSpeakingExam(e))).toBe(false);
 
     const byForm = (form: string) => STARTER_EXAMS.filter((e) => e.form === form);
     expect(byForm('F1')).toHaveLength(16);
     expect(byForm('F2')).toHaveLength(16);
     expect(byForm('F3')).toHaveLength(21);
-    expect(byForm('F4')).toHaveLength(21);
-    expect(byForm('F5')).toHaveLength(23);
+    expect(byForm('F4')).toHaveLength(20);
+    expect(byForm('F5')).toHaveLength(22);
 
     for (const exam of STARTER_EXAMS) {
       const computed = computeMinutesBetween(exam.scheduledStart, exam.scheduledEnd);
@@ -531,13 +533,13 @@ describe('Drift-Free Timing Engine & Live Adjustments', () => {
 });
 
 describe('Backup & Pre-Configured Offline HTML Packaging', () => {
-  it('exports and restores full 97-exam configuration cleanly', () => {
+  it('exports and restores full 95-exam configuration cleanly', () => {
     const starter = createStarterAppData();
     expect(starter.preferences.showAnnouncementCaptions).toBe(false);
     expect(starter.preferences.showInvigilatorReminders).toBe(false);
     const json = exportBackupJson(starter);
     const restored = validateAndNormalizeBackup(JSON.parse(json));
-    expect(restored.exams).toHaveLength(97);
+    expect(restored.exams).toHaveLength(95);
     expect(restored.scripts).toHaveLength(starter.scripts.length);
     expect(restored.configMeta.termName).toBe('2026-27 Mid-Year Examination (Dec 2026)');
     expect(restored.preferences.showAnnouncementCaptions).toBe(false);
@@ -577,6 +579,27 @@ describe('Backup & Pre-Configured Offline HTML Packaging', () => {
       }).voiceSettings.rate,
     ).toBe(0.95);
     expect(starter.voiceSettings.rate).toBe(1.0);
+
+    // v4 cached configs automatically drop Speaking papers (e.g. Innovator's Hub) on upgrade to v5
+    // while keeping Putonghua Oral and written papers
+    const f3PthOral = STARTER_EXAMS.find((e) => e.subject.includes('F3 Putonghua (Oral)'))!;
+    const legacyV4WithSpeaking = {
+      ...JSON.parse(json),
+      version: 4,
+      exams: [
+        STARTER_EXAMS[0],
+        {
+          ...STARTER_EXAMS[0],
+          id: 'wyhk-2627-f4-21',
+          subject: 'F4 Eng. 4 (Speaking)',
+          examType: 'English Oral / Speaking',
+          venue: "G/F classrooms, Innovator's Hub",
+        },
+        f3PthOral,
+      ],
+    };
+    const migratedV5 = validateAndNormalizeBackup(legacyV4WithSpeaking);
+    expect(migratedV5.exams.map((e) => e.id)).toEqual([STARTER_EXAMS[0].id, f3PthOral.id]);
   });
 
   it('embeds escaped JSON config into standalone offline HTML and strips extension DOM nodes', () => {
@@ -926,11 +949,19 @@ describe('P0 & P1 Audit Regression Suite', () => {
     const zhE6 = parseScript(CHINESE_WRITTEN_SCRIPT).cues.find((c) => c.label.includes('E.6 核對試卷'))!;
     expect(zhE6.templateText).not.toContain('試卷一份及{materials}');
 
-    // Oral sessions assigned to Oral/Speaking scripts instead of written scripts
+    // Oral sessions remain on Chinese / Putonghua Oral; Speaking rows are skipped on CSV import
     const f3PthOral = STARTER_EXAMS.find((e) => e.subject.includes('F3 Putonghua (Oral)'))!;
-    const f4Speaking = STARTER_EXAMS.find((e) => e.subject === 'F4 Eng. 4 (Speaking)')!;
     expect(f3PthOral.examType).toBe('Chinese / Putonghua Oral');
-    expect(f4Speaking.examType).toBe('English Oral / Speaking');
+    const speakingFilterCsv = [
+      'form,date,exam_day,start_time,end_time,subject,duration,reading_time,venue,exam_type,language,materials,notes',
+      "F4,2026-12-16,Day 12,13:00,16:30,F4 Eng. 4 (Speaking),210,0,\"G/F classrooms, Innovator's Hub\",English Oral / Speaking,en,speaking materials,Oral",
+      'F1,2026-12-04,Day 2,08:15,09:15,F1 Non-Chinese Speaking Chin. 1 (Reading),60,0,Rm 3W,Chinese Written,zh-HK,試題答題簿一本,',
+    ].join('\n');
+    const speakingRes = parseExamsCsv(speakingFilterCsv, STARTER_SCRIPTS.map((s) => s.examType));
+    expect(speakingRes.errors).toEqual([]);
+    expect(speakingRes.exams).toHaveLength(1);
+    expect(speakingRes.exams[0].subject).toBe('F1 Non-Chinese Speaking Chin. 1 (Reading)');
+    expect(speakingRes.warnings.some((w) => w.includes('Skipped Speaking examination'))).toBe(true);
   });
 
   it('smartly addresses BOTH exams by default in Dual Mode and ONLY calls attention when rules, materials, or end times differ', () => {
@@ -1114,7 +1145,7 @@ describe('P0 & P1 Audit Regression Suite', () => {
 
     // Solo-venue exam does NOT falsely suggest an exam from another floor/day
     expect(pairOf('F3 History')).toBeNull();
-    expect(pairOf('F4 Eng. 4 (Speaking)')).toBeNull();
+    expect(pairOf('F4 Information & Communication Technology')).toBeNull();
   });
 });
 
@@ -1283,28 +1314,16 @@ describe('Venue & Date-First Room Schedule', () => {
     expect(examMatchesVenue({ venue: 'Rm 5W' }, 'Rm 5Y')).toBe(false);
   });
 
-  it('groups venues strictly by the official WYHK 2026-27 floor map and puts unmapped rooms in Other Venues', () => {
+  it('groups venues strictly top-to-bottom (2/F -> 1/F -> G/F) with zero Speaking/Innovator venues', () => {
     const groups = extractVenueGroups(STARTER_EXAMS);
     expect(groups.map((g) => g.label)).toEqual([
       'Main Venues',
-      'G/F Classrooms',
-      '1/F Classrooms',
       '2/F Classrooms',
-      'Other Venues',
+      '1/F Classrooms',
+      'G/F Classrooms',
     ]);
     expect(groups[0].venues).toEqual(['Hall', 'IHC']);
     expect(groups[1].venues).toEqual([
-      'Rm 2W',
-      'Rm 2Y',
-      'Rm 2H',
-      'Rm 2K',
-      'Rm 3W',
-      'Rm 3Y',
-      'Rm 3H',
-      'Rm 3K',
-    ]);
-    expect(groups[2].venues).toEqual(['Rm 1W', 'Rm 1Y']);
-    expect(groups[3].venues).toEqual([
       'Rm 4W',
       'Rm 4Y',
       'Rm 4H',
@@ -1314,7 +1333,17 @@ describe('Venue & Date-First Room Schedule', () => {
       'Rm 5H',
       'Rm 5K',
     ]);
-    expect(groups[4].venues).toEqual(["Innovator's Hub"]);
+    expect(groups[2].venues).toEqual(['Rm 1W', 'Rm 1Y']);
+    expect(groups[3].venues).toEqual([
+      'Rm 2W',
+      'Rm 2Y',
+      'Rm 2H',
+      'Rm 2K',
+      'Rm 3W',
+      'Rm 3Y',
+      'Rm 3H',
+      'Rm 3K',
+    ]);
 
     const customExams: ExamItem[] = [
       { ...STARTER_EXAMS[0], id: 'c1', venue: 'Rm 6K, Rm 1C' },
@@ -1325,6 +1354,22 @@ describe('Venue & Date-First Room Schedule', () => {
       { label: '1/F Classrooms', venues: ['Rm 1C', 'Rm 6K'] },
       { label: 'Other Venues', venues: ['Rm 301', 'Rm 7A'] },
     ]);
+
+    expect(
+      isSpeakingExam({ subject: 'F4 Eng. 4 (Speaking)', examType: 'English Oral / Speaking' }),
+    ).toBe(true);
+    expect(
+      isSpeakingExam({ subject: 'F5 Eng. 4 (Speaking)', examType: 'English Written (No Calculator)' }),
+    ).toBe(true);
+    expect(
+      isSpeakingExam({ subject: 'F1 NCS Chin. 1 (Reading)', examType: 'Chinese Written' }),
+    ).toBe(false);
+    expect(
+      isSpeakingExam({ subject: 'Non-Chinese Speaking Chin. 1', examType: 'Chinese Written' }),
+    ).toBe(false);
+    expect(
+      isSpeakingExam({ subject: 'F3 Putonghua (Oral) -3W', examType: 'Chinese / Putonghua Oral' }),
+    ).toBe(false);
   });
 
   it('builds chronological room sessions on Rm 3W (2026-12-03 & 2026-12-04) without mixing Regular and NCS', () => {

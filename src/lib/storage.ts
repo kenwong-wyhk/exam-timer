@@ -14,6 +14,7 @@ import type {
   TimerSession,
 } from '../types';
 import { normalizeLanguageInput } from './languageUtils';
+import { isSpeakingExam } from './venueUtils';
 
 export const STORAGE_KEY = 'school-exam-timer:data:v2';
 export const LIVE_SESSION_KEY = 'school-exam-timer:live-session:v1';
@@ -238,6 +239,7 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
   }
   const obj = raw as Record<string, unknown>;
   const starter = createStarterAppData();
+  const rawVersion = typeof obj.version === 'number' ? obj.version : 1;
 
   const rawMeta = (obj.configMeta && typeof obj.configMeta === 'object'
     ? obj.configMeta
@@ -260,7 +262,7 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
           : DEFAULT_CONFIG_META.updatedAt,
   };
 
-  const exams: ExamItem[] = Array.isArray(obj.exams)
+  const normalizedExams: ExamItem[] = Array.isArray(obj.exams)
     ? obj.exams
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
         .map((item, idx) => ({
@@ -299,6 +301,13 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
         }))
     : starter.exams;
 
+  // Migrate v1-v4 saved configs to v5: exclude Speaking exams (not timed by the Exam Timer)
+  const migratedExams =
+    rawVersion < 5
+      ? normalizedExams.filter((e) => !isSpeakingExam(e))
+      : normalizedExams;
+  const exams = migratedExams.length > 0 ? migratedExams : starter.exams;
+
   const scripts: ScriptConfig[] = Array.isArray(obj.scripts)
     ? obj.scripts
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
@@ -327,7 +336,6 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
     ? rawVoice.voiceByLanguage
     : {}) as Record<string, unknown>;
 
-  const rawVersion = typeof obj.version === 'number' ? obj.version : 1;
   const clamp = (val: unknown, min: number, max: number, fallback: number) =>
     typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : fallback;
 

@@ -223,7 +223,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   emergencyContact: 'General Office: 2597 8506 (Zero)',
 };
 
-export const APP_DATA_VERSION = 4;
+export const APP_DATA_VERSION = 5;
 
 export function createStarterAppData(): PersistedAppData {
   return {

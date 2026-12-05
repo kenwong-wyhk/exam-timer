@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "configMeta": {
     "schoolName": "Wah Yan College, Hong Kong",
     "termName": "2026-27 Mid-Year Examination (Dec 2026)",
@@ -1248,23 +1248,6 @@
       "voiceURI": ""
     },
     {
-      "id": "wyhk-2627-f4-21",
-      "form": "F4",
-      "examDate": "2026-12-16",
-      "examDay": "Day 12",
-      "scheduledStart": "13:00",
-      "scheduledEnd": "16:30",
-      "subject": "F4 Eng. 4 (Speaking)",
-      "duration": 210,
-      "readingTime": 0,
-      "venue": "G/F classrooms, Innovator's Hub",
-      "examType": "English Oral / Speaking",
-      "language": "en",
-      "materials": "speaking materials",
-      "notes": "Oral / Speaking examination session.",
-      "voiceURI": ""
-    },
-    {
       "id": "wyhk-2627-f5-01",
       "form": "F5",
       "examDate": "2026-12-03",
@@ -1585,23 +1568,6 @@
       "language": "en",
       "materials": "one Question-Answer Book",
       "notes": "",
-      "voiceURI": ""
-    },
-    {
-      "id": "wyhk-2627-f5-20",
-      "form": "F5",
-      "examDate": "2026-12-15",
-      "examDay": "Day 11",
-      "scheduledStart": "13:00",
-      "scheduledEnd": "16:30",
-      "subject": "F5 Eng. 4 (Speaking)",
-      "duration": 210,
-      "readingTime": 0,
-      "venue": "2/F classrooms, IHC",
-      "examType": "English Oral / Speaking",
-      "language": "en",
-      "materials": "speaking materials",
-      "notes": "Oral / Speaking examination session.",
       "voiceURI": ""
     },
     {

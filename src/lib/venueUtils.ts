@@ -96,7 +96,7 @@ const FLOOR_ALIAS_ROOMS: Record<WyhkFloor, string[]> = {
   ),
 };
 
-const FLOOR_GROUP_ORDER: WyhkFloor[] = ['G/F', '1/F', '2/F'];
+const FLOOR_GROUP_ORDER: WyhkFloor[] = ['2/F', '1/F', 'G/F'];
 
 const MAIN_VENUE_PRIORITY: Record<string, number> = {
   Hall: 0,
@@ -126,6 +126,19 @@ export function getVenueRoomCode(venue: string): string | null {
  */
 export function getVenueFloorLabel(venue: string): WyhkFloor | null {
   return lookupClassroomInfo(venue)?.floor ?? null;
+}
+
+/**
+ * Returns true for Speaking examinations (e.g., Eng. 4 Speaking), which are run by oral examiners
+ * with stopwatches rather than the classroom projector timer.
+ * Preserves Non-Chinese Speaking (NCS) written papers and Putonghua Oral sessions.
+ */
+export function isSpeakingExam(
+  exam: Pick<ExamItem, 'subject' | 'examType'>,
+): boolean {
+  if (/\bspeaking\b/i.test(exam.examType)) return true;
+  const stripped = exam.subject.replace(/non-chinese\s+speaking/gi, '');
+  return /\bspeaking\b/i.test(stripped);
 }
 
 function normalizeRoomToken(raw: string): string {
@@ -252,10 +265,10 @@ export function examMatchesVenue(exam: Pick<ExamItem, 'venue'>, targetVenue: str
 /**
  * Extracts and groups all unique venues across the timetable using the official WYHK 2026-27 floor map:
  * - Main Venues (Hall, IHC)
- * - G/F Classrooms (C01-C08: Rm 2W-3K)
- * - 1/F Classrooms (C11-C18: Rm 1W-1K, Rm 6K, Rm 6Y, Rm 6H)
  * - 2/F Classrooms (C21-C28: Rm 4W-5K)
- * - Other Venues (Innovator's Hub and any unmapped rooms — never guessed)
+ * - 1/F Classrooms (C11-C18: Rm 1W-1K, Rm 6K, Rm 6Y, Rm 6H)
+ * - G/F Classrooms (C01-C08: Rm 2W-3K)
+ * - Other Venues (unmapped rooms — never guessed)
  */
 export function extractVenueGroups(exams: ExamItem[]): VenueGroup[] {
   const seen = new Map<string, string>();

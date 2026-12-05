@@ -43,13 +43,8 @@ function getStatusPill(
   isDark: boolean,
   isChinese: boolean,
 ): { label: string; className: string } | null {
-  if (session.phase === 'IDLE') {
-    return {
-      label: isChinese ? '準備就緒 · 尚未開考' : 'STANDBY — NOT STARTED',
-      className: isDark
-        ? 'bg-[#00316B] text-[#B8D7FA] border-[#3B82D6]/50'
-        : 'bg-[#EBF2FA] text-[#004898] border-[#004898]/35',
-    };
+  if (session.phase === 'IDLE' || session.phase === 'PRE_EXAM') {
+    return null;
   }
   if (session.isPaused) {
     return {
@@ -59,14 +54,6 @@ function getStatusPill(
       className: isDark
         ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
         : 'bg-[#C59436] text-white border-[#8A5600]',
-    };
-  }
-  if (session.phase === 'PRE_EXAM') {
-    return {
-      label: isChinese ? '開考倒數 · PRE-EXAM' : 'PRE-EXAM COUNTDOWN',
-      className: isDark
-        ? 'bg-[#004898] text-white border-white/30'
-        : 'bg-[#EBF2FA] text-[#004898] border-[#004898]/40',
     };
   }
   if (session.phase === 'READING') {

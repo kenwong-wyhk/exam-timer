@@ -1,0 +1,940 @@
+import { Pause, Play, SkipForward, Square, Volume2 } from 'lucide-react';
+import type {
+  AnnouncementState,
+  ExamItem,
+  ExtensionNotice,
+  ResolvedLanguage,
+  TimerSession,
+} from '../types';
+import {
+  formatClockTime,
+  formatCountdown,
+  formatExamBoardLabels,
+} from '../lib/languageUtils';
+import { getTimerMetrics, type UrgencyLevel } from '../lib/timerEngine';
+
+interface ExamDisplayStageProps {
+  exam: ExamItem | null;
+  session: TimerSession;
+  dualMode?: boolean;
+  secondaryExam?: ExamItem | null;
+  secondarySession?: TimerSession | null;
+  nowMs: number;
+  announcement: AnnouncementState;
+  theme: 'dark' | 'light';
+  clockFormat: '24h' | '12h';
+  resolvedLanguage: ResolvedLanguage;
+  secondaryResolvedLanguage?: ResolvedLanguage;
+  extensionNotice?: ExtensionNotice | null;
+  /** When false (default), hides live announcement script banner on screen */
+  showAnnouncementCaptions?: boolean;
+  projectorMode: boolean;
+  /** When true (Pop-Out Student Window or Projector Mode), hides ALL invigilator controls */
+  studentOnly?: boolean;
+  onSkipPause?: () => void;
+  onPauseResumeSpeech?: () => void;
+  onStopCurrentSpeaking?: () => void;
+  onStopSpeaking?: () => void;
+}
+
+function getStatusPill(
+  session: TimerSession,
+  urgencyLevel: UrgencyLevel,
+  isDark: boolean,
+  isChinese: boolean,
+): { label: string; className: string } | null {
+  if (session.phase === 'IDLE') {
+    return {
+      label: isChinese ? '準備就緒 · 尚未開考' : 'STANDBY — NOT STARTED',
+      className: isDark
+        ? 'bg-[#00316B] text-[#B8D7FA] border-[#3B82D6]/50'
+        : 'bg-[#EBF2FA] text-[#004898] border-[#004898]/35',
+    };
+  }
+  if (session.isPaused) {
+    return {
+      label: isChinese
+        ? '計時已暫停 · 完結時間將順延'
+        : 'TIMER PAUSED — END TIME WILL BE EXTENDED',
+      className: isDark
+        ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
+        : 'bg-[#C59436] text-white border-[#8A5600]',
+    };
+  }
+  if (session.phase === 'PRE_EXAM') {
+    return {
+      label: isChinese ? '開考倒數 · PRE-EXAM' : 'PRE-EXAM COUNTDOWN',
+      className: isDark
+        ? 'bg-[#004898] text-white border-white/30'
+        : 'bg-[#EBF2FA] text-[#004898] border-[#004898]/40',
+    };
+  }
+  if (session.phase === 'READING') {
+    return {
+      label: isChinese ? '閱讀時間 · 切勿作答' : 'READING TIME — DO NOT WRITE',
+      className: isDark
+        ? 'bg-[#004898] text-white border-[#7BB4F8]'
+        : 'bg-[#004898] text-white border-[#003570]',
+    };
+  }
+  if (session.phase === 'FINISHED' || urgencyLevel === 'ended') {
+    return {
+      label: isChinese
+        ? '考試完結 · 停止作答 · 請放下所有文具'
+        : 'TIME IS UP — STOP WORKING · PENS DOWN',
+      className: 'bg-[#D7000F] text-white border-[#FF8A92]',
+    };
+  }
+  if (session.phase === 'WRITING' && urgencyLevel === 'critical-5') {
+    return {
+      label: isChinese ? '最後 5 分鐘 · FINAL 5 MIN' : 'FINAL 5 MINUTES',
+      className: isDark
+        ? 'bg-[#D7000F]/35 text-[#FFD6D9] border-[#FF5A65]/80'
+        : 'bg-[#D7000F] text-white border-[#D7000F]',
+    };
+  }
+  if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
+    return {
+      label: isChinese ? '最後 15 分鐘 · FINAL 15 MIN' : 'FINAL 15 MINUTES',
+      className: isDark
+        ? 'bg-[#C59436]/30 text-[#FCE28A] border-[#EFBD2D]/70'
+        : 'bg-[#FEF4D6] text-[#8A5600] border-[#8A5600]',
+    };
+  }
+  return null;
+}
+
+function getCountdownColor(
+  session: TimerSession,
+  urgencyLevel: UrgencyLevel,
+  isDark: boolean,
+): string {
+  if (
+    session.phase === 'FINISHED' ||
+    urgencyLevel === 'ended' ||
+    urgencyLevel === 'critical-5'
+  ) {
+    return isDark ? 'text-[#FF5A65]' : 'text-[#D7000F]';
+  }
+  if (session.isPaused) {
+    return isDark ? 'text-[#FCE28A]' : 'text-[#8A5600]';
+  }
+  if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
+    return isDark ? 'text-[#EFBD2D]' : 'text-[#8A5600]';
+  }
+  if (session.phase === 'READING' || session.phase === 'PRE_EXAM') {
+    return isDark ? 'text-[#7BB4F8]' : 'text-[#004898]';
+  }
+  return isDark ? 'text-white' : 'text-black';
+}
+
+function getProgressFill(
+  session: TimerSession,
+  urgencyLevel: UrgencyLevel,
+  isDark: boolean,
+): string {
+  if (
+    session.phase === 'FINISHED' ||
+    urgencyLevel === 'ended' ||
+    urgencyLevel === 'critical-5'
+  ) {
+    return 'bg-[#D7000F]';
+  }
+  if (session.isPaused) {
+    return isDark ? 'bg-[#EFBD2D]' : 'bg-[#8A5600]';
+  }
+  if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
+    return isDark ? 'bg-[#EFBD2D]' : 'bg-[#B47800]';
+  }
+  if (session.phase === 'READING') {
+    return isDark ? 'bg-[#7BB4F8]' : 'bg-[#004898]';
+  }
+  return isDark ? 'bg-[#3B8CE8]' : 'bg-[#004898]';
+}
+
+interface IndependentCountdownTileProps {
+  exam: ExamItem;
+  session: TimerSession;
+  nowMs: number;
+  isDark: boolean;
+  projectorMode: boolean;
+  boardIndex: 1 | 2;
+  isChinese: boolean;
+}
+
+/**
+ * Compact top-half countdown tile used ONLY when Dual Boards have different durations,
+ * keeping Real Time + Remaining Time cleanly inside the top 50% vertical half.
+ */
+function IndependentCountdownTile({
+  exam,
+  session,
+  nowMs,
+  isDark,
+  projectorMode,
+  boardIndex,
+  isChinese,
+}: IndependentCountdownTileProps) {
+  const metrics = getTimerMetrics(session, exam, nowMs);
+  const { formLabel, subjectLabel } = formatExamBoardLabels(exam);
+  const statusPill = getStatusPill(session, metrics.urgencyLevel, isDark, isChinese);
+  const countdownColor = getCountdownColor(session, metrics.urgencyLevel, isDark);
+  const progressFill = getProgressFill(session, metrics.urgencyLevel, isDark);
+
+  const marker15Pct =
+    session.phase === 'WRITING' && metrics.phaseTotalMs > 15 * 60_000
+      ? ((metrics.phaseTotalMs - 15 * 60_000) / metrics.phaseTotalMs) * 100
+      : null;
+  const marker5Pct =
+    session.phase === 'WRITING' && metrics.phaseTotalMs > 5 * 60_000
+      ? ((metrics.phaseTotalMs - 5 * 60_000) / metrics.phaseTotalMs) * 100
+      : null;
+
+  const accentBorder =
+    boardIndex === 1
+      ? isDark
+        ? 'border-t-[#3B8CE8]'
+        : 'border-t-[#004898]'
+      : isDark
+        ? 'border-t-[#EFBD2D]'
+        : 'border-t-[#C59436]';
+
+  return (
+    <div
+      className={`flex flex-col items-center justify-center rounded-2xl border border-t-4 ${accentBorder} ${
+        projectorMode ? 'px-5 py-2.5 sm:px-7 sm:py-3.5' : 'px-4 py-3 sm:px-5 sm:py-4'
+      } ${
+        isDark
+          ? 'bg-[#001633]/80 border-[#1C4D8C]'
+          : 'bg-[#F5F8FC] border-[#D5E1EF]'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-1 w-full">
+        <span
+          className={`font-bold truncate max-w-full leading-normal py-0.5 ${
+            projectorMode ? 'projector-label' : 'text-sm sm:text-base'
+          } ${
+            boardIndex === 1
+              ? isDark
+                ? 'text-[#9EC6F5]'
+                : 'text-[#004898]'
+              : isDark
+                ? 'text-[#FCE28A]'
+                : 'text-[#8A5600]'
+          }`}
+        >
+          {formLabel ? `${formLabel} · ${subjectLabel}` : subjectLabel}
+        </span>
+        {statusPill && (
+          <span
+            className={`rounded-full border font-bold uppercase tracking-wide ${
+              projectorMode
+                ? 'px-3.5 py-0.5 text-sm sm:text-base lg:text-lg'
+                : 'px-3 py-0.5 text-xs sm:text-sm'
+            } ${statusPill.className}`}
+          >
+            {statusPill.label}
+          </span>
+        )}
+      </div>
+
+      <div
+        data-testid={`board-countdown-${boardIndex}`}
+        className={`tabular-nums font-wyhk-display font-extrabold select-none ${
+          projectorMode ? 'countdown-dual-col-projector' : 'countdown-dual-col'
+        } ${countdownColor}`}
+      >
+        {formatCountdown(metrics.phaseRemainingMs)}
+      </div>
+
+      <div
+        className={`relative mt-2 w-full overflow-hidden rounded-full ${
+          projectorMode ? 'h-3 sm:h-3.5' : 'h-2'
+        } ${isDark ? 'bg-[#002452]' : 'bg-[#DDE7F3]'}`}
+      >
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${progressFill}`}
+          style={{ width: `${metrics.progressPercent}%` }}
+        />
+        {marker15Pct !== null && (
+          <div
+            className="absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D]"
+            style={{ left: `${marker15Pct}%` }}
+          />
+        )}
+        {marker5Pct !== null && (
+          <div
+            className="absolute top-0 bottom-0 w-1.5 bg-[#D7000F]"
+            style={{ left: `${marker5Pct}%` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ExamBoardCardProps {
+  exam: ExamItem | null;
+  session: TimerSession;
+  nowMs: number;
+  isDark: boolean;
+  clockFormat: '24h' | '12h';
+  projectorMode: boolean;
+  isDual: boolean;
+  boardIndex: 1 | 2;
+  studentOnly: boolean;
+  isChinese: boolean;
+}
+
+function ExamBoardCard({
+  exam,
+  session,
+  nowMs,
+  isDark,
+  clockFormat,
+  projectorMode,
+  isDual,
+  boardIndex,
+  studentOnly,
+  isChinese,
+}: ExamBoardCardProps) {
+  const metrics = getTimerMetrics(session, exam, nowMs);
+  const startText =
+    metrics.displayStartTimeMs !== null
+      ? formatClockTime(metrics.displayStartTimeMs, clockFormat, false)
+      : '--:--';
+  const endText =
+    metrics.displayEndTimeMs !== null
+      ? formatClockTime(metrics.displayEndTimeMs, clockFormat, false)
+      : '--:--';
+  const adjustmentMins = Math.round(session.totalAdjustmentMs / 60_000);
+  const pausedMins = Math.round((session.totalPausedMs ?? 0) / 60_000);
+
+  if (!exam) {
+    return (
+      <div
+        className={`flex items-center justify-center rounded-2xl border border-dashed p-6 text-sm ${
+          projectorMode ? 'h-full' : ''
+        } ${
+          isDark
+            ? 'border-[#1D5396] bg-[#001430]/50 text-[#89B3E6]'
+            : 'border-[#C5D5E8] bg-[#F5F8FC] text-slate-500'
+        }`}
+      >
+        {studentOnly
+          ? isChinese
+            ? '等待試場設定⋯⋯'
+            : 'Standby'
+          : boardIndex === 2
+            ? 'Select a second exam for Board 2'
+            : 'No exam selected'}
+      </div>
+    );
+  }
+
+  const { formLabel, subjectLabel } = formatExamBoardLabels(exam);
+
+  const dualAccentBorder = isDual
+    ? boardIndex === 1
+      ? isDark
+        ? 'border-t-4 border-t-[#3B8CE8]'
+        : 'border-t-4 border-t-[#004898]'
+      : isDark
+        ? 'border-t-4 border-t-[#EFBD2D]'
+        : 'border-t-4 border-t-[#C59436]'
+    : '';
+
+  const formSizeClass = projectorMode
+    ? isDual
+      ? 'board-form-projector-dual'
+      : 'board-form-projector-single'
+    : isDual
+      ? 'text-2xl sm:text-3xl'
+      : 'text-2xl sm:text-3xl md:text-4xl';
+
+  const subjectSizeClass = projectorMode
+    ? isDual
+      ? 'board-subject-projector-dual'
+      : 'board-subject-projector-single'
+    : isDual
+      ? 'text-2xl sm:text-3xl md:text-4xl'
+      : 'text-3xl sm:text-4xl md:text-5xl';
+
+  const timeSizeClass = projectorMode
+    ? isDual
+      ? 'board-time-projector-dual'
+      : 'board-time-projector-single'
+    : isDual
+      ? 'text-2xl sm:text-3xl md:text-4xl'
+      : 'text-3xl sm:text-4xl md:text-5xl';
+
+  const endTimeColorClass =
+    session.phase === 'FINISHED' ||
+    metrics.urgencyLevel === 'ended' ||
+    metrics.urgencyLevel === 'critical-5'
+      ? isDark
+        ? 'text-[#FF5A65]'
+        : 'text-[#D7000F]'
+      : session.phase === 'WRITING' && metrics.urgencyLevel === 'warning-15'
+        ? isDark
+          ? 'text-[#EFBD2D]'
+          : 'text-[#8A5600]'
+        : isDark
+          ? 'text-white'
+          : 'text-black';
+
+  return (
+    <div
+      data-testid={`exam-board-${boardIndex}`}
+      className={`flex flex-col items-center justify-center text-center rounded-2xl border ${dualAccentBorder} ${
+        projectorMode
+          ? isDual
+            ? 'h-full px-[2.5vw] py-[2.5vh]'
+            : 'h-full px-[4vw] py-[3vh]'
+          : 'px-6 py-5 sm:px-8 sm:py-6'
+      } ${
+        isDark
+          ? 'bg-[#00142E]/92 border-[#1C4D8C]'
+          : 'bg-[#F5F8FC] border-[#D5E1EF]'
+      }`}
+    >
+      {/* Clean Centered Exam Details: Form, Subject, Start – End Time */}
+      <div
+        className={`w-full flex flex-col items-center justify-center ${
+          projectorMode
+            ? isDual
+              ? 'gap-[1.8vh] min-h-0'
+              : 'gap-[2.2vh] min-h-0'
+            : 'space-y-1.5 sm:space-y-2.5'
+        }`}
+      >
+        <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+          <div
+            className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
+              isDual
+                ? boardIndex === 1
+                  ? isDark
+                    ? 'text-[#7BB4F8]'
+                    : 'text-[#004898]'
+                  : isDark
+                    ? 'text-[#EFBD2D]'
+                    : 'text-[#8A5600]'
+                : isDark
+                  ? 'text-[#EFBD2D]'
+                  : 'text-[#004898]'
+            }`}
+          >
+            {formLabel || exam.examType}
+          </div>
+          <span
+            className={`font-semibold tabular-nums ${
+              projectorMode ? 'projector-duration' : 'text-base sm:text-xl'
+            } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
+          >
+            · {exam.duration} min
+            {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
+            {adjustmentMins !== 0 && session.phase !== 'IDLE'
+              ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
+              : ''}
+            {pausedMins > 0 && session.phase !== 'IDLE'
+              ? ` · +${pausedMins}m paused`
+              : ''}
+          </span>
+        </div>
+
+        <div
+          className={`font-bold break-words pb-1 ${
+            projectorMode ? '' : 'leading-normal'
+          } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
+          title={exam.subject}
+        >
+          {subjectLabel}
+        </div>
+
+        <div
+          data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
+          className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
+            projectorMode ? 'pt-[0.5vh]' : 'pt-1'
+          } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
+        >
+          {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
+            <span
+              className={`font-sans font-semibold uppercase tracking-wider ${
+                projectorMode ? 'projector-label' : 'text-sm sm:text-base'
+              } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
+            >
+              {isChinese ? '預定' : 'Scheduled'}
+            </span>
+          )}
+          <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
+            {startText}
+          </span>
+          <span className="opacity-45">–</span>
+          <span className={endTimeColorClass}>{endText}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ExamDisplayStage({
+  exam,
+  session,
+  dualMode = false,
+  secondaryExam = null,
+  secondarySession = null,
+  nowMs,
+  announcement,
+  theme,
+  clockFormat,
+  resolvedLanguage,
+  secondaryResolvedLanguage,
+  extensionNotice = null,
+  showAnnouncementCaptions = false,
+  projectorMode,
+  studentOnly = false,
+  onSkipPause,
+  onPauseResumeSpeech,
+  onStopCurrentSpeaking,
+  onStopSpeaking,
+}: ExamDisplayStageProps) {
+  const isDark = theme === 'dark';
+  const metrics = getTimerMetrics(session, exam, nowMs);
+  const isChinese = resolvedLanguage !== 'en';
+  const isBoard2Chinese = (secondaryResolvedLanguage ?? resolvedLanguage) !== 'en';
+
+  const activeDual = Boolean(dualMode && secondaryExam && secondarySession);
+  const metrics2 = activeDual
+    ? getTimerMetrics(secondarySession!, secondaryExam, nowMs)
+    : null;
+
+  const hasIndependentCountdowns = Boolean(
+    activeDual &&
+      metrics2 &&
+      (secondarySession!.phase !== session.phase ||
+        secondarySession!.isPaused !== session.isPaused ||
+        Math.abs(metrics2.phaseRemainingMs - metrics.phaseRemainingMs) > 1500),
+  );
+
+  const wallClockText = formatClockTime(nowMs, clockFormat, true);
+  const countdownText = formatCountdown(metrics.phaseRemainingMs);
+  const statusPill = getStatusPill(session, metrics.urgencyLevel, isDark, isChinese);
+  const countdownColorClass = getCountdownColor(session, metrics.urgencyLevel, isDark);
+  const progressFillClass = getProgressFill(session, metrics.urgencyLevel, isDark);
+
+  const marker15Pct =
+    session.phase === 'WRITING' && metrics.phaseTotalMs > 15 * 60_000
+      ? ((metrics.phaseTotalMs - 15 * 60_000) / metrics.phaseTotalMs) * 100
+      : null;
+  const marker5Pct =
+    session.phase === 'WRITING' && metrics.phaseTotalMs > 5 * 60_000
+      ? ((metrics.phaseTotalMs - 5 * 60_000) / metrics.phaseTotalMs) * 100
+      : null;
+
+  const isAnnouncing = Boolean(showAnnouncementCaptions && announcement.activeCueId);
+  const showExtensionBanner = Boolean(
+    extensionNotice && nowMs < extensionNotice.expiresAtMs,
+  );
+
+  const wallClockClass = projectorMode
+    ? hasIndependentCountdowns
+      ? 'clock-projector-dual-split'
+      : 'clock-projector'
+    : 'clock-hero';
+
+  const countdownHeading =
+    session.phase === 'IDLE'
+      ? isChinese
+        ? '考試時間'
+        : 'Exam Duration'
+      : session.phase === 'PRE_EXAM'
+        ? isChinese
+          ? '距離開考'
+          : 'Starts In'
+        : session.phase === 'READING'
+          ? isChinese
+            ? '閱讀時間尚餘'
+            : 'Reading Time'
+          : isChinese
+            ? '尚餘時間'
+            : 'Remaining Time';
+
+  return (
+    <div
+      className={`relative overflow-hidden flex flex-col ${
+        projectorMode
+          ? 'h-screen h-dvh w-full px-[3vw] py-[2.5vh] gap-[2.5vh]'
+          : 'justify-between rounded-2xl border px-6 py-6 sm:px-10 sm:py-8 shadow-sm'
+      } ${
+        isDark
+          ? projectorMode
+            ? 'bg-[#00204A] text-white'
+            : 'bg-[#001D44] border-[#194A87] text-white'
+          : projectorMode
+            ? 'bg-white text-black'
+            : 'bg-white border-[#D0DCEB] text-black'
+      }`}
+    >
+      {/* Subtle WYHK Top Hairline Accent (Royal Blue + Cross Red — zero clutter) */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex h-1" aria-hidden="true">
+        <div className="h-full flex-1 bg-[#004898]" />
+        <div className="h-full w-24 sm:w-40 bg-[#D7000F]" />
+      </div>
+
+      {/* Temporary Student-Facing Extension Confirmation Strip (Overlays cleanly, zero layout jump) */}
+      {showExtensionBanner && extensionNotice && (
+        <div
+          data-testid="extension-notice-banner"
+          className={`pointer-events-none absolute inset-x-[3vw] top-[1.8vh] z-20 mx-auto max-w-4xl rounded-xl border-2 px-5 py-2.5 text-center font-bold shadow-xl ${
+            projectorMode ? 'text-base sm:text-xl lg:text-2xl' : 'text-xs sm:text-sm'
+          } ${
+            isDark
+              ? 'bg-emerald-900/95 border-emerald-400 text-emerald-50'
+              : 'bg-emerald-50/98 border-emerald-600 text-emerald-950'
+          }`}
+        >
+          {extensionNotice.message}
+        </div>
+      )}
+
+      {/* TOP 50% (in Projector/Pop-Out): Real-Time Clock + Remaining Time */}
+      <div
+        data-testid="projector-top-half"
+        className={
+          projectorMode
+            ? 'flex-1 basis-1/2 min-h-0 flex flex-col items-center justify-center w-full'
+            : 'my-auto flex flex-col items-center justify-center py-2 sm:py-4'
+        }
+      >
+        {/* ROW 1: REAL TIME */}
+        <div className="text-center">
+          <div
+            className={`font-semibold uppercase tracking-[0.22em] ${
+              projectorMode ? 'projector-label mb-0.5' : 'text-sm sm:text-base mb-1'
+            } ${isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'}`}
+          >
+            {isChinese ? '現時時間' : 'Current Time'}
+          </div>
+          <div
+            data-testid="wall-clock"
+            className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
+              isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
+            }`}
+          >
+            {wallClockText}
+          </div>
+        </div>
+
+        {/* ROW 2A: SHARED REMAINING TIME (Single Mode or Dual Same-Duration Mode) */}
+        {!hasIndependentCountdowns && (
+          <div
+            className={`flex flex-col items-center w-full ${
+              projectorMode
+                ? 'mt-[1.4vh] max-w-6xl'
+                : 'mt-4 sm:mt-6 max-w-4xl'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
+              <span
+                className={`font-semibold uppercase tracking-[0.22em] ${
+                  projectorMode ? 'projector-label' : 'text-sm sm:text-base'
+                } ${isDark ? 'text-[#8AB4E8]' : 'text-slate-600'}`}
+              >
+                {countdownHeading}
+              </span>
+              {statusPill && (
+                <span
+                  data-testid="status-pill"
+                  className={`rounded-full border font-bold uppercase tracking-wide ${
+                    projectorMode
+                      ? 'px-4 py-0.5 projector-label'
+                      : 'px-3 py-0.5 text-xs sm:text-sm'
+                  } ${statusPill.className}`}
+                >
+                  {statusPill.label}
+                </span>
+              )}
+            </div>
+
+            <div
+              data-testid="main-countdown"
+              className={`tabular-nums font-wyhk-display font-extrabold select-none ${
+                projectorMode ? 'countdown-projector' : 'countdown-hero'
+              } ${countdownColorClass}`}
+            >
+              {countdownText}
+            </div>
+
+            {/* Ultra-clean Progress Bar */}
+            <div className={projectorMode ? 'mt-[1.6vh] w-full' : 'mt-4 sm:mt-5 w-full'}>
+              <div
+                className={`relative w-full overflow-hidden rounded-full ${
+                  projectorMode ? 'h-3.5 sm:h-4' : 'h-2.5 sm:h-3'
+                } ${isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'}`}
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
+                  style={{ width: `${metrics.progressPercent}%` }}
+                />
+                {marker15Pct !== null && (
+                  <div
+                    title="15 minutes remaining"
+                    className="absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D]"
+                    style={{ left: `${marker15Pct}%` }}
+                  />
+                )}
+                {marker5Pct !== null && (
+                  <div
+                    title="5 minutes remaining"
+                    className="absolute top-0 bottom-0 w-1.5 bg-[#D7000F]"
+                    style={{ left: `${marker5Pct}%` }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (kept inside Top 50% right above Exam Info!) */}
+        {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 w-full ${
+              projectorMode
+                ? 'mt-[1.5vh] gap-[2vw]'
+                : 'mt-4 sm:mt-5 gap-4 sm:gap-6'
+            }`}
+          >
+            <IndependentCountdownTile
+              exam={exam}
+              session={session}
+              nowMs={nowMs}
+              isDark={isDark}
+              projectorMode={projectorMode}
+              boardIndex={1}
+              isChinese={isChinese}
+            />
+            <IndependentCountdownTile
+              exam={secondaryExam}
+              session={secondarySession}
+              nowMs={nowMs}
+              isDark={isDark}
+              projectorMode={projectorMode}
+              boardIndex={2}
+              isChinese={isBoard2Chinese}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* BOTTOM 50% (in Projector/Pop-Out): Exam Info Board(s) — Form, Subject, Start – End Time */}
+      <div
+        data-testid="projector-bottom-half"
+        className={`${
+          projectorMode
+            ? `flex-1 basis-1/2 min-h-0 grid w-full ${
+                dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
+              }`
+            : `mt-4 sm:mt-6 grid gap-4 sm:gap-6 ${
+                dualMode
+                  ? 'grid-cols-1 md:grid-cols-2'
+                  : 'grid-cols-1 max-w-4xl w-full mx-auto'
+              }`
+        }`}
+      >
+        <ExamBoardCard
+          exam={exam}
+          session={session}
+          nowMs={nowMs}
+          isDark={isDark}
+          clockFormat={clockFormat}
+          projectorMode={projectorMode}
+          isDual={dualMode}
+          boardIndex={1}
+          studentOnly={studentOnly}
+          isChinese={isChinese}
+        />
+
+        {dualMode && (
+          <ExamBoardCard
+            exam={secondaryExam}
+            session={secondarySession ?? session}
+            nowMs={nowMs}
+            isDark={isDark}
+            clockFormat={clockFormat}
+            projectorMode={projectorMode}
+            isDual={dualMode}
+            boardIndex={2}
+            studentOnly={studentOnly}
+            isChinese={isBoard2Chinese}
+          />
+        )}
+      </div>
+
+      {/* Live Announcement Banner (Overlays bottom cleanly in Projector Mode — zero layout jump!) */}
+      {isAnnouncing && (
+        <div
+          data-testid="announcement-banner"
+          className={`${
+            projectorMode
+              ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-2xl border-2 px-6 py-4 sm:px-8 sm:py-5'
+              : 'mt-5 rounded-xl border-2 px-5 py-4 sm:px-7 sm:py-5'
+          } transition-all ${
+            isDark
+              ? 'bg-[#004898]/98 border-[#EFBD2D] shadow-2xl shadow-black/60'
+              : 'bg-[#F0F5FC]/98 border-[#004898] shadow-xl'
+          }`}
+        >
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Volume2
+                  className={`h-5 w-5 shrink-0 ${
+                    announcement.isLingering || announcement.isPaused ? '' : 'animate-gentle-pulse'
+                  } ${isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'}`}
+                />
+                {/* Prominent Subject Target Badge in Dual Mode (ALWAYS shown even in studentOnly!) */}
+                {announcement.targetSubject && (
+                  <span
+                    data-testid="announcement-target-badge"
+                    className={`rounded-full px-3 py-0.5 font-extrabold uppercase tracking-wide ${
+                      projectorMode ? 'text-sm sm:text-base lg:text-lg' : 'text-xs'
+                    } ${
+                      isDark
+                        ? 'bg-[#EFBD2D] text-[#001836]'
+                        : 'bg-[#D7000F] text-white'
+                    }`}
+                  >
+                    {isChinese
+                      ? `只適用於：${announcement.targetSubject}`
+                      : `FOR ${announcement.targetSubject} ONLY`}
+                  </span>
+                )}
+                <span
+                  className={`font-bold uppercase tracking-wider ${
+                    projectorMode ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
+                  } ${isDark ? 'text-[#FCE28A]' : 'text-[#004898]'}`}
+                >
+                  {announcement.isChimePlaying
+                    ? isChinese
+                      ? '提示音'
+                      : 'Chime...'
+                    : studentOnly
+                      ? isChinese
+                        ? '試場宣布'
+                        : 'Announcement'
+                      : announcement.activeLabel || 'Announcement'}
+                </span>
+                {!studentOnly && announcement.isPaused && (
+                  <span className="inline-flex items-center rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-slate-950">
+                    Speech Paused
+                  </span>
+                )}
+                {!studentOnly && announcement.pauseRemainingSec > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                      isDark
+                        ? 'bg-[#EFBD2D]/25 text-[#FCE28A] border border-[#EFBD2D]'
+                        : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
+                    }`}
+                  >
+                    Pause: {Math.ceil(announcement.pauseRemainingSec)}s
+                  </span>
+                )}
+                {!studentOnly && announcement.queuedCueIds.length > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      isDark ? 'bg-white/15 text-white' : 'bg-[#004898]/15 text-[#004898]'
+                    }`}
+                  >
+                    +{announcement.queuedCueIds.length} queued
+                  </span>
+                )}
+              </div>
+
+              {!studentOnly && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {announcement.pauseRemainingSec > 0 && onSkipPause && (
+                    <button
+                      type="button"
+                      onClick={onSkipPause}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                        isDark
+                          ? 'bg-[#EFBD2D] text-[#001836] hover:bg-[#F6D365]'
+                          : 'bg-[#C59436] text-white hover:bg-[#AE7E24]'
+                      }`}
+                    >
+                      <SkipForward className="h-3.5 w-3.5" />
+                      Skip Pause
+                    </button>
+                  )}
+                  {!announcement.isLingering && onPauseResumeSpeech && (
+                    <button
+                      type="button"
+                      onClick={onPauseResumeSpeech}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                        isDark
+                          ? 'bg-white/15 text-white hover:bg-white/25'
+                          : 'bg-[#004898]/15 text-[#004898] hover:bg-[#004898]/25'
+                      }`}
+                    >
+                      {announcement.isPaused ? (
+                        <>
+                          <Play className="h-3 w-3 fill-current" />
+                          Resume Speech
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="h-3 w-3" />
+                          Pause Speech
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {announcement.queuedCueIds.length > 0 && onStopCurrentSpeaking && (
+                    <button
+                      type="button"
+                      onClick={onStopCurrentSpeaking}
+                      title="Skip only this announcement and play the next queued announcement"
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
+                        isDark
+                          ? 'bg-[#002B5E] text-white hover:bg-[#00397A] border border-white/25'
+                          : 'bg-white text-[#004898] hover:bg-[#E1ECF8] border border-[#004898]/35'
+                      }`}
+                    >
+                      <SkipForward className="h-3 w-3" />
+                      Skip Current
+                    </button>
+                  )}
+                  {onStopSpeaking && (
+                    <button
+                      type="button"
+                      onClick={onStopSpeaking}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#D7000F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#B8000D] transition cursor-pointer"
+                    >
+                      <Square className="h-3 w-3" />
+                      Stop Audio
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <p
+              className={`font-semibold leading-relaxed pb-0.5 line-clamp-3 ${
+                projectorMode
+                  ? 'text-xl sm:text-2xl lg:text-3xl'
+                  : 'text-sm sm:text-lg'
+              } ${isDark ? 'text-white' : 'text-black'}`}
+            >
+              {announcement.isChimePlaying
+                ? isChinese
+                  ? '考生請留意⋯⋯'
+                  : 'Attention candidates...'
+                : announcement.currentSegmentText || announcement.displayText}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

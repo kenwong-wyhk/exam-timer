@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exam Timer — Teacher Invigilator Quick-Reference Handbook</title>
+    <style>
+      :root {
+        --blue: #004898;
+        --blue-dark: #00234d;
+        --blue-soft: #eef4fb;
+        --blue-border: #bdd2ea;
+        --red: #d7000f;
+        --red-soft: #fdf0f1;
+        --gold: #c59436;
+        --gold-dark: #8a5600;
+        --gold-soft: #fdf8ea;
+        --ink: #111827;
+        --muted: #4b5563;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px 16px 40px;
+        background: #f3f6fa;
+        color: var(--ink);
+        font-family:
+          'Segoe UI',
+          -apple-system,
+          BlinkMacSystemFont,
+          'PingFang HK',
+          'Microsoft JhengHei',
+          sans-serif;
+        line-height: 1.5;
+        font-size: 14px;
+      }
+
+      .toolbar {
+        max-width: 840px;
+        margin: 0 auto 14px;
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+
+      .print-btn {
+        background: var(--blue);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 9px 18px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0, 72, 152, 0.22);
+      }
+
+      .print-btn:hover {
+        background: #0058b8;
+      }
+
+      .sheet {
+        max-width: 840px;
+        margin: 0 auto;
+        background: #fff;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 6px 24px rgba(0, 35, 77, 0.08);
+        border: 1px solid #d5e1ef;
+      }
+
+      .top-stripe {
+        display: flex;
+        height: 6px;
+      }
+      .top-stripe .b {
+        flex: 1;
+        background: var(--blue);
+      }
+      .top-stripe .r {
+        width: 140px;
+        background: var(--red);
+      }
+
+      .header {
+        background: var(--blue);
+        color: #fff;
+        padding: 20px 28px 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .header h1 {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+
+      .header .subtitle {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #d6e8ff;
+      }
+
+      .header .badge {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 999px;
+        padding: 5px 13px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #efbd2d;
+        white-space: nowrap;
+      }
+
+      .content {
+        padding: 22px 28px 26px;
+      }
+
+      .callout {
+        background: var(--blue-soft);
+        border: 1px solid var(--blue-border);
+        border-left: 4px solid var(--blue);
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 18px;
+        font-size: 13px;
+      }
+
+      .callout.gold {
+        background: var(--gold-soft);
+        border-color: #e6d19a;
+        border-left-color: var(--gold);
+      }
+
+      .callout.red {
+        background: var(--red-soft);
+        border-color: #f3bcc0;
+        border-left-color: var(--red);
+      }
+
+      h2 {
+        margin: 20px 0 10px;
+        padding-bottom: 5px;
+        border-bottom: 2px solid var(--blue-soft);
+        color: var(--blue);
+        font-size: 15.5px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      h2 .num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: var(--blue);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+
+      h3 {
+        margin: 12px 0 6px;
+        font-size: 13.5px;
+        color: var(--blue-dark);
+      }
+
+      ol,
+      ul {
+        margin: 6px 0 10px;
+        padding-left: 20px;
+      }
+
+      li {
+        margin-bottom: 5px;
+      }
+
+      .btn-chip {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid var(--blue-border);
+        background: var(--blue-soft);
+        color: var(--blue);
+        white-space: nowrap;
+      }
+
+      .btn-chip.green {
+        background: #ecfdf5;
+        border-color: #86efac;
+        color: #065f46;
+      }
+
+      .btn-chip.gold {
+        background: var(--gold-soft);
+        border-color: #e2c26d;
+        color: var(--gold-dark);
+      }
+
+      .btn-chip.red {
+        background: var(--red-soft);
+        border-color: #f4b2b7;
+        color: var(--red);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 10px 0 12px;
+      }
+
+      .card {
+        border: 1px solid #d5e1ef;
+        border-radius: 10px;
+        padding: 11px 14px;
+        background: #fafcff;
+      }
+
+      .card h4 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: var(--blue);
+      }
+
+      .card p,
+      .card ul {
+        margin: 0;
+        font-size: 12.5px;
+      }
+
+      .card ul {
+        padding-left: 17px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 10px 0 14px;
+        font-size: 12.8px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border: 1px solid #d5e1ef;
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--blue-soft);
+        color: var(--blue-dark);
+        font-weight: 700;
+      }
+
+      .color-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 8px 0 12px;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid #d5e1ef;
+        background: #fff;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+
+      .footer {
+        border-top: 1px solid #e2e8f0;
+        padding: 12px 28px;
+        background: #f8fafd;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .footer strong {
+        color: var(--red);
+      }
+
+      @media (max-width: 640px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+        .content,
+        .header,
+        .footer {
+          padding-left: 16px;
+          padding-right: 16px;
+        }
+      }
+
+      @media print {
+        @page {
+          size: A4 portrait;
+          margin: 10mm;
+        }
+        body {
+          background: #fff;
+          padding: 0;
+          font-size: 11.5px;
+          line-height: 1.42;
+        }
+        .toolbar {
+          display: none !important;
+        }
+        .sheet {
+          box-shadow: none;
+          border: none;
+          border-radius: 0;
+          max-width: 100%;
+        }
+        .header {
+          padding: 14px 18px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .top-stripe,
+        .callout,
+        th,
+        .num,
+        .btn-chip,
+        .dot,
+        .card {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .content {
+          padding: 14px 18px 16px;
+        }
+        h2 {
+          margin: 14px 0 7px;
+          font-size: 13.5px;
+          break-after: avoid;
+        }
+        .card,
+        .callout,
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <button class="print-btn" type="button" onclick="window.print()">
+        Print / Save as PDF (A4)
+      </button>
+    </div>
+
+    <div class="sheet">
+      <div class="top-stripe">
+        <div class="b"></div>
+        <div class="r"></div>
+      </div>
+
+      <div class="header">
+        <div>
+          <h1>Exam Timer — Teacher Invigilator Handbook</h1>
+          <div class="subtitle">Quick-Reference Guide for Classroom &amp; School Hall Invigilators</div>
+        </div>
+        <div class="badge">No Settings Setup Needed</div>
+      </div>
+
+      <div class="content">
+        <div class="callout">
+          <strong>Pre-Configured for You:</strong> All exam timetables, durations, and bilingual
+          announcements (English / Cantonese / Putonghua) are already loaded. You do
+          <strong>not</strong> need to open or change <strong>Settings</strong> during an exam.
+        </div>
+
+        <h2><span class="num">1</span> Before Candidates Enter (5-Minute Setup)</h2>
+        <ol>
+          <li>
+            <strong>Open the Timer:</strong> Launch the venue shortcut (or <code>index.html</code>)
+            in <strong>Microsoft Edge</strong> or <strong>Google Chrome</strong>. Confirm the room
+            speakers / PA volume is <strong>ON</strong>.
+          </li>
+          <li>
+            <strong>Select the Exam:</strong> In the top bar, pick the <strong>Day</strong> and
+            <strong>Form</strong> (in either order), then select the paper from the exam dropdown.
+            The language badge beside <em>Exam Timer</em> switches automatically
+            (<strong>English</strong>, <strong>Cantonese</strong>, or <strong>Putonghua</strong>).
+          </li>
+          <li>
+            <strong>Check Audio:</strong> Click <span class="btn-chip">Test Audio</span> once to
+            confirm the chime and voice are clearly audible and to unlock browser audio.
+            <br />
+            <em>Listening / Dictation exams or live mic:</em> Click
+            <span class="btn-chip">Sound ON</span> in the top bar to switch it to
+            <span class="btn-chip red">Muted</span> so automated voice cues do not interrupt the
+            audio track.
+          </li>
+          <li>
+            <strong>Two Exams in the Same Room?</strong> Click
+            <span class="btn-chip gold">Dual Boards (2 Exams)</span>. The timer automatically pairs
+            the matching concurrent exam for your venue and stream (e.g., <em>F1 Chin. 1</em> with
+            <em>F2 Chin. 1</em>). Verify <strong>Board 2 Exam</strong> in the yellow bar, or use
+            <span class="btn-chip">Pair Concurrent</span> / the dropdown to change it.
+          </li>
+        </ol>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Extended Dual Screen (Recommended)</h4>
+            <p>
+              Click <span class="btn-chip">Pop-Out Display</span>, drag the clean student window
+              onto the projector monitor, and press <strong>F11</strong>. Invigilator controls,
+              buttons, and audio notices stay strictly private on your screen.
+            </p>
+          </div>
+          <div class="card">
+            <h4>Single / Mirrored Classroom Screen</h4>
+            <p>
+              Play your pre-exam announcements first, then click
+              <span class="btn-chip">Full-Screen Projector</span>. Press <strong>Esc</strong> (or
+              click <strong>Exit</strong> in the top corner) anytime to return to controls. Use the
+              <strong>Sun / Moon</strong> icon for Light or Dark mode.
+            </p>
+          </div>
+        </div>
+
+        <h2><span class="num">2</span> Pre-Exam Announcements &amp; Starting the Exam</h2>
+        <h3>Manual Pre-Exam Announcements (Under "Before Start")</h3>
+        <p style="margin: 4px 0 8px">
+          Click <span class="btn-chip">▶ Play</span> on each cue button in the
+          <strong>Announcement Cues</strong> panel when the room is ready (keep your physical
+          handbook nearby as backup):
+        </p>
+        <ol>
+          <li><strong>Checking Belongings</strong> (檢查個人物品)</li>
+          <li><strong>Distribute Papers</strong> (分發試卷)</li>
+          <li><strong>Check Desk Items</strong> (核對試卷)</li>
+        </ol>
+        <ul>
+          <li>
+            <strong>While speaking:</strong> Use <span class="btn-chip gold">Pause</span> /
+            <span class="btn-chip green">Resume</span> for interruptions,
+            <span class="btn-chip gold">Skip (Xs)</span> to skip a compliance pause early, or red
+            <span class="btn-chip red">■</span> to stop immediately.
+          </li>
+          <li>
+            <strong>Smart Dual-Board Audio:</strong> Addresses <strong>both exams together</strong>
+            by default, and only calls attention to specific exams when calculator rules
+            (<code>Both · Split Calc</code>), desk materials (<code>Both · Split Items</code>), or
+            finishing times (<code>Both · 2 End Times</code>) differ.
+          </li>
+        </ul>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Option A — Scheduled Start (Recommended)</h4>
+            <ul>
+              <li>Click <span class="btn-chip">Schedule Start</span>.</li>
+              <li>
+                Choose <strong>Scheduled Start Time</strong> (pre-filled with timetable time; quick
+                presets for <strong>+15m Delay (E.2)</strong> and <strong>Next Min (:00)</strong>)
+                or <strong>Countdown Minutes</strong>.
+              </li>
+              <li>Click <span class="btn-chip">Start Countdown</span>.</li>
+              <li>
+                <strong>Check Pages</strong> plays automatically 1 min before start, followed
+                automatically by <strong>Start Examination</strong> at <code>0:00</code>.
+              </li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Option B — Immediate Start</h4>
+            <ul>
+              <li>
+                Click <span class="btn-chip green">▶ Start Exam Now</span> (or
+                <span class="btn-chip green">▶ Start Reading Now</span> if the exam has reading
+                time) at the exact moment you wish to begin.
+              </li>
+              <li>
+                The <strong>Start Examination</strong> announcement plays immediately and the live
+                countdown begins.
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <h2><span class="num">3</span> During the Examination</h2>
+        <ul>
+          <li>
+            <strong>Automatic Timed Announcements:</strong> <strong>15 Min Remaining</strong>,
+            <strong>5 Min Remaining</strong>, and <strong>Stop Working</strong> play automatically.
+            If a paper has Reading Time, the screen shows <strong>READING TIME — DO NOT WRITE</strong>
+            until writing begins.
+          </li>
+          <li>
+            <strong>Pause / Resume:</strong> Click <span class="btn-chip gold">Pause</span> during
+            an interruption; resuming automatically shifts the finishing time forward by the exact
+            paused time.
+          </li>
+          <li>
+            <strong>Live Time Extension / Adjustment:</strong> Use
+            <span class="btn-chip green">+1m</span> <span class="btn-chip green">+5m</span>
+            <span class="btn-chip red">-1m</span> <span class="btn-chip red">-5m</span>. A brief
+            green banner informs candidates of the new finishing time. In Dual Boards mode, pick
+            <strong>Both</strong>, <strong>Board 1</strong>, or <strong>Board 2</strong> first if
+            only one exam needs adjustment.
+          </li>
+          <li>
+            <strong>Different End Times (Dual Boards):</strong> Two independent countdowns appear
+            automatically. Switch between the <strong>Board 1 / Board 2</strong> tabs in the
+            Announcement Cues panel if you need to manually trigger or replay a cue for one board.
+          </li>
+        </ul>
+
+        <div class="color-legend">
+          <span class="legend-item"
+            ><span class="dot" style="background: #111827"></span> Normal Writing Time</span
+          >
+          <span class="legend-item"
+            ><span class="dot" style="background: #c59436"></span> Final 15 Minutes</span
+          >
+          <span class="legend-item"
+            ><span class="dot" style="background: #d7000f"></span> Final 5 Minutes / Time Is
+            Up</span
+          >
+        </div>
+
+        <h2><span class="num">4</span> End of Examination &amp; Dismissal</h2>
+        <ol>
+          <li>
+            At <code>0:00</code>, <strong>Stop Working</strong> (停止作答) plays automatically and
+            the display stays locked on <strong>TIME IS UP — STOP WORKING · PENS DOWN</strong>.
+          </li>
+          <li>
+            After collecting and counting all scripts, click
+            <span class="btn-chip">▶ Play</span> on <strong>Dismissal</strong> (離場宣布) under
+            <strong>After End</strong>.
+          </li>
+          <li>
+            Click <span class="btn-chip red">Reset</span> (and confirm) only when preparing for the
+            next exam session.
+          </li>
+        </ol>
+
+        <h2><span class="num">5</span> Quick Troubleshooting &amp; Safeguards</h2>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 34%">Situation</th>
+              <th>What to Do</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>No sound plays</strong></td>
+              <td>
+                Check room PC / PA volume, confirm top bar shows
+                <span class="btn-chip">Sound ON</span> (not red
+                <span class="btn-chip red">Muted</span>), and click
+                <span class="btn-chip">Test Audio</span>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Amber voice warning or red audio alert</strong></td>
+              <td>
+                Visible <em>only</em> to invigilators (never on the Student Projector). Read the
+                announcement aloud from your physical handbook — the timer continues accurately.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Accidental refresh (<code>F5</code>) or close</strong></td>
+              <td>
+                Reopen the page — the running exam, remaining time, and end time are
+                <strong>automatically restored</strong>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Pop-Out Display closed by mistake</strong></td>
+              <td>
+                Click <span class="btn-chip">Pop-Out Display</span> again to reopen and resync
+                instantly without stopping the timer.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Preventing screen sleep</strong></td>
+              <td>
+                Keep the browser window open (do not minimize). The <strong>Awake</strong> badge in
+                the top bar confirms screen wake lock is active.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout red" style="margin-bottom: 0">
+          <strong>Do Not Change Settings Mid-Exam:</strong> Leave <strong>Settings</strong>
+          untouched unless instructed by the Exam Committee. For urgent venue support, contact the
+          <strong>General Office: 2597 8506 (Zero)</strong>.
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Exam Timer — Teacher Invigilator Quick-Reference Guide</span>
+        <span>Urgent Support: <strong>General Office 2597 8506 (Zero)</strong></span>
+      </div>
+    </div>
+  </body>
+</html>

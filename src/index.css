@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+:root {
+  /* Wah Yan College, Hong Kong — Official Visual Identity Palette (StyleGuide_WYHK_2024) */
+  --wyhk-blue: #004898; /* PMS 287 — RGB(0, 72, 152) */
+  --wyhk-blue-deep: #00234d;
+  --wyhk-blue-navy: #001836;
+  --wyhk-blue-surface: #00316b;
+  --wyhk-blue-border: #1a5ca8;
+  --wyhk-red: #d7000f; /* PMS 1797 — RGB(215, 0, 15) */
+  --wyhk-red-bright: #ff4752;
+  --wyhk-gold: #c59436; /* PMS 873C / Coat of Arms Gold */
+  --wyhk-gold-bright: #efbd2d;
+  --wyhk-ink: #000000; /* PMS Black — RGB(0, 0, 0) */
+  --wyhk-paper: #f4f7fb;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family:
+      'Segoe UI',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Inter',
+      'PingFang HK',
+      'PingFang TC',
+      'Microsoft JhengHei',
+      'Noto Sans CJK TC',
+      sans-serif;
+  }
+}
+
+/* Official WYHK Signature Typefaces (Section 2.7) */
+.font-wyhk-en {
+  font-family: 'Garamond', 'EB Garamond', 'Palatino Linotype', 'Georgia', 'Times New Roman', serif;
+}
+
+.font-wyhk-zh {
+  font-family: 'DFKai-SB', 'BiauKai', 'Kaiti TC', 'STKaiti', 'KaiTi', serif;
+}
+
+/* Appendix B Presentation Headline / Display Font Stack (Oswald recommended) */
+.font-wyhk-display {
+  font-family:
+    'Oswald',
+    'DIN Alternate',
+    'Bahnschrift SemiCondensed',
+    'Segoe UI',
+    'PingFang HK',
+    'Microsoft JhengHei',
+    sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-hero {
+  font-size: clamp(3.6rem, 8.5vw, 6.8rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+.clock-projector {
+  font-size: clamp(3rem, min(11vw, 17.5vh), 12rem);
+  line-height: 0.96;
+  letter-spacing: 0;
+}
+
+.clock-projector-dual-split {
+  font-size: clamp(2.6rem, min(9.5vw, 15vh), 10rem);
+  line-height: 0.96;
+  letter-spacing: 0;
+}
+
+.countdown-hero {
+  font-size: clamp(4.8rem, 11vw, 9rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+.countdown-projector {
+  font-size: clamp(3.8rem, min(14vw, 22.5vh), 15rem);
+  line-height: 0.94;
+  letter-spacing: 0;
+}
+
+.countdown-dual-col {
+  font-size: clamp(3.2rem, 7vw, 6rem);
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+.countdown-dual-col-projector {
+  font-size: clamp(3rem, min(9.5vw, 18.5vh), 12rem);
+  line-height: 0.95;
+  letter-spacing: 0;
+}
+
+.projector-label {
+  font-size: clamp(1.05rem, min(1.7vw, 2.6vh), 1.85rem);
+  line-height: 1.2;
+}
+
+.projector-duration {
+  font-size: clamp(1.3rem, min(2.4vw, 3.8vh), 2.6rem);
+  line-height: 1.15;
+}
+
+/* Projector Bottom-Half Exam Info Board Typography (50% vertical viewport balance) */
+.board-form-projector-single {
+  font-size: clamp(2.2rem, min(5vw, 8vh), 5.8rem);
+  line-height: 1.08;
+}
+
+.board-subject-projector-single {
+  font-size: clamp(2.7rem, min(6.4vw, 10.5vh), 7.5rem);
+  line-height: 1.24;
+}
+
+.board-time-projector-single {
+  font-size: clamp(2.5rem, min(5.8vw, 9.5vh), 6.8rem);
+  line-height: 1.12;
+}
+
+.board-form-projector-dual {
+  font-size: clamp(1.9rem, min(3.8vw, 7.2vh), 5rem);
+  line-height: 1.12;
+}
+
+.board-subject-projector-dual {
+  font-size: clamp(2.2rem, min(4.4vw, 8.6vh), 6rem);
+  line-height: 1.24;
+}
+
+.board-time-projector-dual {
+  font-size: clamp(2rem, min(4vw, 7.8vh), 5.4rem);
+  line-height: 1.08;
+}
+
+@keyframes gentlePulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-gentle-pulse {
+  animation: gentlePulse 2s ease-in-out infinite;
+}

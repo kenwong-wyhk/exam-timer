@@ -171,7 +171,7 @@ export function CueTimelinePanel({
 
   return (
     <div
-      className={`rounded-2xl border shadow-xs ${
+      className={`h-full flex flex-col rounded-2xl border shadow-xs ${
         isDark
           ? 'bg-[#001D44] border-[#1A5CA8]/70'
           : 'bg-white border-[#C5D5E8]'
@@ -179,7 +179,7 @@ export function CueTimelinePanel({
     >
       {/* Compact Header */}
       <div
-        className={`flex items-center justify-between gap-2 px-3 py-2 border-b ${
+        className={`flex items-center justify-between gap-2 px-3 py-2.5 border-b ${
           isDark ? 'border-[#1A4E8C]' : 'border-[#D7E3F0]'
         }`}
       >
@@ -203,6 +203,15 @@ export function CueTimelinePanel({
           >
             {doneCount}/{viewCues.length}
           </span>
+          {announcement.queuedCueIds.length > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
+                isDark ? 'bg-white/15 text-[#FCE28A]' : 'bg-[#004898]/15 text-[#004898]'
+              }`}
+            >
+              +{announcement.queuedCueIds.length} queued
+            </span>
+          )}
         </div>
 
         {isMuted && (
@@ -229,7 +238,7 @@ export function CueTimelinePanel({
         )}
       </div>
 
-      <div className="p-2 space-y-2">
+      <div className="p-2.5 space-y-2 flex-1">
         {/* Dual-Board Switcher — ONLY shown when the 2 exams have different end times or languages */}
         {hasSeparateBoardCues && secondaryExam && secondarySession && (
           <div
@@ -303,13 +312,13 @@ export function CueTimelinePanel({
                 key={group.key}
                 className={
                   groupIndex > 0
-                    ? `mt-1.5 pt-1.5 border-t ${
+                    ? `mt-2 pt-2 border-t ${
                         isDark ? 'border-[#1A4E8C]/70' : 'border-[#DCE6F2]'
                       }`
                     : ''
                 }
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {group.items.map((cue) => {
                     const status = getCueStatus(cue, viewSession, announcement, cuePrefix);
                     const isThisCueActive = status === 'speaking';
@@ -330,11 +339,19 @@ export function CueTimelinePanel({
                       lang2: secondaryResolvedLanguage,
                     });
 
+                    const activeBadgeLabel = isThisCueActive
+                      ? announcement.isChimePlaying
+                        ? 'Chime...'
+                        : isThisCuePaused
+                          ? 'Paused'
+                          : null
+                      : null;
+
                     return (
                       <div
                         key={`${activeBoard}-${cue.id}`}
                         data-testid={`cue-row-${cue.id}`}
-                        className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition ${
+                        className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 xl:px-3 xl:py-2 transition ${
                           isThisCueActive
                             ? isDark
                               ? 'bg-[#00387A] border-[#EFBD2D] shadow-xs'
@@ -382,7 +399,7 @@ export function CueTimelinePanel({
                             ) : null}
 
                             <span
-                              className={`text-xs font-semibold truncate ${
+                              className={`text-xs xl:text-[13px] font-semibold truncate ${
                                 status === 'done' ? 'opacity-65' : ''
                               }`}
                               title={cleanLabel}
@@ -396,20 +413,34 @@ export function CueTimelinePanel({
                               </span>
                             )}
 
-                            {compactMeta && (
+                            {activeBadgeLabel ? (
                               <span
-                                className={`text-[10px] font-semibold tabular-nums shrink-0 ${
-                                  compactMeta.isEnd
-                                    ? isDark
-                                      ? 'text-[#FF8A92]'
-                                      : 'text-[#D7000F]'
+                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${
+                                  isThisCuePaused
+                                    ? 'bg-amber-500 text-slate-950'
                                     : isDark
-                                      ? 'text-[#9EC4F0]'
-                                      : 'text-slate-500'
+                                      ? 'bg-white/15 text-[#FCE28A]'
+                                      : 'bg-[#004898]/15 text-[#004898]'
                                 }`}
                               >
-                                {compactMeta.text}
+                                {activeBadgeLabel}
                               </span>
+                            ) : (
+                              compactMeta && (
+                                <span
+                                  className={`text-[10px] font-semibold tabular-nums shrink-0 ${
+                                    compactMeta.isEnd
+                                      ? isDark
+                                        ? 'text-[#FF8A92]'
+                                        : 'text-[#D7000F]'
+                                      : isDark
+                                        ? 'text-[#9EC4F0]'
+                                        : 'text-slate-500'
+                                  }`}
+                                >
+                                  {compactMeta.text}
+                                </span>
+                              )
                             )}
                           </div>
 
@@ -452,7 +483,7 @@ export function CueTimelinePanel({
                                 data-testid={`cue-pause-resume-${cue.id}`}
                                 title={isThisCuePaused ? 'Resume announcement' : 'Pause announcement'}
                                 aria-label={isThisCuePaused ? 'Resume announcement' : 'Pause announcement'}
-                                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition cursor-pointer ${
+                                className={`inline-flex h-7 w-7 xl:h-8 xl:w-8 items-center justify-center rounded-lg transition cursor-pointer ${
                                   isThisCuePaused
                                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                     : 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836]'
@@ -470,7 +501,7 @@ export function CueTimelinePanel({
                                 data-testid={`cue-stop-${cue.id}`}
                                 title="Stop announcement"
                                 aria-label="Stop announcement"
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#D7000F] hover:bg-[#B8000D] text-white transition cursor-pointer"
+                                className="inline-flex h-7 w-7 xl:h-8 xl:w-8 items-center justify-center rounded-lg bg-[#D7000F] hover:bg-[#B8000D] text-white transition cursor-pointer"
                               >
                                 <Square className="h-3.5 w-3.5 fill-current" />
                               </button>
@@ -482,7 +513,7 @@ export function CueTimelinePanel({
                               data-testid={`speak-now-${cue.id}`}
                               aria-label={`Play ${cleanLabel}`}
                               title={status === 'done' ? 'Replay announcement' : 'Play announcement'}
-                              className={`inline-flex h-7 w-7 items-center justify-center rounded-lg transition cursor-pointer ${
+                              className={`inline-flex h-7 w-7 xl:h-8 xl:w-8 items-center justify-center rounded-lg transition cursor-pointer ${
                                 status === 'done'
                                   ? isDark
                                     ? 'bg-[#002452] hover:bg-[#004898] text-[#CFE4FF] border border-[#2868B5]/70'

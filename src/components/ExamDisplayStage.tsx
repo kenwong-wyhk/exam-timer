@@ -202,7 +202,7 @@ function IndependentCountdownTile({
   return (
     <div
       className={`flex flex-col items-center justify-center rounded-2xl border border-t-4 ${accentBorder} ${
-        projectorMode ? 'px-5 py-2.5 sm:px-7 sm:py-3.5' : 'px-3 py-2.5'
+        projectorMode ? 'px-4 py-[1.6vh] sm:px-6' : 'px-3 py-2.5'
       } ${
         isDark
           ? 'bg-[#001633]/80 border-[#1C4D8C]'
@@ -249,7 +249,7 @@ function IndependentCountdownTile({
 
       <div
         className={`relative w-full overflow-hidden rounded-full ${
-          projectorMode ? 'mt-2 h-3 sm:h-3.5' : 'mt-1.5 h-2'
+          projectorMode ? 'mt-1.5 h-3 sm:h-3.5' : 'mt-1.5 h-2'
         } ${isDark ? 'bg-[#002452]' : 'bg-[#DDE7F3]'}`}
       >
         <div
@@ -317,9 +317,7 @@ function ExamBoardCard({
   if (!exam) {
     return (
       <div
-        className={`flex items-center justify-center rounded-2xl border border-dashed p-6 text-sm ${
-          projectorMode ? 'h-full' : ''
-        } ${
+        className={`flex items-center justify-center rounded-2xl border border-dashed p-6 text-sm h-full ${
           isDark
             ? 'border-[#1D5396] bg-[#001430]/50 text-[#89B3E6]'
             : 'border-[#C5D5E8] bg-[#F5F8FC] text-slate-500'
@@ -337,6 +335,7 @@ function ExamBoardCard({
   }
 
   const { formLabel, subjectLabel } = formatExamBoardLabels(exam);
+  const subjectLen = subjectLabel.length;
 
   const dualAccentBorder = isDual
     ? boardIndex === 1
@@ -353,24 +352,36 @@ function ExamBoardCard({
       ? 'board-form-projector-dual'
       : 'board-form-projector-single'
     : isDual
-      ? 'text-base sm:text-lg'
-      : 'text-lg sm:text-xl';
+      ? 'board-form-console-dual'
+      : 'board-form-console-single';
 
   const subjectSizeClass = projectorMode
     ? isDual
-      ? 'board-subject-projector-dual'
-      : 'board-subject-projector-single'
+      ? subjectLen > 28
+        ? 'board-subject-projector-dual-lg'
+        : subjectLen > 16
+          ? 'board-subject-projector-dual-md'
+          : 'board-subject-projector-dual'
+      : subjectLen > 32
+        ? 'board-subject-projector-single-lg'
+        : subjectLen > 20
+          ? 'board-subject-projector-single-md'
+          : 'board-subject-projector-single'
     : isDual
-      ? 'text-xl sm:text-2xl'
-      : 'text-2xl sm:text-3xl';
+      ? subjectLen > 28
+        ? 'board-subject-console-dual-lg'
+        : 'board-subject-console-dual'
+      : subjectLen > 32
+        ? 'board-subject-console-single-lg'
+        : 'board-subject-console-single';
 
   const timeSizeClass = projectorMode
     ? isDual
       ? 'board-time-projector-dual'
       : 'board-time-projector-single'
     : isDual
-      ? 'text-lg sm:text-xl'
-      : 'text-xl sm:text-2xl';
+      ? 'board-time-console-dual'
+      : 'board-time-console-single';
 
   const endTimeColorClass =
     session.phase === 'FINISHED' ||
@@ -390,12 +401,12 @@ function ExamBoardCard({
   return (
     <div
       data-testid={`exam-board-${boardIndex}`}
-      className={`flex flex-col items-center justify-center text-center rounded-2xl border ${dualAccentBorder} ${
+      className={`flex flex-col items-center justify-center text-center rounded-2xl border h-full ${dualAccentBorder} ${
         projectorMode
           ? isDual
-            ? 'h-full px-[2.5vw] py-[2.5vh]'
-            : 'h-full px-[4vw] py-[3vh]'
-          : 'px-4 py-3.5 sm:px-5 sm:py-4'
+            ? 'px-[2vw] py-[1.8vh]'
+            : 'px-[3vw] py-[2vh]'
+          : 'px-5 py-4 sm:px-7 sm:py-5'
       } ${
         isDark
           ? 'bg-[#00142E]/92 border-[#1C4D8C]'
@@ -407,9 +418,9 @@ function ExamBoardCard({
         className={`w-full flex flex-col items-center justify-center ${
           projectorMode
             ? isDual
-              ? 'gap-[1.8vh] min-h-0'
-              : 'gap-[2.2vh] min-h-0'
-            : 'space-y-1'
+              ? 'gap-[1.2vh] min-h-0'
+              : 'gap-[1.4vh] min-h-0'
+            : 'space-y-1.5 sm:space-y-2'
         }`}
       >
         <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
@@ -432,7 +443,7 @@ function ExamBoardCard({
           </div>
           <span
             className={`font-semibold tabular-nums ${
-              projectorMode ? 'projector-duration' : 'text-xs sm:text-sm'
+              projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
             } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
           >
             · {exam.duration} min
@@ -448,7 +459,7 @@ function ExamBoardCard({
 
         <div
           className={`font-bold break-words ${
-            projectorMode ? 'pb-1' : 'leading-normal pb-0.5'
+            projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
           } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
           title={exam.subject}
         >
@@ -458,13 +469,13 @@ function ExamBoardCard({
         <div
           data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
           className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
-            projectorMode ? 'pt-[0.5vh]' : 'pt-0.5'
+            projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
           } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
         >
           {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
             <span
               className={`font-sans font-semibold uppercase tracking-wider ${
-                projectorMode ? 'projector-label' : 'text-xs'
+                projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
               } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
             >
               {isChinese ? '預定' : 'Scheduled'}
@@ -576,8 +587,8 @@ export function ExamDisplayStage({
     <div
       className={`relative overflow-hidden flex flex-col ${
         projectorMode
-          ? 'h-screen h-dvh w-full px-[3vw] py-[2.5vh] gap-[2.5vh]'
-          : 'justify-between rounded-2xl border px-5 py-4 sm:px-6 sm:py-5 shadow-xs'
+          ? 'h-screen h-dvh w-full px-[3vw] py-[2vh] gap-[2vh]'
+          : 'flex-1 justify-between gap-4 lg:gap-5 rounded-2xl border px-5 py-4 sm:px-8 sm:py-6 shadow-xs'
       } ${
         isDark
           ? projectorMode
@@ -634,7 +645,7 @@ export function ExamDisplayStage({
         className={
           projectorMode
             ? 'flex-1 basis-1/2 min-h-0 flex flex-col items-center justify-center w-full'
-            : 'flex flex-col items-center justify-center w-full'
+            : 'flex-1 flex flex-col items-center justify-center w-full'
         }
       >
         {projectorMode ? (
@@ -660,7 +671,7 @@ export function ExamDisplayStage({
 
             {/* ROW 2A: SHARED REMAINING TIME (Single Mode or Dual Same-Duration Mode) */}
             {!hasIndependentCountdowns && (
-              <div className="flex flex-col items-center w-full mt-[1.4vh] max-w-6xl">
+              <div className="flex flex-col items-center w-full mt-[1.2vh] max-w-6xl">
                 <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
                   <span
                     className={`font-semibold uppercase tracking-[0.22em] projector-label ${
@@ -687,7 +698,7 @@ export function ExamDisplayStage({
                 </div>
 
                 {/* Ultra-clean Progress Bar */}
-                <div className="mt-[1.6vh] w-full">
+                <div className="mt-[1.4vh] w-full">
                   <div
                     className={`relative w-full overflow-hidden rounded-full h-3.5 sm:h-4 ${
                       isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
@@ -722,7 +733,7 @@ export function ExamDisplayStage({
 
             {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (kept inside Top 50% right above Exam Info!) */}
             {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
-              <div className="grid grid-cols-1 md:grid-cols-2 w-full mt-[1.5vh] gap-[2vw]">
+              <div className="grid grid-cols-1 md:grid-cols-2 w-full mt-[1.2vh] gap-[2vw]">
                 <IndependentCountdownTile
                   exam={exam}
                   session={session}
@@ -749,14 +760,14 @@ export function ExamDisplayStage({
             {/* Compact Invigilator Console Top: Shared Remaining vs Independent Dual Countdowns */}
             {!hasIndependentCountdowns ? (
               <div className="w-full">
-                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-3 sm:gap-5 w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-3 sm:gap-6 w-full">
                   <div
-                    className={`flex flex-col items-center justify-center text-center sm:border-r sm:pr-5 ${
+                    className={`flex flex-col items-center justify-center text-center sm:border-r sm:pr-6 ${
                       isDark ? 'sm:border-[#1C4D8C]' : 'sm:border-[#D5E1EF]'
                     }`}
                   >
                     <div
-                      className={`text-xs font-semibold uppercase tracking-[0.2em] mb-1 ${
+                      className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] mb-1 ${
                         isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
                       }`}
                     >
@@ -775,7 +786,7 @@ export function ExamDisplayStage({
                   <div className="flex flex-col items-center justify-center text-center">
                     <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
                       <span
-                        className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                        className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] ${
                           isDark ? 'text-[#8AB4E8]' : 'text-slate-600'
                         }`}
                       >
@@ -800,10 +811,10 @@ export function ExamDisplayStage({
                   </div>
                 </div>
 
-                {/* Full-width Compact Progress Bar */}
-                <div className="mt-3.5 w-full">
+                {/* Full-width Progress Bar */}
+                <div className="mt-4 w-full">
                   <div
-                    className={`relative w-full overflow-hidden rounded-full h-2.5 ${
+                    className={`relative w-full overflow-hidden rounded-full h-2.5 sm:h-3 ${
                       isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
                     }`}
                   >
@@ -836,7 +847,7 @@ export function ExamDisplayStage({
               <>
                 <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 mb-2.5">
                   <span
-                    className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                    className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] ${
                       isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
                     }`}
                   >
@@ -888,7 +899,7 @@ export function ExamDisplayStage({
             ? `flex-1 basis-1/2 min-h-0 grid w-full ${
                 dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
               }`
-            : `mt-3.5 grid gap-3 ${
+            : `flex-1 grid gap-3.5 ${
                 dualMode
                   ? 'grid-cols-1 md:grid-cols-2'
                   : 'grid-cols-1 w-full'

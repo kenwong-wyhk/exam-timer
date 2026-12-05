@@ -2863,6 +2863,8 @@ function ExamTimerConsole() {
             nowMs={virtualNowMs}
             isPickerOpen={isVenuePickerOpen}
             isCollapsed={isVenueScheduleCollapsed}
+            activeExam={activeExam}
+            secondaryExam={secondaryExam}
             activeExamId={activeExam?.id ?? null}
             dualMode={dualMode}
             secondaryExamId={secondaryExam?.id ?? null}
@@ -2877,8 +2879,8 @@ function ExamTimerConsole() {
           />
         )}
 
-        {/* Invigilator-Only Exam Context Strip (Venue, Date, Calculator Rule, Concurrent Pair Prompt) */}
-        {activeExam && (
+        {/* Invigilator-Only Exam Context Strip (shown in By Form mode — By Venue already surfaces room, date, and calculator badge above) */}
+        {effectiveSelectionMode !== 'venue' && activeExam && (
           <div
             data-testid="invigilator-context-bar"
             className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs ${

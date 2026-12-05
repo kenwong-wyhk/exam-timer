@@ -42,6 +42,8 @@ export interface VenueSchedulePanelProps {
   nowMs: number;
   isPickerOpen: boolean;
   isCollapsed: boolean;
+  activeExam: ExamItem | null;
+  secondaryExam: ExamItem | null;
   activeExamId: string | null;
   dualMode: boolean;
   secondaryExamId: string | null;
@@ -86,6 +88,8 @@ export function VenueSchedulePanel({
   nowMs,
   isPickerOpen,
   isCollapsed,
+  activeExam,
+  secondaryExam,
   activeExamId,
   dualMode,
   secondaryExamId,
@@ -99,6 +103,11 @@ export function VenueSchedulePanel({
   onSwitchToByForm,
 }: VenueSchedulePanelProps) {
   const isDark = theme === 'dark';
+
+  const loadedSplitCalc = Boolean(
+    dualMode && activeExam && secondaryExam && isCalculatorMismatch(activeExam, secondaryExam),
+  );
+  const loadedCalcPolicy = activeExam ? getCalculatorPolicy(activeExam) : 'neutral';
 
   const activeVenuesOnSelectedDate = useMemo(
     () => findActiveVenuesOnDate(exams, selectedDate),
@@ -273,30 +282,22 @@ export function VenueSchedulePanel({
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-extrabold ${
-                isDark
-                  ? 'bg-[#EFBD2D] text-[#001836]'
-                  : 'bg-[#004898] text-white'
-              }`}
-            >
-              <MapPin className="h-4 w-4 shrink-0" />
-              <span data-testid="assigned-venue-label">{selectedVenue}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onTogglePicker(true)}
-              data-testid="change-venue-btn"
-              className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
-                isDark
-                  ? 'border-white/25 bg-[#002B5E] text-[#E2EEFF] hover:bg-[#00397A]'
-                  : 'border-[#B8CDE6] bg-[#F5F8FC] text-[#004898] hover:bg-[#E1ECF8]'
-              }`}
-            >
-              Change Venue
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onTogglePicker(true)}
+            data-testid="change-venue-btn"
+            title="Click to change room / venue"
+            aria-label={`Venue: ${selectedVenue}. Click to change room or venue`}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-extrabold transition cursor-pointer ${
+              isDark
+                ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836]'
+                : 'bg-[#004898] hover:bg-[#003878] text-white'
+            }`}
+          >
+            <MapPin className="h-4 w-4 shrink-0" />
+            <span data-testid="assigned-venue-label">{selectedVenue}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          </button>
 
           {/* Date Stepper */}
           <div
@@ -373,6 +374,34 @@ export function VenueSchedulePanel({
               Today
             </button>
           )}
+
+          {loadedSplitCalc ? (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                isDark
+                  ? 'bg-[#C59436]/20 border-[#EFBD2D]/60 text-[#FCE28A]'
+                  : 'bg-[#FEF4D6] border-[#C59436] text-[#8A5600]'
+              }`}
+            >
+              <Calculator className="h-3 w-3 shrink-0" />
+              Split Calculator Rule
+            </span>
+          ) : loadedCalcPolicy !== 'neutral' ? (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                loadedCalcPolicy === 'allowed'
+                  ? isDark
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                    : 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                  : isDark
+                    ? 'bg-[#D7000F]/25 border-[#FF5A65]/50 text-[#FFD6D9]'
+                    : 'bg-[#FDF0F1] border-[#D7000F]/50 text-[#D7000F]'
+              }`}
+            >
+              <Calculator className="h-3 w-3 shrink-0" />
+              {loadedCalcPolicy === 'allowed' ? 'Calculator Permitted' : 'No Calculators'}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-2">

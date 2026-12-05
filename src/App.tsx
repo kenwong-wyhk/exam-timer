@@ -95,6 +95,7 @@ import {
   buildVenueSessionsForDay,
   extractVenueGroups,
   findNextDateForVenue,
+  getVenueRoomCode,
   pickRecommendedSessionForTime,
   type VenueExamSession,
 } from './lib/venueUtils';
@@ -2360,11 +2361,14 @@ function ExamTimerConsole() {
                   )}
                   {venueGroups.map((group) => (
                     <optgroup key={group.label} label={group.label}>
-                      {group.venues.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
+                      {group.venues.map((v) => {
+                        const roomCode = getVenueRoomCode(v);
+                        return (
+                          <option key={v} value={v}>
+                            {roomCode ? `${v} (${roomCode})` : v}
+                          </option>
+                        );
+                      })}
                     </optgroup>
                   ))}
                 </select>

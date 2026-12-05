@@ -23,25 +23,124 @@ export interface VenueExamSession {
 
 export type SessionTimeStatus = 'now' | 'upcoming' | 'finished' | 'unscheduled';
 
-const HOUSE_ORDER = ['W', 'Y', 'H', 'K'] as const;
+const STANDARD_CLASS_ORDER = ['W', 'Y', 'H', 'K'] as const;
+const F1_CLASS_ORDER = ['W', 'Y', 'C', 'H', 'K'] as const;
+
+export type WyhkFloor = 'G/F' | '1/F' | '2/F';
+
+interface WyhkClassroomInfo {
+  canonical: string;
+  floor: WyhkFloor;
+  roomCode: string | null;
+  sortOrder: number;
+}
+
+/**
+ * Official WYHK Classroom Arrangement for 2026-2027 (including 6K moved to C16 on First Floor).
+ * Floors are NEVER guessed from leading form digits.
+ */
+const WYHK_CLASSROOM_ENTRIES: WyhkClassroomInfo[] = [
+  // Ground Floor (G/F)
+  { canonical: 'Rm 2W', floor: 'G/F', roomCode: 'C01', sortOrder: 1 },
+  { canonical: 'Rm 2Y', floor: 'G/F', roomCode: 'C02', sortOrder: 2 },
+  { canonical: 'Rm 2H', floor: 'G/F', roomCode: 'C03', sortOrder: 3 },
+  { canonical: 'Rm 2K', floor: 'G/F', roomCode: 'C04', sortOrder: 4 },
+  { canonical: 'Rm 3W', floor: 'G/F', roomCode: 'C05', sortOrder: 5 },
+  { canonical: 'Rm 3Y', floor: 'G/F', roomCode: 'C06', sortOrder: 6 },
+  { canonical: 'Rm 3H', floor: 'G/F', roomCode: 'C07', sortOrder: 7 },
+  { canonical: 'Rm 3K', floor: 'G/F', roomCode: 'C08', sortOrder: 8 },
+
+  // First Floor (1/F)
+  { canonical: 'Rm 1W', floor: '1/F', roomCode: 'C11', sortOrder: 11 },
+  { canonical: 'Rm 1Y', floor: '1/F', roomCode: 'C12', sortOrder: 12 },
+  { canonical: 'Rm 1C', floor: '1/F', roomCode: 'C13', sortOrder: 13 },
+  { canonical: 'Rm 1H', floor: '1/F', roomCode: 'C14', sortOrder: 14 },
+  { canonical: 'Rm 1K', floor: '1/F', roomCode: 'C15', sortOrder: 15 },
+  { canonical: 'Rm 6K', floor: '1/F', roomCode: 'C16', sortOrder: 16 },
+  { canonical: 'Rm 6Y', floor: '1/F', roomCode: 'C17', sortOrder: 17 },
+  { canonical: 'Rm 6H', floor: '1/F', roomCode: 'C18', sortOrder: 18 },
+  // Legacy 6W alias if referenced in older CSVs (no C-room code after 6K moved to C16)
+  { canonical: 'Rm 6W', floor: '1/F', roomCode: null, sortOrder: 19 },
+
+  // Second Floor (2/F)
+  { canonical: 'Rm 4W', floor: '2/F', roomCode: 'C21', sortOrder: 21 },
+  { canonical: 'Rm 4Y', floor: '2/F', roomCode: 'C22', sortOrder: 22 },
+  { canonical: 'Rm 4H', floor: '2/F', roomCode: 'C23', sortOrder: 23 },
+  { canonical: 'Rm 4K', floor: '2/F', roomCode: 'C24', sortOrder: 24 },
+  { canonical: 'Rm 5W', floor: '2/F', roomCode: 'C25', sortOrder: 25 },
+  { canonical: 'Rm 5Y', floor: '2/F', roomCode: 'C26', sortOrder: 26 },
+  { canonical: 'Rm 5H', floor: '2/F', roomCode: 'C27', sortOrder: 27 },
+  { canonical: 'Rm 5K', floor: '2/F', roomCode: 'C28', sortOrder: 28 },
+];
+
+const CLASSROOM_BY_CANONICAL_LOWER = new Map<string, WyhkClassroomInfo>(
+  WYHK_CLASSROOM_ENTRIES.map((entry) => [entry.canonical.toLowerCase(), entry]),
+);
+
+const CLASSROOM_BY_CODE_LOWER = new Map<string, WyhkClassroomInfo>(
+  WYHK_CLASSROOM_ENTRIES.filter((entry) => entry.roomCode !== null).map((entry) => [
+    entry.roomCode!.toLowerCase(),
+    entry,
+  ]),
+);
+
+const FLOOR_ALIAS_ROOMS: Record<WyhkFloor, string[]> = {
+  'G/F': WYHK_CLASSROOM_ENTRIES.filter((e) => e.floor === 'G/F' && e.roomCode !== null).map(
+    (e) => e.canonical,
+  ),
+  '1/F': WYHK_CLASSROOM_ENTRIES.filter((e) => e.floor === '1/F' && e.roomCode !== null).map(
+    (e) => e.canonical,
+  ),
+  '2/F': WYHK_CLASSROOM_ENTRIES.filter((e) => e.floor === '2/F' && e.roomCode !== null).map(
+    (e) => e.canonical,
+  ),
+};
+
+const FLOOR_GROUP_ORDER: WyhkFloor[] = ['G/F', '1/F', '2/F'];
 
 const MAIN_VENUE_PRIORITY: Record<string, number> = {
   Hall: 0,
   IHC: 1,
 };
 
+function lookupClassroomInfo(venue: string): WyhkClassroomInfo | undefined {
+  const clean = venue.trim().replace(/^Rm\.?\s+/i, 'Rm ').toLowerCase();
+  const byCanonical = CLASSROOM_BY_CANONICAL_LOWER.get(clean);
+  if (byCanonical) return byCanonical;
+  const codeMatch = venue.trim().match(/^(?:Rm\.?\s*)?(C\d{2})$/i);
+  if (codeMatch) {
+    return CLASSROOM_BY_CODE_LOWER.get(codeMatch[1].toLowerCase());
+  }
+  return undefined;
+}
+
+/**
+ * Returns the physical WYHK room code (e.g. 'C16' for 'Rm 6K', 'C05' for 'Rm 3W') or null if unmapped.
+ */
+export function getVenueRoomCode(venue: string): string | null {
+  return lookupClassroomInfo(venue)?.roomCode ?? null;
+}
+
+/**
+ * Returns the official WYHK floor ('G/F', '1/F', '2/F') for a mapped classroom or null if unmapped.
+ */
+export function getVenueFloorLabel(venue: string): WyhkFloor | null {
+  return lookupClassroomInfo(venue)?.floor ?? null;
+}
+
 function normalizeRoomToken(raw: string): string {
   return raw.trim().replace(/^Rm\.?\s+/i, 'Rm ');
 }
 
 /**
- * Expand a timetable venue string (supporting WYHK classroom ranges and floor aliases)
+ * Expand a timetable venue string (supporting WYHK classroom ranges, official floor aliases, and C-room codes)
  * into canonical individual venue names.
  *
  * Examples:
  * - "Rm 3W - Rm 3K, Rm 2W - Rm 2K, Rm 1W - Rm 1Y" -> ["Rm 3W", ..., "Rm 1Y"]
- * - "2/F classrooms, IHC" -> ["Rm 2W", "Rm 2Y", "Rm 2H", "Rm 2K", "IHC"]
- * - "Hall" -> ["Hall"]
+ * - "2/F classrooms, IHC" -> ["Rm 4W".."Rm 4K", "Rm 5W".."Rm 5K", "IHC"]
+ * - "G/F classrooms, Innovator's Hub" -> ["Rm 2W".."Rm 2K", "Rm 3W".."Rm 3K", "Innovator's Hub"]
+ * - "C16" -> ["Rm 6K"]
  */
 export function expandVenueString(venueStr?: string | null): string[] {
   if (!venueStr || !venueStr.trim()) return [];
@@ -65,40 +164,55 @@ export function expandVenueString(venueStr?: string | null): string[] {
   };
 
   for (const part of parts) {
-    // 1. WYHK classroom range: "Rm 3W - Rm 3K" or "Rm 1W - 1Y"
+    // 1. WYHK classroom range: "Rm 3W - Rm 3K", "Rm 1W - Rm 1K", "Rm 1W - 1Y"
     const wyhkRangeMatch = part.match(
-      /^Rm\.?\s*(\d+)([WYHK])\s*(?:-|–|—|\bto\b)\s*(?:Rm\.?\s*)?(\d+)([WYHK])$/i,
+      /^Rm\.?\s*(\d+)([WYCHK])\s*(?:-|–|—|\bto\b)\s*(?:Rm\.?\s*)?(\d+)([WYCHK])$/i,
     );
     if (wyhkRangeMatch) {
-      const floor1 = wyhkRangeMatch[1];
-      const letter1 = wyhkRangeMatch[2].toUpperCase() as (typeof HOUSE_ORDER)[number];
-      const floor2 = wyhkRangeMatch[3];
-      const letter2 = wyhkRangeMatch[4].toUpperCase() as (typeof HOUSE_ORDER)[number];
+      const form1 = wyhkRangeMatch[1];
+      const letter1 = wyhkRangeMatch[2].toUpperCase();
+      const form2 = wyhkRangeMatch[3];
+      const letter2 = wyhkRangeMatch[4].toUpperCase();
 
-      if (floor1 === floor2) {
-        const idx1 = HOUSE_ORDER.indexOf(letter1);
-        const idx2 = HOUSE_ORDER.indexOf(letter2);
+      if (form1 === form2) {
+        const order: readonly string[] =
+          form1 === '1' ? F1_CLASS_ORDER : STANDARD_CLASS_ORDER;
+        const idx1 = order.indexOf(letter1);
+        const idx2 = order.indexOf(letter2);
         if (idx1 !== -1 && idx2 !== -1 && idx1 <= idx2) {
           for (let i = idx1; i <= idx2; i++) {
-            pushUnique(`Rm ${floor1}${HOUSE_ORDER[i]}`);
+            const candidate = `Rm ${form1}${order[i]}`;
+            const mapped = CLASSROOM_BY_CANONICAL_LOWER.get(candidate.toLowerCase());
+            pushUnique(mapped?.canonical ?? candidate);
           }
           continue;
         }
       }
     }
 
-    // 2. Floor classroom group alias: "2/F classrooms", "3/F classrooms", etc.
-    const floorAliasMatch = part.match(/^([1-5])\/F\s+classrooms?$/i);
+    // 2. Explicit WYHK floor classroom aliases ONLY ("G/F classrooms", "1/F classrooms", "2/F classrooms")
+    const floorAliasMatch = part.match(/^(G|1|2)\/F\s+classrooms?$/i);
     if (floorAliasMatch) {
-      const floor = floorAliasMatch[1];
-      const letters = floor === '1' ? (['W', 'Y'] as const) : HOUSE_ORDER;
-      for (const letter of letters) {
-        pushUnique(`Rm ${floor}${letter}`);
+      const rawFloor = floorAliasMatch[1].toUpperCase();
+      const floorKey: WyhkFloor =
+        rawFloor === 'G' ? 'G/F' : rawFloor === '1' ? '1/F' : '2/F';
+      for (const room of FLOOR_ALIAS_ROOMS[floorKey]) {
+        pushUnique(room);
       }
       continue;
     }
 
-    // 3. Numeric room range fallback: "Rm 101 - Rm 104"
+    // 3. Physical WYHK room code ("C16", "Rm C05")
+    const roomCodeMatch = part.match(/^(?:Rm\.?\s*)?(C\d{2})$/i);
+    if (roomCodeMatch) {
+      const entry = CLASSROOM_BY_CODE_LOWER.get(roomCodeMatch[1].toLowerCase());
+      if (entry) {
+        pushUnique(entry.canonical);
+        continue;
+      }
+    }
+
+    // 4. Numeric room range fallback: "Rm 101 - Rm 104"
     const numericRangeMatch = part.match(
       /^Rm\.?\s*(\d{2,3})\s*(?:-|–|—)\s*(?:Rm\.?\s*)?(\d{2,3})$/i,
     );
@@ -113,9 +227,11 @@ export function expandVenueString(venueStr?: string | null): string[] {
       }
     }
 
-    // 4. Single token
+    // 5. Single token
     if (/^Rm\.?\s+\S+/i.test(part)) {
-      pushUnique(normalizeRoomToken(part));
+      const normalized = normalizeRoomToken(part);
+      const mapped = CLASSROOM_BY_CANONICAL_LOWER.get(normalized.toLowerCase());
+      pushUnique(mapped?.canonical ?? normalized);
     } else {
       pushUnique(part);
     }
@@ -133,24 +249,13 @@ export function examMatchesVenue(exam: Pick<ExamItem, 'venue'>, targetVenue: str
   return expandVenueString(exam.venue).some((v) => v.toLowerCase() === target);
 }
 
-function compareClassroomNames(a: string, b: string): number {
-  const matchA = a.match(/^Rm\s*(\d+)([A-Z]+)$/i);
-  const matchB = b.match(/^Rm\s*(\d+)([A-Z]+)$/i);
-  if (matchA && matchB) {
-    const floorDiff = Number.parseInt(matchA[1], 10) - Number.parseInt(matchB[1], 10);
-    if (floorDiff !== 0) return floorDiff;
-    const idxA = HOUSE_ORDER.indexOf(matchA[2].toUpperCase() as (typeof HOUSE_ORDER)[number]);
-    const idxB = HOUSE_ORDER.indexOf(matchB[2].toUpperCase() as (typeof HOUSE_ORDER)[number]);
-    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-  }
-  return a.localeCompare(b);
-}
-
 /**
- * Extracts and groups all unique venues across the timetable into clean UI groups:
+ * Extracts and groups all unique venues across the timetable using the official WYHK 2026-27 floor map:
  * - Main Venues (Hall, IHC)
- * - 1/F Classrooms .. 5/F Classrooms
- * - Other Venues (G/F classrooms, Innovator's Hub, custom rooms)
+ * - G/F Classrooms (C01-C08: Rm 2W-3K)
+ * - 1/F Classrooms (C11-C18: Rm 1W-1K, Rm 6K, Rm 6Y, Rm 6H)
+ * - 2/F Classrooms (C21-C28: Rm 4W-5K)
+ * - Other Venues (Innovator's Hub and any unmapped rooms — never guessed)
  */
 export function extractVenueGroups(exams: ExamItem[]): VenueGroup[] {
   const seen = new Map<string, string>();
@@ -164,7 +269,7 @@ export function extractVenueGroups(exams: ExamItem[]): VenueGroup[] {
   }
 
   const mainVenues: string[] = [];
-  const floorMap = new Map<number, string[]>();
+  const floorMap = new Map<WyhkFloor, Array<{ venue: string; sortOrder: number }>>();
   const otherVenues: string[] = [];
 
   for (const venue of seen.values()) {
@@ -176,12 +281,11 @@ export function extractVenueGroups(exams: ExamItem[]): VenueGroup[] {
       continue;
     }
 
-    const floorRoomMatch = venue.match(/^Rm\s*(\d+)([WYHK])$/i);
-    if (floorRoomMatch) {
-      const floor = Number.parseInt(floorRoomMatch[1], 10);
-      const list = floorMap.get(floor) ?? [];
-      list.push(venue);
-      floorMap.set(floor, list);
+    const mapped = CLASSROOM_BY_CANONICAL_LOWER.get(venue.toLowerCase());
+    if (mapped) {
+      const list = floorMap.get(mapped.floor) ?? [];
+      list.push({ venue: mapped.canonical, sortOrder: mapped.sortOrder });
+      floorMap.set(mapped.floor, list);
       continue;
     }
 
@@ -199,17 +303,19 @@ export function extractVenueGroups(exams: ExamItem[]): VenueGroup[] {
     groups.push({ label: 'Main Venues', venues: mainVenues });
   }
 
-  const sortedFloors = Array.from(floorMap.keys()).sort((a, b) => a - b);
-  for (const floor of sortedFloors) {
-    const rooms = (floorMap.get(floor) ?? []).slice().sort(compareClassroomNames);
-    groups.push({
-      label: `${floor}/F Classrooms`,
-      venues: rooms,
-    });
+  for (const floor of FLOOR_GROUP_ORDER) {
+    const entries = floorMap.get(floor);
+    if (entries && entries.length > 0) {
+      entries.sort((a, b) => a.sortOrder - b.sortOrder);
+      groups.push({
+        label: `${floor} Classrooms`,
+        venues: entries.map((e) => e.venue),
+      });
+    }
   }
 
   if (otherVenues.length > 0) {
-    otherVenues.sort((a, b) => compareClassroomNames(a, b));
+    otherVenues.sort((a, b) => a.localeCompare(b));
     groups.push({ label: 'Other Venues', venues: otherVenues });
   }
 

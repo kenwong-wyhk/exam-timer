@@ -69,6 +69,8 @@ import {
   findActiveVenuesOnDate,
   findNextDateForVenue,
   getSessionTimeStatus,
+  getVenueFloorLabel,
+  getVenueRoomCode,
   pickRecommendedSessionForTime,
 } from '../venueUtils';
 import {
@@ -1215,7 +1217,7 @@ describe('UX Helpers & Workflow Ergonomics', () => {
 });
 
 describe('Venue & Date-First Room Schedule', () => {
-  it('expands WYHK classroom ranges, floor aliases, and multi-venue strings cleanly', () => {
+  it('expands WYHK classroom ranges, official floor aliases, and C-room codes accurately', () => {
     expect(expandVenueString('Rm 3W - Rm 3K, Rm 2W - Rm 2K, Rm 1W - Rm 1Y')).toEqual([
       'Rm 3W',
       'Rm 3Y',
@@ -1228,45 +1230,101 @@ describe('Venue & Date-First Room Schedule', () => {
       'Rm 1W',
       'Rm 1Y',
     ]);
-    expect(expandVenueString('Rm 5W - Rm 5K')).toEqual([
+    expect(expandVenueString('Rm 1W - Rm 1K')).toEqual([
+      'Rm 1W',
+      'Rm 1Y',
+      'Rm 1C',
+      'Rm 1H',
+      'Rm 1K',
+    ]);
+    expect(expandVenueString('2/F classrooms, IHC')).toEqual([
+      'Rm 4W',
+      'Rm 4Y',
+      'Rm 4H',
+      'Rm 4K',
+      'Rm 5W',
+      'Rm 5Y',
+      'Rm 5H',
+      'Rm 5K',
+      'IHC',
+    ]);
+    expect(expandVenueString("G/F classrooms, Innovator's Hub")).toEqual([
+      'Rm 2W',
+      'Rm 2Y',
+      'Rm 2H',
+      'Rm 2K',
+      'Rm 3W',
+      'Rm 3Y',
+      'Rm 3H',
+      'Rm 3K',
+      "Innovator's Hub",
+    ]);
+    expect(expandVenueString('1/F classrooms')).toEqual([
+      'Rm 1W',
+      'Rm 1Y',
+      'Rm 1C',
+      'Rm 1H',
+      'Rm 1K',
+      'Rm 6K',
+      'Rm 6Y',
+      'Rm 6H',
+    ]);
+    expect(expandVenueString('C16')).toEqual(['Rm 6K']);
+    expect(expandVenueString('Rm C05')).toEqual(['Rm 3W']);
+    expect(getVenueRoomCode('Rm 6K')).toBe('C16');
+    expect(getVenueFloorLabel('Rm 6K')).toBe('1/F');
+    expect(getVenueRoomCode('Rm 3W')).toBe('C05');
+    expect(getVenueFloorLabel('Rm 3W')).toBe('G/F');
+
+    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 4H')).toBe(true);
+    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 2H')).toBe(false);
+    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'ihc')).toBe(true);
+    expect(examMatchesVenue({ venue: "G/F classrooms, Innovator's Hub" }, 'Rm 2H')).toBe(true);
+    expect(examMatchesVenue({ venue: 'Rm 5W' }, 'Rm 5Y')).toBe(false);
+  });
+
+  it('groups venues strictly by the official WYHK 2026-27 floor map and puts unmapped rooms in Other Venues', () => {
+    const groups = extractVenueGroups(STARTER_EXAMS);
+    expect(groups.map((g) => g.label)).toEqual([
+      'Main Venues',
+      'G/F Classrooms',
+      '1/F Classrooms',
+      '2/F Classrooms',
+      'Other Venues',
+    ]);
+    expect(groups[0].venues).toEqual(['Hall', 'IHC']);
+    expect(groups[1].venues).toEqual([
+      'Rm 2W',
+      'Rm 2Y',
+      'Rm 2H',
+      'Rm 2K',
+      'Rm 3W',
+      'Rm 3Y',
+      'Rm 3H',
+      'Rm 3K',
+    ]);
+    expect(groups[2].venues).toEqual(['Rm 1W', 'Rm 1Y']);
+    expect(groups[3].venues).toEqual([
+      'Rm 4W',
+      'Rm 4Y',
+      'Rm 4H',
+      'Rm 4K',
       'Rm 5W',
       'Rm 5Y',
       'Rm 5H',
       'Rm 5K',
     ]);
-    expect(expandVenueString('2/F classrooms, IHC')).toEqual([
-      'Rm 2W',
-      'Rm 2Y',
-      'Rm 2H',
-      'Rm 2K',
-      'IHC',
-    ]);
-    expect(expandVenueString("G/F classrooms, Innovator's Hub")).toEqual([
-      'G/F classrooms',
-      "Innovator's Hub",
-    ]);
-    expect(expandVenueString('Hall')).toEqual(['Hall']);
+    expect(groups[4].venues).toEqual(["Innovator's Hub"]);
 
-    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 2H')).toBe(true);
-    expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'ihc')).toBe(true);
-    expect(examMatchesVenue({ venue: 'Rm 5W' }, 'Rm 5Y')).toBe(false);
-  });
-
-  it('extracts grouped Main, 1/F–5/F Classrooms, and Other Venues across the WYHK timetable', () => {
-    const groups = extractVenueGroups(STARTER_EXAMS);
-    expect(groups.map((g) => g.label)).toEqual([
-      'Main Venues',
-      '1/F Classrooms',
-      '2/F Classrooms',
-      '3/F Classrooms',
-      '4/F Classrooms',
-      '5/F Classrooms',
-      'Other Venues',
+    const customExams: ExamItem[] = [
+      { ...STARTER_EXAMS[0], id: 'c1', venue: 'Rm 6K, Rm 1C' },
+      { ...STARTER_EXAMS[0], id: 'c2', venue: 'Rm 7A, Rm 301' },
+    ];
+    const customGroups = extractVenueGroups(customExams);
+    expect(customGroups).toEqual([
+      { label: '1/F Classrooms', venues: ['Rm 1C', 'Rm 6K'] },
+      { label: 'Other Venues', venues: ['Rm 301', 'Rm 7A'] },
     ]);
-    expect(groups[0].venues).toEqual(['Hall', 'IHC']);
-    expect(groups[1].venues).toEqual(['Rm 1W', 'Rm 1Y']);
-    expect(groups[2].venues).toEqual(['Rm 2W', 'Rm 2Y', 'Rm 2H', 'Rm 2K']);
-    expect(groups[5].venues).toEqual(['Rm 5W', 'Rm 5Y', 'Rm 5H', 'Rm 5K']);
   });
 
   it('builds chronological room sessions on Rm 3W (2026-12-03 & 2026-12-04) without mixing Regular and NCS', () => {

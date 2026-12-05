@@ -26,6 +26,8 @@ import {
   findActiveVenuesOnDate,
   findNextDateForVenue,
   getSessionTimeStatus,
+  getVenueFloorLabel,
+  getVenueRoomCode,
   type SessionTimeStatus,
   type VenueExamSession,
   type VenueGroup,
@@ -232,6 +234,7 @@ export function VenueSchedulePanel({
                   const isAssigned =
                     selectedVenue?.toLowerCase() === venue.toLowerCase();
                   const hasExamOnDate = activeVenueSet.has(venue.toLowerCase());
+                  const roomCode = getVenueRoomCode(venue);
                   return (
                     <button
                       key={venue}
@@ -253,6 +256,11 @@ export function VenueSchedulePanel({
                       }`}
                     >
                       <span>{venue}</span>
+                      {roomCode && (
+                        <span className="text-[11px] font-semibold opacity-65">
+                          {roomCode}
+                        </span>
+                      )}
                       {hasExamOnDate && !isAssigned && (
                         <span
                           title={`Has exams on ${formatWyhkDate(selectedDate, true)}`}
@@ -272,6 +280,10 @@ export function VenueSchedulePanel({
     );
   }
 
+  const selectedRoomCode = getVenueRoomCode(selectedVenue);
+  const selectedFloorLabel = getVenueFloorLabel(selectedVenue);
+  const selectedRoomMeta = [selectedRoomCode, selectedFloorLabel].filter(Boolean).join(' · ');
+
   // --- STATE B: VENUE SCHEDULE VIEW ---
   return (
     <section
@@ -286,8 +298,8 @@ export function VenueSchedulePanel({
             type="button"
             onClick={() => onTogglePicker(true)}
             data-testid="change-venue-btn"
-            title="Click to change room / venue"
-            aria-label={`Venue: ${selectedVenue}. Click to change room or venue`}
+            title={`${selectedVenue}${selectedRoomMeta ? ` (${selectedRoomMeta})` : ''} — Click to change room / venue`}
+            aria-label={`Venue: ${selectedVenue}${selectedRoomMeta ? ` (${selectedRoomMeta})` : ''}. Click to change room or venue`}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-extrabold transition cursor-pointer ${
               isDark
                 ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836]'

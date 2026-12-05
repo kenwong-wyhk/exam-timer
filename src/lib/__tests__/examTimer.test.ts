@@ -47,6 +47,7 @@ import {
   formatPausedDuration,
   formatRelativeCountdown,
   getLocalIsoDate,
+  getNextCleanScheduleStartMs,
   getNextRecommendedCueId,
   shouldDefaultToClockSchedule,
 } from '../uxHelpers';
@@ -1245,6 +1246,44 @@ describe('UX Helpers & Workflow Ergonomics', () => {
     expect(formatDocumentTitle(readingExam, finishedSess, t800 + 105 * 60_000)).toBe(
       'TIME IS UP · F4 Eng. 1 (Reading) — Exam Timer',
     );
+  });
+
+  it('picks clean :00 start time leaving full minute for Check Pages ([PRE-1]) and fires PRE-1 + START cleanly', () => {
+    const t081700 = new Date(2026, 11, 4, 8, 17, 0).getTime();
+    const t081722 = new Date(2026, 11, 4, 8, 17, 22).getTime();
+    const t081755 = new Date(2026, 11, 4, 8, 17, 55).getTime();
+    const t081756 = new Date(2026, 11, 4, 8, 17, 56).getTime();
+
+    const expected0818 = new Date(2026, 11, 4, 8, 18, 0).getTime();
+    const expected0819 = new Date(2026, 11, 4, 8, 19, 0).getTime();
+    const expected0820 = new Date(2026, 11, 4, 8, 20, 0).getTime();
+
+    expect(getNextCleanScheduleStartMs(t081700)).toBe(expected0819);
+    expect(getNextCleanScheduleStartMs(t081722)).toBe(expected0819);
+    expect(getNextCleanScheduleStartMs(t081755)).toBe(expected0819);
+    expect(getNextCleanScheduleStartMs(t081756)).toBe(expected0820);
+
+    const cues = parseScript(STANDARD_WRITTEN_SCRIPT).cues;
+    const pre1Cue = cues.find((c) => c.triggerTag === '[PRE-1]')!;
+    const startCue = cues.find((c) => c.triggerTag === '[START]')!;
+    const exam = STARTER_EXAMS.find((e) => e.subject === 'F1 Maths. 1 (Conventional)')!;
+
+    const targetStartMs = getNextCleanScheduleStartMs(t081722);
+    const armed = startExamSession(exam, t081722, {
+      preExamMs: targetStartMs - t081722,
+      cues,
+    });
+    expect(armed.session.phase).toBe('PRE_EXAM');
+    expect(armed.cuesToFire).toHaveLength(0);
+    expect(armed.session.skippedCueIds).not.toContain(pre1Cue.id);
+
+    const atCheckPages = tickSession(armed.session, expected0818, cues);
+    expect(atCheckPages.session.phase).toBe('PRE_EXAM');
+    expect(atCheckPages.cuesToFire.map((c) => c.id)).toEqual([pre1Cue.id]);
+
+    const atStart = tickSession(atCheckPages.session, expected0819, cues);
+    expect(atStart.session.phase).toBe('WRITING');
+    expect(atStart.cuesToFire.map((c) => c.id)).toEqual([startCue.id]);
   });
 });
 

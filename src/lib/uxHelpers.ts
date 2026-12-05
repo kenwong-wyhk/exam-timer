@@ -97,6 +97,26 @@ export function shouldDefaultToClockSchedule(
 }
 
 /**
+ * Returns the soonest clean `:00` start timestamp that leaves a full minute for
+ * `[PRE-1]` Check Pages: Check Pages triggers at the next `:00`, and the exam
+ * starts at the next-next `:00`. If fewer than `minLeadToCheckPagesMs` (default 5s)
+ * remain before the next `:00`, advances by one more minute so the `:00` boundary
+ * is not missed mid-click.
+ */
+export function getNextCleanScheduleStartMs(
+  nowMs: number,
+  minLeadToCheckPagesMs = 5_000,
+): number {
+  const floorMin = new Date(nowMs);
+  floorMin.setSeconds(0, 0);
+  const nextMinuteMs = floorMin.getTime() + 60_000;
+  if (nextMinuteMs - nowMs < minLeadToCheckPagesMs) {
+    return nextMinuteMs + 2 * 60_000;
+  }
+  return nextMinuteMs + 60_000;
+}
+
+/**
  * Formats a live browser tab title showing current countdown & phase at a glance.
  */
 export function formatDocumentTitle(

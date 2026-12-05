@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import type { ExamItem, TimerSession } from '../types';
 import {
-  addMinutesToScheduleTime,
   formatClockTime,
   formatScheduleTime,
 } from '../lib/languageUtils';
@@ -21,7 +20,7 @@ import { getTimerMetrics, isSessionActive } from '../lib/timerEngine';
 import {
   formatPausedDuration,
   formatRelativeCountdown,
-  shouldDefaultToClockSchedule,
+  getNextCleanScheduleStartMs,
 } from '../lib/uxHelpers';
 
 export type AdjustTarget = 'both' | 'board1' | 'board2';
@@ -54,19 +53,21 @@ function formatHHMMFromMs(ms: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function getDefaultScheduledTime(nowMs: number, examScheduledStart?: string): string {
+function getDefaultScheduledTime(
+  nowMs: number,
+  examScheduledStart: string | undefined,
+  hasPreCues: boolean,
+): string {
+  const minLeadMs = hasPreCues ? 65_000 : 15_000;
   if (examScheduledStart && /^\d{1,2}:\d{2}$/.test(examScheduledStart)) {
     const [h, m] = examScheduledStart.split(':').map(Number);
     const candidate = new Date(nowMs);
     candidate.setHours(h, m, 0, 0);
-    if (candidate.getTime() > nowMs + 15_000) {
+    if (candidate.getTime() > nowMs + minLeadMs) {
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
   }
-  const target = new Date(nowMs + 5 * 60_000);
-  const roundedMin = Math.ceil(target.getMinutes() / 5) * 5;
-  target.setMinutes(roundedMin, 0, 0);
-  return formatHHMMFromMs(target.getTime());
+  return formatHHMMFromMs(getNextCleanScheduleStartMs(nowMs));
 }
 
 export function InvigilatorControls({
@@ -93,45 +94,44 @@ export function InvigilatorControls({
 }: InvigilatorControlsProps) {
   const isDark = theme === 'dark';
   const [showPreExamPanel, setShowPreExamPanel] = useState(false);
-  const [preMode, setPreMode] = useState<'countdown' | 'clock'>(() =>
-    shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs) ? 'clock' : 'countdown',
-  );
-  const [preMinutes, setPreMinutes] = useState<number>(2);
   const [scheduledTime, setScheduledTime] = useState<string>(() =>
-    getDefaultScheduledTime(nowMs, exam?.scheduledStart),
+    getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
   );
   const [scheduleError, setScheduleError] = useState<string>('');
 
-  const timetableStartIsFuture = shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs);
+  const soonestStartMs = getNextCleanScheduleStartMs(nowMs);
+
+  const timetableStartIsFuture = useMemo(() => {
+    if (!exam?.scheduledStart || !/^\d{1,2}:\d{2}$/.test(exam.scheduledStart)) {
+      return false;
+    }
+    const [h, m] = exam.scheduledStart.split(':').map(Number);
+    const candidate = new Date(nowMs);
+    candidate.setHours(h, m, 0, 0);
+    const minLeadMs = hasPreCues ? 65_000 : 15_000;
+    return candidate.getTime() > nowMs + minLeadMs;
+  }, [exam?.scheduledStart, nowMs, hasPreCues]);
 
   const schedulePreview = useMemo(() => {
     if (!exam) return null;
     const readingMs = Math.max(0, exam.readingTime) * 60_000;
     const writingMs = Math.max(1, exam.duration) * 60_000;
 
-    let diffMs: number | null = null;
-    if (preMode === 'countdown') {
-      const mins = Number(preMinutes);
-      if (Number.isFinite(mins) && mins >= 0.5) {
-        diffMs = Math.round(mins * 60_000);
-      }
-    } else {
-      const [hStr, mStr] = scheduledTime.split(':');
-      const hours = Number(hStr);
-      const mins = Number(mStr);
-      if (Number.isFinite(hours) && Number.isFinite(mins)) {
-        const target = new Date(nowMs);
-        target.setHours(hours, mins, 0, 0);
-        diffMs = target.getTime() - nowMs;
-      }
-    }
+    const [hStr, mStr] = scheduledTime.split(':');
+    const hours = Number(hStr);
+    const mins = Number(mStr);
+    if (!Number.isFinite(hours) || !Number.isFinite(mins)) return null;
 
-    if (diffMs === null) return null;
+    const target = new Date(nowMs);
+    target.setHours(hours, mins, 0, 0);
+    const targetMs = target.getTime();
+    const diffMs = targetMs - nowMs;
+
     if (diffMs <= 5000) {
       return { passed: true as const };
     }
 
-    const previewStartMs = nowMs + diffMs;
+    const previewStartMs = targetMs;
     const writingStartMs = previewStartMs + readingMs;
     const writingEndMs = writingStartMs + writingMs;
 
@@ -143,17 +143,10 @@ export function InvigilatorControls({
       writingEndMs,
       pre1TimeMs: previewStartMs - 60_000,
     };
-  }, [exam, preMode, preMinutes, scheduledTime, nowMs]);
+  }, [exam, scheduledTime, nowMs]);
 
   const handleArmSubmit = () => {
     setScheduleError('');
-    if (preMode === 'countdown') {
-      const mins = Math.max(0.5, Number(preMinutes) || 2);
-      onArmPreExam(Math.round(mins * 60_000));
-      setShowPreExamPanel(false);
-      return;
-    }
-
     const [hStr, mStr] = scheduledTime.split(':');
     const hours = Number(hStr);
     const mins = Number(mStr);
@@ -167,7 +160,7 @@ export function InvigilatorControls({
     const diffMs = targetMs - nowMs;
     if (diffMs <= 5000) {
       setScheduleError(
-        'Scheduled start time has already passed. Use "+15m Delay (E.2)" or "Next Min (:00)" below.',
+        'Scheduled start time has already passed. Click "Next Ready" to pick the soonest start.',
       );
       return;
     }
@@ -175,33 +168,27 @@ export function InvigilatorControls({
     setShowPreExamPanel(false);
   };
 
-  const applyE2DelayPreset = () => {
+  const applyNextReadyPreset = () => {
     setScheduleError('');
-    const baseSched = exam?.scheduledStart
-      ? addMinutesToScheduleTime(exam.scheduledStart, 15)
-      : null;
-    if (baseSched) {
-      const [h, m] = baseSched.split(':').map(Number);
-      const candidate = new Date(nowMs);
-      candidate.setHours(h, m, 0, 0);
-      if (candidate.getTime() > nowMs + 10_000) {
-        setScheduledTime(baseSched);
-        return;
-      }
-    }
-    const next15 = new Date(nowMs + 15 * 60_000);
-    next15.setSeconds(0, 0);
-    setScheduledTime(formatHHMMFromMs(next15.getTime()));
+    setScheduledTime(formatHHMMFromMs(getNextCleanScheduleStartMs(nowMs)));
   };
 
-  const applyNextMinutePreset = () => {
+  const nudgeScheduledTime = (deltaMinutes: number) => {
     setScheduleError('');
-    const nextMin = new Date(nowMs + 60_000);
-    nextMin.setSeconds(0, 0);
-    if (nextMin.getTime() - nowMs < 15_000) {
-      nextMin.setMinutes(nextMin.getMinutes() + 1);
+    let baseMs = getNextCleanScheduleStartMs(nowMs);
+    const [hStr, mStr] = scheduledTime.split(':');
+    const hours = Number(hStr);
+    const mins = Number(mStr);
+    if (Number.isFinite(hours) && Number.isFinite(mins)) {
+      const candidate = new Date(nowMs);
+      candidate.setHours(hours, mins, 0, 0);
+      if (candidate.getTime() > nowMs + 5_000) {
+        baseMs = candidate.getTime();
+      }
     }
-    setScheduledTime(formatHHMMFromMs(nextMin.getTime()));
+    const next = new Date(baseMs + deltaMinutes * 60_000);
+    next.setSeconds(0, 0);
+    setScheduledTime(formatHHMMFromMs(next.getTime()));
   };
 
   const isBoard1Active = isSessionActive(session);
@@ -272,23 +259,20 @@ export function InvigilatorControls({
                 type="button"
                 disabled={!exam}
                 onClick={() => {
-                  setPreMode(
-                    shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs)
-                      ? 'clock'
-                      : 'countdown',
+                  setScheduledTime(
+                    getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
                   );
-                  setScheduledTime(getDefaultScheduledTime(nowMs, exam?.scheduledStart));
                   setScheduleError('');
                   setShowPreExamPanel((v) => !v);
                 }}
                 data-testid="arm-pre-exam-toggle"
-                title="Start a countdown before the exam begins or schedule an automatic start time"
+                title="Schedule an automatic start time (announces Check Pages 1 min before start)"
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:opacity-40 ${
                   showPreExamPanel ? 'bg-[#004898] text-white' : secondaryBtn
                 }`}
               >
                 <Timer className="h-4 w-4" />
-                {hasPreCues ? 'Schedule Start' : 'Countdown to Start'}
+                Schedule Start
               </button>
             </>
           ) : (
@@ -482,143 +466,101 @@ export function InvigilatorControls({
         </div>
       </div>
 
-      {/* Expandable Pre-Exam Countdown / Scheduled Start Configurator */}
+      {/* Expandable Scheduled Start Configurator (Check Pages at next :00, Start at next-next :00) */}
       {isIdle && showPreExamPanel && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleArmSubmit();
           }}
-          className={`rounded-xl border p-4 ${
+          className={`rounded-xl border p-3.5 ${
             isDark
               ? 'bg-[#001430] border-[#1D5396]'
               : 'bg-[#F5F8FC] border-[#C5D5E8]'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 opacity-75 shrink-0" />
+                <label
+                  htmlFor="schedule-start-time-input"
+                  className="text-xs font-semibold opacity-85"
+                >
+                  Start at:
+                </label>
+              </div>
+              <input
+                id="schedule-start-time-input"
+                type="time"
+                value={scheduledTime}
+                onChange={(e) => {
+                  setScheduleError('');
+                  setScheduledTime(e.target.value);
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                  isDark
+                    ? 'bg-[#001028] border-[#2868B5] text-white'
+                    : 'bg-white border-[#B8CDE6] text-black'
+                }`}
+              />
+              {exam?.scheduledStart && timetableStartIsFuture && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScheduleError('');
+                    const [h, m] = exam.scheduledStart.split(':').map(Number);
+                    setScheduledTime(
+                      `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
+                    );
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                    isDark
+                      ? 'bg-[#002E63] hover:bg-[#004088] text-[#EFBD2D] border border-[#2868B5]'
+                      : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
+                  }`}
+                >
+                  Timetable ({formatScheduleTime(exam.scheduledStart, clockFormat)})
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setPreMode('countdown')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${
-                  preMode === 'countdown'
-                    ? 'bg-[#004898] text-white'
-                    : isDark
-                      ? 'bg-[#00295C] text-[#C4DCF8]'
-                      : 'bg-white text-[#004898] border border-[#C5D5E8]'
+                data-testid="next-ready-preset-btn"
+                onClick={applyNextReadyPreset}
+                title="Announce Check Pages at the next :00 and start the exam at the next-next :00"
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#EFBD2D] border border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
                 }`}
               >
-                Countdown Minutes
+                Next Ready ({formatClockTime(soonestStartMs, clockFormat, false)})
               </button>
               <button
                 type="button"
-                onClick={() => setPreMode('clock')}
-                className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer ${
-                  preMode === 'clock'
-                    ? 'bg-[#004898] text-white'
-                    : isDark
-                      ? 'bg-[#00295C] text-[#C4DCF8]'
-                      : 'bg-white text-[#004898] border border-[#C5D5E8]'
+                onClick={() => nudgeScheduledTime(1)}
+                title="Push start time forward by 1 minute"
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
                 }`}
               >
-                <Clock className="h-3.5 w-3.5" />
-                Scheduled Start Time
+                +1m
+              </button>
+              <button
+                type="button"
+                onClick={() => nudgeScheduledTime(5)}
+                title="Push start time forward by 5 minutes"
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold tabular-nums cursor-pointer ${
+                  isDark
+                    ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#D7E8FC] border border-[#2868B5]'
+                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
+                }`}
+              >
+                +5m
               </button>
             </div>
-
-            {preMode === 'countdown' ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {[1, 2, 5, 10].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPreMinutes(m)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-bold tabular-nums cursor-pointer ${
-                      preMinutes === m
-                        ? 'bg-[#004898] text-white'
-                        : isDark
-                          ? 'bg-[#00295C] text-[#D7E8FC] hover:bg-[#003A7D]'
-                          : 'bg-white text-[#004898] border border-[#C5D5E8] hover:bg-[#EBF2FA]'
-                    }`}
-                  >
-                    {m}m
-                  </button>
-                ))}
-                <input
-                  type="number"
-                  min={0.5}
-                  max={60}
-                  step={0.5}
-                  value={preMinutes}
-                  onChange={(e) => setPreMinutes(Number(e.target.value))}
-                  className={`w-20 rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                    isDark
-                      ? 'bg-[#001028] border-[#2868B5] text-white'
-                      : 'bg-white border-[#B8CDE6] text-black'
-                  }`}
-                />
-                <span className="text-xs opacity-80">min before start</span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-xs font-semibold opacity-80">Start at:</label>
-                <input
-                  type="time"
-                  value={scheduledTime}
-                  onChange={(e) => setScheduledTime(e.target.value)}
-                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                    isDark
-                      ? 'bg-[#001028] border-[#2868B5] text-white'
-                      : 'bg-white border-[#B8CDE6] text-black'
-                  }`}
-                />
-                {exam?.scheduledStart && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScheduleError('');
-                      setScheduledTime(exam.scheduledStart);
-                    }}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                      !timetableStartIsFuture
-                        ? isDark
-                          ? 'bg-[#001E42] text-[#7D9FC9] border border-[#1D487D] opacity-75'
-                          : 'bg-slate-100 text-slate-500 border border-slate-300'
-                        : isDark
-                          ? 'bg-[#002E63] hover:bg-[#004088] text-[#EFBD2D] border border-[#2868B5]'
-                          : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
-                    }`}
-                  >
-                    Timetable ({formatScheduleTime(exam.scheduledStart, clockFormat)})
-                    {!timetableStartIsFuture ? ' (Passed)' : ''}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={applyE2DelayPreset}
-                  title="Handbook E.2 delayed start (+15 minutes)"
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                    isDark
-                      ? 'bg-[#C59436]/25 hover:bg-[#C59436]/40 text-[#FCE28A] border border-[#C59436]/60'
-                      : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border border-[#C59436]'
-                  }`}
-                >
-                  +15m Delay (E.2)
-                </button>
-                <button
-                  type="button"
-                  onClick={applyNextMinutePreset}
-                  title="Snap start to the next clean :00 minute boundary"
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                    isDark
-                      ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#D7E8FC] border border-[#2868B5]'
-                      : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
-                  }`}
-                >
-                  Next Min (:00)
-                </button>
-              </div>
-            )}
 
             <div className="flex items-center gap-1.5">
               <button
@@ -647,7 +589,7 @@ export function InvigilatorControls({
             <div
               data-testid="schedule-preview-strip"
               className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5 text-xs ${
-                schedulePreview.passed
+                schedulePreview.passed || (hasPreCues && schedulePreview.diffMs < 60_000)
                   ? isDark
                     ? 'bg-amber-950/35 border-[#EFBD2D]/40 text-[#FCE28A]'
                     : 'bg-[#FEF4D6] border-[#C59436]/60 text-[#8A5600]'
@@ -658,32 +600,25 @@ export function InvigilatorControls({
             >
               {schedulePreview.passed ? (
                 <span>
-                  Selected time has passed today — choose <strong>+15m Delay (E.2)</strong> or{' '}
-                  <strong>Next Min (:00)</strong>.
+                  Selected time has passed — click{' '}
+                  <strong>Next Ready ({formatClockTime(soonestStartMs, clockFormat, false)})</strong>.
+                </span>
+              ) : hasPreCues && schedulePreview.diffMs < 60_000 ? (
+                <span>
+                  Under 1 min left — Check Pages ([PRE-1]) will be skipped. Use{' '}
+                  <strong>Next Ready ({formatClockTime(soonestStartMs, clockFormat, false)})</strong> for
+                  Check Pages at {formatClockTime(soonestStartMs - 60_000, clockFormat, false)}.
                 </span>
               ) : (
-                <>
-                  <span className="font-bold tabular-nums">
-                    Starts {formatRelativeCountdown(schedulePreview.diffMs)} · Exam:{' '}
-                    {formatClockTime(schedulePreview.writingStartMs, clockFormat, false)} –{' '}
-                    {formatClockTime(schedulePreview.writingEndMs, clockFormat, false)}
-                  </span>
+                <span className="font-bold tabular-nums">
                   {hasPreCues && (
-                    <span
-                      className={`font-semibold ${
-                        schedulePreview.diffMs < 60_000
-                          ? isDark
-                            ? 'text-[#FCE28A]'
-                            : 'text-[#8A5600]'
-                          : 'opacity-85'
-                      }`}
-                    >
-                      {schedulePreview.diffMs < 60_000
-                        ? '· Under 1 min — [PRE-1] will play immediately'
-                        : `· Auto Check Pages ([PRE-1]) at ${formatClockTime(schedulePreview.pre1TimeMs, clockFormat, false)}`}
-                    </span>
+                    <>Check Pages at {formatClockTime(schedulePreview.pre1TimeMs, clockFormat, false)} · </>
                   )}
-                </>
+                  Starts {formatClockTime(schedulePreview.previewStartMs, clockFormat, false)} (
+                  {formatRelativeCountdown(schedulePreview.diffMs)}) · Exam:{' '}
+                  {formatClockTime(schedulePreview.writingStartMs, clockFormat, false)} –{' '}
+                  {formatClockTime(schedulePreview.writingEndMs, clockFormat, false)}
+                </span>
               )}
             </div>
           )}
@@ -691,9 +626,6 @@ export function InvigilatorControls({
           {scheduleError && (
             <p className="mt-2 text-xs font-semibold text-[#FF6B74]">{scheduleError}</p>
           )}
-          <p className={`mt-2 text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-            Starts a pre-exam countdown and unlocks browser audio immediately. Scheduled pre-exam cues (such as Check Pages 1 min before start) will play automatically before the exam begins.
-          </p>
         </form>
       )}
     </div>

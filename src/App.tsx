@@ -77,7 +77,6 @@ import {
   pauseSession,
   resumeSession,
   startExamSession,
-  syncLateSecondarySession,
   tickSession,
   wouldAdjustmentEndSession,
 } from './lib/timerEngine';
@@ -1178,131 +1177,6 @@ function ExamTimerConsole() {
     setRecoveredNotice(false);
     handleResetClockToRealTime();
     setShowResetConfirm(false);
-  };
-
-  const executeDisableDualMode = () => {
-    setDualMode(false);
-    setSecondaryExamId(null);
-    setAdjustTarget('both');
-    const idle2 = createIdleSession(null);
-    stateRef.current.session2 = idle2;
-    setSession2(idle2);
-  };
-
-  const handleToggleDualMode = () => {
-    if (dualMode) {
-      if (isBoard2Active) {
-        setPendingConfirm({
-          title: 'Turn Off Dual Boards While Board 2 Is Active?',
-          message: `Board 2 (${secondaryExam?.subject ?? 'Secondary Exam'}) is currently running. Turning off Dual Boards will stop and remove Board 2 from the student projector.`,
-          confirmLabel: 'Turn Off Dual Boards',
-          destructive: true,
-          onConfirm: () => {
-            setPendingConfirm(null);
-            executeDisableDualMode();
-          },
-        });
-        return;
-      }
-      executeDisableDualMode();
-      return;
-    }
-
-    const picked =
-      suggestedConcurrentExam ??
-      appData.exams.find((e) => e.id !== activeExam?.id) ??
-      null;
-
-    setSecondaryExamId(picked?.id ?? null);
-    setDualMode(true);
-
-    if (picked && session.phase !== 'IDLE') {
-      const now = getVirtualNow();
-      const scriptForPicked =
-        appData.scripts.find(
-          (s) => s.examType.toLowerCase() === picked.examType.toLowerCase(),
-        ) ?? appData.scripts[0];
-      const synced = syncLateSecondarySession(
-        session,
-        picked,
-        now,
-        parseScript(scriptForPicked?.rawScript ?? '').cues,
-      );
-      stateRef.current.session2 = synced;
-      setSession2(synced);
-    } else {
-      const idle2 = createIdleSession(picked?.id ?? null);
-      stateRef.current.session2 = idle2;
-      setSession2(idle2);
-    }
-  };
-
-  const applySelectSecondaryExam = (examId: string) => {
-    setSecondaryExamId(examId);
-    const picked = appData.exams.find((e) => e.id === examId) ?? null;
-    if (!picked) return;
-
-    if (session.phase !== 'IDLE') {
-      const now = getVirtualNow();
-      const scriptForPicked =
-        appData.scripts.find(
-          (s) => s.examType.toLowerCase() === picked.examType.toLowerCase(),
-        ) ?? appData.scripts[0];
-      const synced = syncLateSecondarySession(
-        session,
-        picked,
-        now,
-        parseScript(scriptForPicked?.rawScript ?? '').cues,
-      );
-      stateRef.current.session2 = synced;
-      setSession2(synced);
-    } else {
-      const idle2 = createIdleSession(picked.id);
-      stateRef.current.session2 = idle2;
-      setSession2(idle2);
-    }
-  };
-
-  const handleSelectSecondaryExam = (examId: string) => {
-    if (examId === secondaryExam?.id) return;
-    if (isBoard2Active) {
-      const nextName = appData.exams.find((e) => e.id === examId)?.subject ?? 'selected exam';
-      setPendingConfirm({
-        title: 'Switch Board 2 During Active Exam?',
-        message: `Board 2 (${secondaryExam?.subject ?? 'Secondary Exam'}) is currently running. Switching Board 2 to "${nextName}" will replace Board 2's countdown.`,
-        confirmLabel: 'Switch Board 2',
-        destructive: true,
-        onConfirm: () => {
-          setPendingConfirm(null);
-          applySelectSecondaryExam(examId);
-        },
-      });
-      return;
-    }
-    applySelectSecondaryExam(examId);
-  };
-
-  const handleSwapBoards = () => {
-    if (
-      !dualMode ||
-      !activeExam ||
-      !secondaryExam ||
-      isAnyBoardActive ||
-      session.phase !== 'IDLE'
-    ) {
-      return;
-    }
-    const nextPrimaryId = secondaryExam.id;
-    const nextSecondaryId = activeExam.id;
-    announcementController.stopAll();
-    setAppData((prev) => ({ ...prev, selectedExamId: nextPrimaryId }));
-    setSecondaryExamId(nextSecondaryId);
-    const idle1 = createIdleSession(nextPrimaryId);
-    const idle2 = createIdleSession(nextSecondaryId);
-    stateRef.current.session = idle1;
-    stateRef.current.session2 = idle2;
-    setSession(idle1);
-    setSession2(idle2);
   };
 
   const executeSpeakCueNow = (cue: ParsedCue, board: 1 | 2) => {
@@ -2910,27 +2784,22 @@ function ExamTimerConsole() {
           </div>
         )}
 
-        {/* Invigilator Controls (+ Dual Boards Toggle & Board 2 Selector) */}
+        {/* Invigilator Controls */}
         <InvigilatorControls
           exam={activeExam}
-          allExams={appData.exams}
           session={session}
           dualMode={dualMode}
           secondaryExam={secondaryExam}
           secondarySession={dualMode ? session2 : null}
-          suggestedConcurrentExam={suggestedConcurrentExam}
           adjustTarget={adjustTarget}
           nowMs={virtualNowMs}
           theme={appData.preferences.theme}
           clockFormat={appData.preferences.clockFormat}
           hasPreCues={hasPreCues}
           isPopupOpen={isPopupOpen}
-          onToggleDualMode={handleToggleDualMode}
-          onSelectSecondaryExam={handleSelectSecondaryExam}
           onSetAdjustTarget={setAdjustTarget}
           onStartNow={handleStartNow}
           onStartFromPreExam={handleStartFromPreExam}
-          onSwapBoards={handleSwapBoards}
           onArmPreExam={handleArmPreExam}
           onPauseResume={handlePauseResume}
           onAdjustMinutes={handleAdjustMinutes}

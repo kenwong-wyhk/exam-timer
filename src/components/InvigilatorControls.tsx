@@ -1,8 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowLeftRight,
   Clock,
-  Columns2,
   ExternalLink,
   Maximize2,
   Minus,
@@ -10,7 +8,6 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Sparkles,
   Timer,
   X,
 } from 'lucide-react';
@@ -19,13 +16,11 @@ import {
   addMinutesToScheduleTime,
   formatClockTime,
   formatScheduleTime,
-  formatWyhkDate,
 } from '../lib/languageUtils';
 import { getTimerMetrics, isSessionActive } from '../lib/timerEngine';
 import {
   formatPausedDuration,
   formatRelativeCountdown,
-  getLocalIsoDate,
   shouldDefaultToClockSchedule,
 } from '../lib/uxHelpers';
 
@@ -33,24 +28,19 @@ export type AdjustTarget = 'both' | 'board1' | 'board2';
 
 interface InvigilatorControlsProps {
   exam: ExamItem | null;
-  allExams: ExamItem[];
   session: TimerSession;
   dualMode: boolean;
   secondaryExam: ExamItem | null;
   secondarySession: TimerSession | null;
-  suggestedConcurrentExam: ExamItem | null;
   adjustTarget: AdjustTarget;
   nowMs: number;
   theme: 'dark' | 'light';
   clockFormat: '24h' | '12h';
   hasPreCues: boolean;
   isPopupOpen?: boolean;
-  onToggleDualMode: () => void;
-  onSelectSecondaryExam: (examId: string) => void;
   onSetAdjustTarget: (target: AdjustTarget) => void;
   onStartNow: () => void;
   onStartFromPreExam?: () => void;
-  onSwapBoards?: () => void;
   onArmPreExam: (preExamMs: number, exactTargetStartMs?: number) => void;
   onPauseResume: () => void;
   onAdjustMinutes: (delta: number) => void;
@@ -81,24 +71,19 @@ function getDefaultScheduledTime(nowMs: number, examScheduledStart?: string): st
 
 export function InvigilatorControls({
   exam,
-  allExams,
   session,
   dualMode,
   secondaryExam,
   secondarySession,
-  suggestedConcurrentExam,
   adjustTarget,
   nowMs,
   theme,
   clockFormat,
   hasPreCues,
   isPopupOpen = false,
-  onToggleDualMode,
-  onSelectSecondaryExam,
   onSetAdjustTarget,
   onStartNow,
   onStartFromPreExam,
-  onSwapBoards,
   onArmPreExam,
   onPauseResume,
   onAdjustMinutes,
@@ -116,40 +101,8 @@ export function InvigilatorControls({
     getDefaultScheduledTime(nowMs, exam?.scheduledStart),
   );
   const [scheduleError, setScheduleError] = useState<string>('');
-  const [board2FormFilter, setBoard2FormFilter] = useState<string>('ALL');
-  const [board2DateFilter, setBoard2DateFilter] = useState<string>('ALL');
 
-  const todayIso = getLocalIsoDate(nowMs);
   const timetableStartIsFuture = shouldDefaultToClockSchedule(exam?.scheduledStart, nowMs);
-
-  const availableForms = useMemo(() => {
-    const set = new Set<string>();
-    for (const e of allExams) {
-      if (e.form) set.add(e.form);
-    }
-    return Array.from(set).sort();
-  }, [allExams]);
-
-  const availableBoard2Dates = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const e of allExams) {
-      if (e.examDate && !map.has(e.examDate)) {
-        const pretty = formatWyhkDate(e.examDate, true);
-        const dayText = e.examDay ? `${pretty} (${e.examDay})` : pretty;
-        map.set(e.examDate, e.examDate === todayIso ? `${dayText} · Today` : dayText);
-      }
-    }
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [allExams, todayIso]);
-
-  const board2Options = useMemo(() => {
-    return allExams.filter((e) => {
-      if (exam && e.id === exam.id) return false;
-      if (board2FormFilter !== 'ALL' && e.form !== board2FormFilter) return false;
-      if (board2DateFilter !== 'ALL' && e.examDate !== board2DateFilter) return false;
-      return true;
-    });
-  }, [allExams, exam, board2FormFilter, board2DateFilter]);
 
   const schedulePreview = useMemo(() => {
     if (!exam) return null;
@@ -492,38 +445,8 @@ export function InvigilatorControls({
           )}
         </div>
 
-        {/* Right: Dual Boards Toggle + Projector Display Controls */}
+        {/* Right: Projector Display Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleDualMode}
-            data-testid="toggle-dual-boards-btn"
-            title={
-              !dualMode && suggestedConcurrentExam
-                ? `Enable Dual Boards — concurrent exam detected: ${suggestedConcurrentExam.subject}`
-                : 'Show two concurrent exams side-by-side (e.g. Form 1 + Form 2 in the same venue)'
-            }
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-              dualMode
-                ? 'bg-[#C59436] hover:bg-[#AE7E24] text-white border border-[#EFBD2D]'
-                : secondaryBtn
-            }`}
-          >
-            <Columns2 className="h-4 w-4" />
-            <span>{dualMode ? 'Dual Boards: ON' : 'Dual Boards (2 Exams)'}</span>
-            {!dualMode && suggestedConcurrentExam && (
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
-                  isDark
-                    ? 'bg-[#EFBD2D] text-[#001836]'
-                    : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
-                }`}
-              >
-                Pair Ready
-              </span>
-            )}
-          </button>
-
           <button
             type="button"
             onClick={onOpenProjectorWindow}
@@ -558,158 +481,6 @@ export function InvigilatorControls({
           </button>
         </div>
       </div>
-
-      {/* Dual Board 2 Exam Picker Bar (Visible when Dual Boards is ON) */}
-      {dualMode && (
-        <div
-          data-testid="dual-board-config-bar"
-          className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 ${
-            isDark
-              ? 'bg-[#001430] border-[#C59436]/55'
-              : 'bg-[#FDF9EE] border-[#C59436]/60'
-          }`}
-        >
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-            <span
-              className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider shrink-0 ${
-                isDark ? 'text-[#EFBD2D]' : 'text-[#8A5600]'
-              }`}
-            >
-              <Columns2 className="h-3.5 w-3.5" />
-              Board 2 Exam:
-            </span>
-
-            {availableForms.length > 0 && (
-              <select
-                aria-label="Filter Board 2 by Form"
-                value={board2FormFilter}
-                onChange={(e) => setBoard2FormFilter(e.target.value)}
-                className={`rounded-lg border px-2 py-1.5 text-xs font-bold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] border-[#2868B5] text-white'
-                    : 'bg-white border-[#C5D5E8] text-[#004898]'
-                }`}
-              >
-                <option value="ALL">All Forms</option>
-                {availableForms.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {availableBoard2Dates.length > 0 && (
-              <select
-                aria-label="Filter Board 2 by Date"
-                value={board2DateFilter}
-                onChange={(e) => setBoard2DateFilter(e.target.value)}
-                className={`rounded-lg border px-2 py-1.5 text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] border-[#2868B5] text-white'
-                    : 'bg-white border-[#C5D5E8] text-black'
-                }`}
-              >
-                <option value="ALL">All Days</option>
-                {availableBoard2Dates.map(([iso, label]) => (
-                  <option key={iso} value={iso}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {(board2FormFilter !== 'ALL' || board2DateFilter !== 'ALL') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBoard2FormFilter('ALL');
-                  setBoard2DateFilter('ALL');
-                }}
-                aria-label="Clear Board 2 filters"
-                title="Clear Board 2 Form & Day filters"
-                className={`inline-flex items-center justify-center rounded-lg border p-1.5 text-xs font-bold transition cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] border-[#2868B5] text-[#9EC4F0] hover:text-white'
-                    : 'bg-white border-[#C5D5E8] text-[#004898] hover:bg-[#EBF2FA]'
-                }`}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-
-            <select
-              aria-label="Select Board 2 Exam"
-              data-testid="secondary-exam-selector"
-              value={secondaryExam?.id ?? ''}
-              onChange={(e) => onSelectSecondaryExam(e.target.value)}
-              className={`min-w-[200px] flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                isDark
-                  ? 'bg-[#00285C] border-[#2868B5] text-white'
-                  : 'bg-white border-[#C5D5E8] text-black'
-              }`}
-            >
-              {secondaryExam && !board2Options.some((o) => o.id === secondaryExam.id) && (
-                <option value={secondaryExam.id}>
-                  {board2Options.length === 0
-                    ? `No ${board2FormFilter !== 'ALL' ? `${board2FormFilter} ` : ''}exams${board2DateFilter !== 'ALL' ? ` on ${formatWyhkDate(board2DateFilter, true)}` : ''} — Loaded: ${secondaryExam.subject}`
-                    : `[Loaded] ${secondaryExam.examDate ? `${formatWyhkDate(secondaryExam.examDate, true)} ` : ''}${secondaryExam.subject} (${secondaryExam.duration}m)`}
-                </option>
-              )}
-              {!secondaryExam && board2Options.length === 0 && (
-                <option value="" disabled>
-                  No {board2FormFilter !== 'ALL' ? `${board2FormFilter} ` : ''}exams
-                  {board2DateFilter !== 'ALL' ? ` on ${formatWyhkDate(board2DateFilter, true)}` : ''}
-                </option>
-              )}
-              {board2Options.map((item) => {
-                const datePrefix = item.examDate ? formatWyhkDate(item.examDate, true) : '';
-                const timePrefix = item.scheduledStart
-                  ? formatScheduleTime(item.scheduledStart, clockFormat)
-                  : '';
-                const slot = [datePrefix, timePrefix].filter(Boolean).join(' ');
-                return (
-                  <option key={item.id} value={item.id}>
-                    {slot ? `[${slot}] ` : ''}
-                    {item.subject} ({item.duration}m
-                    {item.venue ? ` • ${item.venue.split(',')[0]}` : ''})
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isIdle && exam && secondaryExam && onSwapBoards && (
-              <button
-                type="button"
-                onClick={onSwapBoards}
-                data-testid="swap-boards-btn"
-                title="Swap Board 1 and Board 2 exams"
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border-[#2868B5]'
-                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border-[#C5D5E8]'
-                }`}
-              >
-                <ArrowLeftRight className="h-3.5 w-3.5" />
-                Swap
-              </button>
-            )}
-
-            {suggestedConcurrentExam && suggestedConcurrentExam.id !== secondaryExam?.id && (
-              <button
-                type="button"
-                onClick={() => onSelectSecondaryExam(suggestedConcurrentExam.id)}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-[#004898] hover:bg-[#0058B8] text-white cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#EFBD2D]" />
-                Pair Concurrent: {suggestedConcurrentExam.subject}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Expandable Pre-Exam Countdown / Scheduled Start Configurator */}
       {isIdle && showPreExamPanel && (

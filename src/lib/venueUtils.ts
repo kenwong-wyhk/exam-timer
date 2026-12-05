@@ -139,16 +139,16 @@ export function getVenueMapColumn(venue: string): number | null {
 }
 
 /**
- * Returns true for Speaking examinations (e.g., Eng. 4 Speaking), which are run by oral examiners
- * with stopwatches rather than the classroom projector timer.
- * Preserves Non-Chinese Speaking (NCS) written papers and Putonghua Oral sessions.
+ * Returns true for Speaking / Oral examinations (e.g., Eng. 4 Speaking, Putonghua Oral),
+ * which are run by oral examiners with stopwatches rather than the classroom projector timer.
+ * Preserves Non-Chinese Speaking (NCS) written papers and Putonghua (Written) papers.
  */
 export function isSpeakingExam(
   exam: Pick<ExamItem, 'subject' | 'examType'>,
 ): boolean {
-  if (/\bspeaking\b/i.test(exam.examType)) return true;
+  if (/\b(speaking|oral)\b/i.test(exam.examType)) return true;
   const stripped = exam.subject.replace(/non-chinese\s+speaking/gi, '');
-  return /\bspeaking\b/i.test(stripped);
+  return /\b(speaking|oral)\b/i.test(stripped) || /口試/.test(stripped);
 }
 
 function normalizeRoomToken(raw: string): string {

@@ -301,9 +301,9 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
         }))
     : starter.exams;
 
-  // Migrate v1-v4 saved configs to v5: exclude Speaking exams (not timed by the Exam Timer)
+  // Migrate v1-v5 saved configs to v6: exclude Speaking & Oral exams (not timed by the Exam Timer)
   const migratedExams =
-    rawVersion < 5
+    rawVersion < 6
       ? normalizedExams.filter((e) => !isSpeakingExam(e))
       : normalizedExams;
   const exams = migratedExams.length > 0 ? migratedExams : starter.exams;

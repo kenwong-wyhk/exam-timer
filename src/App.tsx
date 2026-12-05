@@ -2753,7 +2753,7 @@ function ExamTimerConsole() {
       <ConfirmModal
         isOpen={showFactoryResetConfirm}
         title="Restore Built-In WYHK 2026–27 Defaults?"
-        message="This replaces your current timetable, scripts, and voice settings with the built-in WYHK 2026–27 Mid-Year Examination configuration (95 papers). Consider exporting exam-config.json first."
+        message="This replaces your current timetable, scripts, and voice settings with the built-in WYHK 2026–27 Mid-Year Examination configuration (91 papers). Consider exporting exam-config.json first."
         confirmLabel="Restore Defaults"
         theme={appData.preferences.theme}
         onConfirm={handleConfirmFactoryReset}

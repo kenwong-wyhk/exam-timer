@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "configMeta": {
     "schoolName": "Wah Yan College, Hong Kong",
     "termName": "2026-27 Mid-Year Examination (Dec 2026)",
@@ -687,23 +687,6 @@
       "voiceURI": ""
     },
     {
-      "id": "wyhk-2627-f3-09",
-      "form": "F3",
-      "examDate": "2026-12-08",
-      "examDay": "Day 5",
-      "scheduledStart": "10:00",
-      "scheduledEnd": "12:00",
-      "subject": "F3 Putonghua (Oral) -3W",
-      "duration": 120,
-      "readingTime": 0,
-      "venue": "Rm 5W",
-      "examType": "Chinese / Putonghua Oral",
-      "language": "zh-CN",
-      "materials": "口試資料",
-      "notes": "Putonghua oral session — announcements spoken in Putonghua (zh-CN).",
-      "voiceURI": ""
-    },
-    {
       "id": "wyhk-2627-f3-10",
       "form": "F3",
       "examDate": "2026-12-09",
@@ -823,23 +806,6 @@
       "voiceURI": ""
     },
     {
-      "id": "wyhk-2627-f3-17",
-      "form": "F3",
-      "examDate": "2026-12-14",
-      "examDay": "Day 10",
-      "scheduledStart": "09:30",
-      "scheduledEnd": "11:30",
-      "subject": "F3 Putonghua (Oral) -3Y",
-      "duration": 120,
-      "readingTime": 0,
-      "venue": "Rm 5W",
-      "examType": "Chinese / Putonghua Oral",
-      "language": "zh-CN",
-      "materials": "口試資料",
-      "notes": "Putonghua oral session — announcements spoken in Putonghua (zh-CN).",
-      "voiceURI": ""
-    },
-    {
       "id": "wyhk-2627-f3-18",
       "form": "F3",
       "examDate": "2026-12-15",
@@ -857,23 +823,6 @@
       "voiceURI": ""
     },
     {
-      "id": "wyhk-2627-f3-19",
-      "form": "F3",
-      "examDate": "2026-12-15",
-      "examDay": "Day 11",
-      "scheduledStart": "09:30",
-      "scheduledEnd": "11:30",
-      "subject": "F3 Putonghua (Oral) -3H",
-      "duration": 120,
-      "readingTime": 0,
-      "venue": "Rm 5W",
-      "examType": "Chinese / Putonghua Oral",
-      "language": "zh-CN",
-      "materials": "口試資料",
-      "notes": "Putonghua oral session — announcements spoken in Putonghua (zh-CN).",
-      "voiceURI": ""
-    },
-    {
       "id": "wyhk-2627-f3-20",
       "form": "F3",
       "examDate": "2026-12-16",
@@ -888,23 +837,6 @@
       "language": "en",
       "materials": "one Question-Answer Book",
       "notes": "",
-      "voiceURI": ""
-    },
-    {
-      "id": "wyhk-2627-f3-21",
-      "form": "F3",
-      "examDate": "2026-12-16",
-      "examDay": "Day 12",
-      "scheduledStart": "09:45",
-      "scheduledEnd": "11:45",
-      "subject": "F3 Putonghua (Oral) -3K",
-      "duration": 120,
-      "readingTime": 0,
-      "venue": "Rm 5W",
-      "examType": "Chinese / Putonghua Oral",
-      "language": "zh-CN",
-      "materials": "口試資料",
-      "notes": "Putonghua oral session — announcements spoken in Putonghua (zh-CN).",
       "voiceURI": ""
     },
     {

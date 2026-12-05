@@ -97,14 +97,14 @@ function makeVoice(name: string, lang: string, localService = true): SpeechSynth
 }
 
 describe('WYHK 2026-27 Mid-Year Timetable Integrity (F1–F5)', () => {
-  it('contains all 95 official timed papers across F1–F5 with accurate Start/End durations (excluding Speaking)', () => {
-    expect(STARTER_EXAMS).toHaveLength(95);
+  it('contains all 91 official timed papers across F1–F5 with accurate Start/End durations (excluding Speaking & Oral)', () => {
+    expect(STARTER_EXAMS).toHaveLength(91);
     expect(STARTER_EXAMS.some((e) => isSpeakingExam(e))).toBe(false);
 
     const byForm = (form: string) => STARTER_EXAMS.filter((e) => e.form === form);
     expect(byForm('F1')).toHaveLength(16);
     expect(byForm('F2')).toHaveLength(16);
-    expect(byForm('F3')).toHaveLength(21);
+    expect(byForm('F3')).toHaveLength(17);
     expect(byForm('F4')).toHaveLength(20);
     expect(byForm('F5')).toHaveLength(22);
 
@@ -150,7 +150,7 @@ describe('CSV Import & Export', () => {
     const csv = [
       'form,date,exam_day,start_time,end_time,subject,duration,reading_time,venue,exam_type,language,materials,notes',
       'F1,2026-12-17,Day 13,08:15,09:45,Physics Paper 1,,0,"Hall, Zone 1",English Written (Calculator),en,"Answer Book, Graph Paper",Calc allowed',
-      'F2,2026-12-17,Day 13,10:00,10:45,Putonghua Oral & Written,45,5,Rm 2W,Chinese Written,zh-CN,Answer Sheet,PTH',
+      'F2,2026-12-17,Day 13,10:00,10:45,Putonghua (Written),45,5,Rm 2W,Chinese Written,zh-CN,Answer Sheet,PTH',
     ].join('\n');
 
     const res = parseExamsCsv(csv);
@@ -169,7 +169,7 @@ describe('CSV Import & Export', () => {
       language: 'en',
     });
     expect(res.exams[1]).toMatchObject({
-      subject: 'Putonghua Oral & Written',
+      subject: 'Putonghua (Written)',
       readingTime: 5,
       language: 'zh-CN',
     });
@@ -535,13 +535,13 @@ describe('Drift-Free Timing Engine & Live Adjustments', () => {
 });
 
 describe('Backup & Pre-Configured Offline HTML Packaging', () => {
-  it('exports and restores full 95-exam configuration cleanly', () => {
+  it('exports and restores full 91-exam configuration cleanly', () => {
     const starter = createStarterAppData();
     expect(starter.preferences.showAnnouncementCaptions).toBe(false);
     expect(starter.preferences.showInvigilatorReminders).toBe(false);
     const json = exportBackupJson(starter);
     const restored = validateAndNormalizeBackup(JSON.parse(json));
-    expect(restored.exams).toHaveLength(95);
+    expect(restored.exams).toHaveLength(91);
     expect(restored.scripts).toHaveLength(starter.scripts.length);
     expect(restored.configMeta.termName).toBe('2026-27 Mid-Year Examination (Dec 2026)');
     expect(restored.preferences.showAnnouncementCaptions).toBe(false);
@@ -582,12 +582,12 @@ describe('Backup & Pre-Configured Offline HTML Packaging', () => {
     ).toBe(0.95);
     expect(starter.voiceSettings.rate).toBe(1.0);
 
-    // v4 cached configs automatically drop Speaking papers (e.g. Innovator's Hub) on upgrade to v5
-    // while keeping Putonghua Oral and written papers
-    const f3PthOral = STARTER_EXAMS.find((e) => e.subject.includes('F3 Putonghua (Oral)'))!;
-    const legacyV4WithSpeaking = {
+    // v5 cached configs automatically drop Speaking & Oral papers (e.g. Eng. 4 Speaking & Putonghua Oral)
+    // on upgrade to v6 while keeping Putonghua (Written) and other written papers
+    const f1PthWritten = STARTER_EXAMS.find((e) => e.subject === 'F1 Putonghua (Written)')!;
+    const legacyV5WithSpeakingAndOral = {
       ...JSON.parse(json),
-      version: 4,
+      version: 5,
       exams: [
         STARTER_EXAMS[0],
         {
@@ -597,11 +597,19 @@ describe('Backup & Pre-Configured Offline HTML Packaging', () => {
           examType: 'English Oral / Speaking',
           venue: "G/F classrooms, Innovator's Hub",
         },
-        f3PthOral,
+        {
+          ...STARTER_EXAMS[0],
+          id: 'wyhk-2627-f3-09',
+          subject: 'F3 Putonghua (Oral) -3W',
+          examType: 'Chinese / Putonghua Oral',
+          venue: 'Rm 5W',
+          language: 'zh-CN',
+        },
+        f1PthWritten,
       ],
     };
-    const migratedV5 = validateAndNormalizeBackup(legacyV4WithSpeaking);
-    expect(migratedV5.exams.map((e) => e.id)).toEqual([STARTER_EXAMS[0].id, f3PthOral.id]);
+    const migratedV6 = validateAndNormalizeBackup(legacyV5WithSpeakingAndOral);
+    expect(migratedV6.exams.map((e) => e.id)).toEqual([STARTER_EXAMS[0].id, f1PthWritten.id]);
   });
 
   it('embeds escaped JSON config into standalone offline HTML and strips extension DOM nodes', () => {
@@ -951,19 +959,21 @@ describe('P0 & P1 Audit Regression Suite', () => {
     const zhE6 = parseScript(CHINESE_WRITTEN_SCRIPT).cues.find((c) => c.label.includes('E.6 核對試卷'))!;
     expect(zhE6.templateText).not.toContain('試卷一份及{materials}');
 
-    // Oral sessions remain on Chinese / Putonghua Oral; Speaking rows are skipped on CSV import
-    const f3PthOral = STARTER_EXAMS.find((e) => e.subject.includes('F3 Putonghua (Oral)'))!;
-    expect(f3PthOral.examType).toBe('Chinese / Putonghua Oral');
+    // Speaking and Oral rows (including Putonghua Oral) are skipped on CSV import; Written Putonghua & NCS kept
     const speakingFilterCsv = [
       'form,date,exam_day,start_time,end_time,subject,duration,reading_time,venue,exam_type,language,materials,notes',
       "F4,2026-12-16,Day 12,13:00,16:30,F4 Eng. 4 (Speaking),210,0,\"G/F classrooms, Innovator's Hub\",English Oral / Speaking,en,speaking materials,Oral",
+      'F3,2026-12-08,Day 5,10:00,12:00,F3 Putonghua (Oral) -3W,120,0,Rm 5W,Chinese / Putonghua Oral,zh-CN,口試資料,Oral',
       'F1,2026-12-04,Day 2,08:15,09:15,F1 Non-Chinese Speaking Chin. 1 (Reading),60,0,Rm 3W,Chinese Written,zh-HK,試題答題簿一本,',
+      'F1,2026-12-14,Day 10,08:15,08:45,F1 Putonghua (Written),30,0,Rm 3W,Chinese Written,zh-CN,試卷一份,',
     ].join('\n');
     const speakingRes = parseExamsCsv(speakingFilterCsv, STARTER_SCRIPTS.map((s) => s.examType));
     expect(speakingRes.errors).toEqual([]);
-    expect(speakingRes.exams).toHaveLength(1);
-    expect(speakingRes.exams[0].subject).toBe('F1 Non-Chinese Speaking Chin. 1 (Reading)');
-    expect(speakingRes.warnings.some((w) => w.includes('Skipped Speaking examination'))).toBe(true);
+    expect(speakingRes.exams.map((e) => e.subject)).toEqual([
+      'F1 Non-Chinese Speaking Chin. 1 (Reading)',
+      'F1 Putonghua (Written)',
+    ]);
+    expect(speakingRes.warnings.filter((w) => w.includes('Skipped Speaking / Oral examination'))).toHaveLength(2);
   });
 
   it('smartly addresses BOTH exams by default in Dual Mode and ONLY calls attention when rules, materials, or end times differ', () => {
@@ -1413,6 +1423,12 @@ describe('Venue & Date-First Room Schedule', () => {
     ).toBe(false);
     expect(
       isSpeakingExam({ subject: 'F3 Putonghua (Oral) -3W', examType: 'Chinese / Putonghua Oral' }),
+    ).toBe(true);
+    expect(
+      isSpeakingExam({ subject: 'F1 Putonghua (Written)', examType: 'Chinese Written' }),
+    ).toBe(false);
+    expect(
+      isSpeakingExam({ subject: 'F1 Moral Education', examType: 'English Written (No Calculator)' }),
     ).toBe(false);
   });
 
@@ -1464,17 +1480,19 @@ describe('Venue & Date-First Room Schedule', () => {
     }
   });
 
-  it('isolates room-specific exceptions: Rm 5W vs Rm 5Y (2026-12-08) and Rm 4K vs Rm 4W (2026-12-09)', () => {
+  it('isolates room-specific exceptions: Rm 5W excludes Putonghua Oral (2026-12-08), Rm 3W keeps Putonghua Written (2026-12-14), and Rm 4K vs Rm 4W (2026-12-09)', () => {
     const rm5wDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5W', '2026-12-08');
     const rm5yDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5Y', '2026-12-08');
+    const rm3wDec14 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-14');
     const hasPutonghua = (sessions: ReturnType<typeof buildVenueSessionsForDay>) =>
       sessions.some(
         (s) =>
           s.primaryExam.subject.includes('Putonghua') ||
           Boolean(s.secondaryExam?.subject.includes('Putonghua')),
       );
-    expect(hasPutonghua(rm5wDec08)).toBe(true);
+    expect(hasPutonghua(rm5wDec08)).toBe(false);
     expect(hasPutonghua(rm5yDec08)).toBe(false);
+    expect(hasPutonghua(rm3wDec14)).toBe(true);
 
     const rm4k0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4K', '2026-12-09').find(
       (s) => s.scheduledStart === '08:15',

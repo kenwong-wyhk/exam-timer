@@ -304,7 +304,7 @@ export function parseExamsCsv(
 
     if (isSpeakingExam({ subject, examType })) {
       warnings.push(
-        `Row ${rowNum} ("${subject}"): Skipped Speaking examination (not timed by Exam Timer).`,
+        `Row ${rowNum} ("${subject}"): Skipped Speaking / Oral examination (not timed by Exam Timer).`,
       );
       continue;
     }

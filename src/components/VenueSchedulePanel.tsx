@@ -22,6 +22,7 @@ import {
   findNextDateForVenue,
   getSessionTimeStatus,
   getVenueFloorLabel,
+  getVenueMapColumn,
   getVenueRoomCode,
   type SessionTimeStatus,
   type VenueExamSession,
@@ -143,7 +144,7 @@ export function VenueSchedulePanel({
           data-testid="venue-schedule-panel"
           role="dialog"
           aria-label="Select Room or Venue"
-          className={`fixed left-1/2 top-16 sm:top-[68px] z-30 w-[calc(100%-1.5rem)] max-w-4xl -translate-x-1/2 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border p-4 sm:p-5 shadow-2xl transition ${cardSurface}`}
+          className={`fixed left-1/2 top-16 sm:top-[68px] z-30 w-[calc(100%-1.5rem)] max-w-5xl -translate-x-1/2 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border p-4 sm:p-5 shadow-2xl transition ${cardSurface}`}
         >
           <div
             className={`flex flex-wrap items-start justify-between gap-3 border-b pb-3.5 ${
@@ -193,61 +194,121 @@ export function VenueSchedulePanel({
           </div>
 
         <div className="mt-4 space-y-4">
-          {venueGroups.map((group) => (
-            <div key={group.label}>
-              <div
-                className={`mb-2 text-[11px] font-extrabold uppercase tracking-wider ${
-                  isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'
-                }`}
-              >
-                {group.label}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {group.venues.map((venue) => {
-                  const isAssigned =
-                    selectedVenue?.toLowerCase() === venue.toLowerCase();
-                  const hasExamOnDate = activeVenueSet.has(venue.toLowerCase());
-                  const roomCode = getVenueRoomCode(venue);
-                  return (
-                    <button
-                      key={venue}
-                      type="button"
-                      data-testid={`venue-pill-${venue}`}
-                      onClick={() => onSelectVenue(venue)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                        isAssigned
-                          ? isDark
-                            ? 'border-[#FCE28A] bg-[#EFBD2D] text-[#001836] shadow-sm'
-                            : 'border-[#004898] bg-[#004898] text-white shadow-sm'
-                          : hasExamOnDate
-                            ? isDark
-                              ? 'border-[#3870B8] bg-[#002B5E] text-white hover:border-[#EFBD2D] hover:bg-[#00397A]'
-                              : 'border-[#7CA4D4] bg-[#EFF5FC] text-[#00336E] hover:border-[#004898] hover:bg-[#DFEBF8]'
-                            : isDark
-                              ? 'border-[#1A4E8C]/70 bg-[#00142D] text-[#8EB0D9] hover:border-white/40 hover:text-white'
-                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#004898]/50 hover:text-[#004898]'
-                      }`}
-                    >
-                      <span>{venue}</span>
-                      {roomCode && (
-                        <span className="text-[11px] font-semibold opacity-65">
-                          {roomCode}
-                        </span>
+          {venueGroups.map((group) => {
+            const isMappedFloorGroup =
+              group.label.endsWith('/F Classrooms') &&
+              group.venues.every((v) => getVenueMapColumn(v) !== null);
+            const colSlots: Array<string | null> = isMappedFloorGroup
+              ? Array.from({ length: 8 }, (_, colIdx) =>
+                  group.venues.find((v) => getVenueMapColumn(v) === colIdx) ?? null,
+                )
+              : [];
+
+            const renderVenueTile = (venue: string, stacked: boolean, testIdPrefix: string) => {
+              const isAssigned = selectedVenue?.toLowerCase() === venue.toLowerCase();
+              const hasExamOnDate = activeVenueSet.has(venue.toLowerCase());
+              const roomCode = getVenueRoomCode(venue);
+              return (
+                <button
+                  key={venue}
+                  type="button"
+                  data-testid={`${testIdPrefix}-${venue}`}
+                  onClick={() => onSelectVenue(venue)}
+                  className={`${
+                    stacked
+                      ? 'flex w-full flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-2.5 text-center'
+                      : 'inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2'
+                  } text-xs sm:text-sm font-bold transition cursor-pointer ${
+                    isAssigned
+                      ? isDark
+                        ? 'border-[#FCE28A] bg-[#EFBD2D] text-[#001836] shadow-sm'
+                        : 'border-[#004898] bg-[#004898] text-white shadow-sm'
+                      : hasExamOnDate
+                        ? isDark
+                          ? 'border-[#3870B8] bg-[#002B5E] text-white hover:border-[#EFBD2D] hover:bg-[#00397A]'
+                          : 'border-[#7CA4D4] bg-[#EFF5FC] text-[#00336E] hover:border-[#004898] hover:bg-[#DFEBF8]'
+                        : isDark
+                          ? 'border-[#1A4E8C]/70 bg-[#00142D] text-[#8EB0D9] hover:border-white/40 hover:text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#004898]/50 hover:text-[#004898]'
+                  }`}
+                >
+                  <span>{venue}</span>
+                  <span className="inline-flex items-center gap-1">
+                    {roomCode && (
+                      <span className="text-[11px] font-semibold opacity-65">
+                        {roomCode}
+                      </span>
+                    )}
+                    {hasExamOnDate && !isAssigned && (
+                      <span
+                        title={`Has exams on ${formatWyhkDate(selectedDate, true)}`}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isDark ? 'bg-[#EFBD2D]' : 'bg-[#004898]'
+                        }`}
+                      />
+                    )}
+                  </span>
+                </button>
+              );
+            };
+
+            return (
+              <div key={group.label}>
+                <div
+                  className={`mb-2 text-[11px] font-extrabold uppercase tracking-wider ${
+                    isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'
+                  }`}
+                >
+                  {group.label}
+                </div>
+
+                {isMappedFloorGroup ? (
+                  <>
+                    <div className="hidden lg:grid lg:grid-cols-[repeat(6,minmax(0,1fr))_auto_repeat(2,minmax(0,1fr))] lg:items-stretch gap-2">
+                      {colSlots.slice(0, 6).map((venue, colIdx) =>
+                        venue ? (
+                          renderVenueTile(venue, true, 'venue-pill')
+                        ) : (
+                          <div key={`${group.label}-empty-${colIdx}`} aria-hidden="true" />
+                        ),
                       )}
-                      {hasExamOnDate && !isAssigned && (
-                        <span
-                          title={`Has exams on ${formatWyhkDate(selectedDate, true)}`}
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            isDark ? 'bg-[#EFBD2D]' : 'bg-[#004898]'
-                          }`}
-                        />
+
+                      <div
+                        aria-hidden="true"
+                        className={`flex items-center justify-center rounded-lg border border-dashed px-2 text-[10px] font-extrabold uppercase tracking-wider select-none ${
+                          isDark
+                            ? 'border-[#1A4E8C] bg-[#00122A]/60 text-[#7EA6D8]'
+                            : 'border-[#D0DCEB] bg-[#F5F8FC] text-slate-400'
+                        }`}
+                      >
+                        Stairs A
+                      </div>
+
+                      {colSlots.slice(6, 8).map((venue, idx) =>
+                        venue ? (
+                          renderVenueTile(venue, true, 'venue-pill')
+                        ) : (
+                          <div key={`${group.label}-empty-${6 + idx}`} aria-hidden="true" />
+                        ),
                       )}
-                    </button>
-                  );
-                })}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 lg:hidden">
+                      {group.venues.map((venue) =>
+                        renderVenueTile(venue, false, 'venue-pill-compact'),
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {group.venues.map((venue) =>
+                      renderVenueTile(venue, false, 'venue-pill'),
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
           </div>
         </section>
       </>
@@ -272,7 +333,7 @@ export function VenueSchedulePanel({
         data-testid="venue-schedule-panel"
         role="dialog"
         aria-label="Select Exam Slot"
-        className={`fixed left-1/2 top-16 sm:top-[68px] z-30 w-[calc(100%-1.5rem)] max-w-4xl -translate-x-1/2 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border p-4 sm:p-5 shadow-2xl transition ${cardSurface}`}
+        className={`fixed left-1/2 top-16 sm:top-[68px] z-30 w-[calc(100%-1.5rem)] max-w-5xl -translate-x-1/2 max-h-[calc(100dvh-5.5rem)] overflow-y-auto rounded-2xl border p-4 sm:p-5 shadow-2xl transition ${cardSurface}`}
       >
         {/* Header Row */}
         <div

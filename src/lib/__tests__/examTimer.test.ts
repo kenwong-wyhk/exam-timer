@@ -70,6 +70,7 @@ import {
   findNextDateForVenue,
   getSessionTimeStatus,
   getVenueFloorLabel,
+  getVenueMapColumn,
   getVenueRoomCode,
   isSpeakingExam,
   pickRecommendedSessionForTime,
@@ -1269,36 +1270,36 @@ describe('Venue & Date-First Room Schedule', () => {
       'Rm 1K',
     ]);
     expect(expandVenueString('2/F classrooms, IHC')).toEqual([
-      'Rm 4W',
-      'Rm 4Y',
-      'Rm 4H',
-      'Rm 4K',
-      'Rm 5W',
-      'Rm 5Y',
-      'Rm 5H',
       'Rm 5K',
+      'Rm 5H',
+      'Rm 5Y',
+      'Rm 5W',
+      'Rm 4K',
+      'Rm 4H',
+      'Rm 4Y',
+      'Rm 4W',
       'IHC',
     ]);
     expect(expandVenueString("G/F classrooms, Innovator's Hub")).toEqual([
-      'Rm 2W',
-      'Rm 2Y',
-      'Rm 2H',
-      'Rm 2K',
-      'Rm 3W',
-      'Rm 3Y',
-      'Rm 3H',
       'Rm 3K',
+      'Rm 3H',
+      'Rm 3Y',
+      'Rm 3W',
+      'Rm 2K',
+      'Rm 2H',
+      'Rm 2Y',
+      'Rm 2W',
       "Innovator's Hub",
     ]);
     expect(expandVenueString('1/F classrooms')).toEqual([
-      'Rm 1W',
-      'Rm 1Y',
-      'Rm 1C',
-      'Rm 1H',
-      'Rm 1K',
-      'Rm 6K',
-      'Rm 6Y',
       'Rm 6H',
+      'Rm 6Y',
+      'Rm 6K',
+      'Rm 1K',
+      'Rm 1H',
+      'Rm 1C',
+      'Rm 1Y',
+      'Rm 1W',
     ]);
     expect(expandVenueString('C16')).toEqual(['Rm 6K']);
     expect(expandVenueString('Rm C05')).toEqual(['Rm 3W']);
@@ -1306,6 +1307,10 @@ describe('Venue & Date-First Room Schedule', () => {
     expect(getVenueFloorLabel('Rm 6K')).toBe('1/F');
     expect(getVenueRoomCode('Rm 3W')).toBe('C05');
     expect(getVenueFloorLabel('Rm 3W')).toBe('G/F');
+    expect(getVenueMapColumn('Rm 2W')).toBe(7);
+    expect(getVenueMapColumn('Rm 3K')).toBe(0);
+    expect(getVenueMapColumn('Rm 6K')).toBe(2);
+    expect(getVenueMapColumn('Rm 1W')).toBe(7);
 
     expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 4H')).toBe(true);
     expect(examMatchesVenue({ venue: '2/F classrooms, IHC' }, 'Rm 2H')).toBe(false);
@@ -1314,7 +1319,7 @@ describe('Venue & Date-First Room Schedule', () => {
     expect(examMatchesVenue({ venue: 'Rm 5W' }, 'Rm 5Y')).toBe(false);
   });
 
-  it('groups venues strictly top-to-bottom (2/F -> 1/F -> G/F) with zero Speaking/Innovator venues', () => {
+  it('groups venues strictly top-to-bottom (2/F -> 1/F -> G/F) and left-to-right (C08->C01) with zero Speaking/Innovator venues', () => {
     const groups = extractVenueGroups(STARTER_EXAMS);
     expect(groups.map((g) => g.label)).toEqual([
       'Main Venues',
@@ -1324,25 +1329,25 @@ describe('Venue & Date-First Room Schedule', () => {
     ]);
     expect(groups[0].venues).toEqual(['Hall', 'IHC']);
     expect(groups[1].venues).toEqual([
-      'Rm 4W',
-      'Rm 4Y',
-      'Rm 4H',
-      'Rm 4K',
-      'Rm 5W',
-      'Rm 5Y',
-      'Rm 5H',
       'Rm 5K',
+      'Rm 5H',
+      'Rm 5Y',
+      'Rm 5W',
+      'Rm 4K',
+      'Rm 4H',
+      'Rm 4Y',
+      'Rm 4W',
     ]);
-    expect(groups[2].venues).toEqual(['Rm 1W', 'Rm 1Y']);
+    expect(groups[2].venues).toEqual(['Rm 1Y', 'Rm 1W']);
     expect(groups[3].venues).toEqual([
-      'Rm 2W',
-      'Rm 2Y',
-      'Rm 2H',
-      'Rm 2K',
-      'Rm 3W',
-      'Rm 3Y',
-      'Rm 3H',
       'Rm 3K',
+      'Rm 3H',
+      'Rm 3Y',
+      'Rm 3W',
+      'Rm 2K',
+      'Rm 2H',
+      'Rm 2Y',
+      'Rm 2W',
     ]);
 
     const customExams: ExamItem[] = [
@@ -1351,7 +1356,7 @@ describe('Venue & Date-First Room Schedule', () => {
     ];
     const customGroups = extractVenueGroups(customExams);
     expect(customGroups).toEqual([
-      { label: '1/F Classrooms', venues: ['Rm 1C', 'Rm 6K'] },
+      { label: '1/F Classrooms', venues: ['Rm 6K', 'Rm 1C'] },
       { label: 'Other Venues', venues: ['Rm 301', 'Rm 7A'] },
     ]);
 

@@ -199,7 +199,7 @@ function ExamTimerConsole() {
       };
     }
 
-    // Returning venue laptop with no active/recovered exam: zero-click load of current/next session
+    // Boot/refresh when idle: always start from the Venue Picker while preloading & highlighting any remembered room
     if (matchedVenue) {
       const daySessions = buildVenueSessionsForDay(
         data.exams,
@@ -222,22 +222,9 @@ function ExamTimerConsole() {
           recovered: false,
           selectedVenue: matchedVenue,
           initialVenueDate,
-          initialVenuePopover: 'closed' as const,
+          initialVenuePopover: allVenues.length > 0 ? ('rooms' as const) : ('closed' as const),
         };
       }
-      // Assigned venue has 0 exams on default date -> pop open slots notice immediately
-      return {
-        data,
-        session: createIdleSession(data.selectedExamId),
-        session2: createIdleSession(null),
-        dualMode: false,
-        secondaryExamId: null as string | null,
-        adjustTarget: 'both' as AdjustTarget,
-        recovered: false,
-        selectedVenue: matchedVenue,
-        initialVenueDate,
-        initialVenuePopover: 'slots' as const,
-      };
     }
 
     return {

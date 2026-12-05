@@ -33,44 +33,46 @@ interface WyhkClassroomInfo {
   floor: WyhkFloor;
   roomCode: string | null;
   sortOrder: number;
+  mapColumn: number | null;
 }
 
 /**
- * Official WYHK Classroom Arrangement for 2026-2027 (including 6K moved to C16 on First Floor).
+ * Official WYHK Classroom Arrangement for 2026-2027 (left-to-right building layout,
+ * with Staircase A between mapColumn 5 and 6; 6K moved to C16 on First Floor).
  * Floors are NEVER guessed from leading form digits.
  */
 const WYHK_CLASSROOM_ENTRIES: WyhkClassroomInfo[] = [
-  // Ground Floor (G/F)
-  { canonical: 'Rm 2W', floor: 'G/F', roomCode: 'C01', sortOrder: 1 },
-  { canonical: 'Rm 2Y', floor: 'G/F', roomCode: 'C02', sortOrder: 2 },
-  { canonical: 'Rm 2H', floor: 'G/F', roomCode: 'C03', sortOrder: 3 },
-  { canonical: 'Rm 2K', floor: 'G/F', roomCode: 'C04', sortOrder: 4 },
-  { canonical: 'Rm 3W', floor: 'G/F', roomCode: 'C05', sortOrder: 5 },
-  { canonical: 'Rm 3Y', floor: 'G/F', roomCode: 'C06', sortOrder: 6 },
-  { canonical: 'Rm 3H', floor: 'G/F', roomCode: 'C07', sortOrder: 7 },
-  { canonical: 'Rm 3K', floor: 'G/F', roomCode: 'C08', sortOrder: 8 },
+  // Ground Floor (G/F): C08 (leftmost) -> C01 (rightmost)
+  { canonical: 'Rm 3K', floor: 'G/F', roomCode: 'C08', sortOrder: 1, mapColumn: 0 },
+  { canonical: 'Rm 3H', floor: 'G/F', roomCode: 'C07', sortOrder: 2, mapColumn: 1 },
+  { canonical: 'Rm 3Y', floor: 'G/F', roomCode: 'C06', sortOrder: 3, mapColumn: 2 },
+  { canonical: 'Rm 3W', floor: 'G/F', roomCode: 'C05', sortOrder: 4, mapColumn: 3 },
+  { canonical: 'Rm 2K', floor: 'G/F', roomCode: 'C04', sortOrder: 5, mapColumn: 4 },
+  { canonical: 'Rm 2H', floor: 'G/F', roomCode: 'C03', sortOrder: 6, mapColumn: 5 },
+  { canonical: 'Rm 2Y', floor: 'G/F', roomCode: 'C02', sortOrder: 7, mapColumn: 6 },
+  { canonical: 'Rm 2W', floor: 'G/F', roomCode: 'C01', sortOrder: 8, mapColumn: 7 },
 
-  // First Floor (1/F)
-  { canonical: 'Rm 1W', floor: '1/F', roomCode: 'C11', sortOrder: 11 },
-  { canonical: 'Rm 1Y', floor: '1/F', roomCode: 'C12', sortOrder: 12 },
-  { canonical: 'Rm 1C', floor: '1/F', roomCode: 'C13', sortOrder: 13 },
-  { canonical: 'Rm 1H', floor: '1/F', roomCode: 'C14', sortOrder: 14 },
-  { canonical: 'Rm 1K', floor: '1/F', roomCode: 'C15', sortOrder: 15 },
-  { canonical: 'Rm 6K', floor: '1/F', roomCode: 'C16', sortOrder: 16 },
-  { canonical: 'Rm 6Y', floor: '1/F', roomCode: 'C17', sortOrder: 17 },
-  { canonical: 'Rm 6H', floor: '1/F', roomCode: 'C18', sortOrder: 18 },
+  // First Floor (1/F): C18 (leftmost) -> C11 (rightmost)
+  { canonical: 'Rm 6H', floor: '1/F', roomCode: 'C18', sortOrder: 11, mapColumn: 0 },
+  { canonical: 'Rm 6Y', floor: '1/F', roomCode: 'C17', sortOrder: 12, mapColumn: 1 },
+  { canonical: 'Rm 6K', floor: '1/F', roomCode: 'C16', sortOrder: 13, mapColumn: 2 },
+  { canonical: 'Rm 1K', floor: '1/F', roomCode: 'C15', sortOrder: 14, mapColumn: 3 },
+  { canonical: 'Rm 1H', floor: '1/F', roomCode: 'C14', sortOrder: 15, mapColumn: 4 },
+  { canonical: 'Rm 1C', floor: '1/F', roomCode: 'C13', sortOrder: 16, mapColumn: 5 },
+  { canonical: 'Rm 1Y', floor: '1/F', roomCode: 'C12', sortOrder: 17, mapColumn: 6 },
+  { canonical: 'Rm 1W', floor: '1/F', roomCode: 'C11', sortOrder: 18, mapColumn: 7 },
   // Legacy 6W alias if referenced in older CSVs (no C-room code after 6K moved to C16)
-  { canonical: 'Rm 6W', floor: '1/F', roomCode: null, sortOrder: 19 },
+  { canonical: 'Rm 6W', floor: '1/F', roomCode: null, sortOrder: 19, mapColumn: null },
 
-  // Second Floor (2/F)
-  { canonical: 'Rm 4W', floor: '2/F', roomCode: 'C21', sortOrder: 21 },
-  { canonical: 'Rm 4Y', floor: '2/F', roomCode: 'C22', sortOrder: 22 },
-  { canonical: 'Rm 4H', floor: '2/F', roomCode: 'C23', sortOrder: 23 },
-  { canonical: 'Rm 4K', floor: '2/F', roomCode: 'C24', sortOrder: 24 },
-  { canonical: 'Rm 5W', floor: '2/F', roomCode: 'C25', sortOrder: 25 },
-  { canonical: 'Rm 5Y', floor: '2/F', roomCode: 'C26', sortOrder: 26 },
-  { canonical: 'Rm 5H', floor: '2/F', roomCode: 'C27', sortOrder: 27 },
-  { canonical: 'Rm 5K', floor: '2/F', roomCode: 'C28', sortOrder: 28 },
+  // Second Floor (2/F): C28 (leftmost) -> C21 (rightmost)
+  { canonical: 'Rm 5K', floor: '2/F', roomCode: 'C28', sortOrder: 21, mapColumn: 0 },
+  { canonical: 'Rm 5H', floor: '2/F', roomCode: 'C27', sortOrder: 22, mapColumn: 1 },
+  { canonical: 'Rm 5Y', floor: '2/F', roomCode: 'C26', sortOrder: 23, mapColumn: 2 },
+  { canonical: 'Rm 5W', floor: '2/F', roomCode: 'C25', sortOrder: 24, mapColumn: 3 },
+  { canonical: 'Rm 4K', floor: '2/F', roomCode: 'C24', sortOrder: 25, mapColumn: 4 },
+  { canonical: 'Rm 4H', floor: '2/F', roomCode: 'C23', sortOrder: 26, mapColumn: 5 },
+  { canonical: 'Rm 4Y', floor: '2/F', roomCode: 'C22', sortOrder: 27, mapColumn: 6 },
+  { canonical: 'Rm 4W', floor: '2/F', roomCode: 'C21', sortOrder: 28, mapColumn: 7 },
 ];
 
 const CLASSROOM_BY_CANONICAL_LOWER = new Map<string, WyhkClassroomInfo>(
@@ -126,6 +128,14 @@ export function getVenueRoomCode(venue: string): string | null {
  */
 export function getVenueFloorLabel(venue: string): WyhkFloor | null {
   return lookupClassroomInfo(venue)?.floor ?? null;
+}
+
+/**
+ * Returns the 0..7 left-to-right column index on the WYHK building plan (0..5 left of Staircase A,
+ * 6..7 right of Staircase A), or null for non-classroom/unmapped venues.
+ */
+export function getVenueMapColumn(venue: string): number | null {
+  return lookupClassroomInfo(venue)?.mapColumn ?? null;
 }
 
 /**

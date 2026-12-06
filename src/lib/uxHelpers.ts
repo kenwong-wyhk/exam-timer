@@ -1,4 +1,5 @@
 import type { ExamItem, ParsedCue, TimerSession } from '../types';
+import { computeMinutesBetween } from './csvParser';
 import { formatCountdown, parseScheduleTimeToTodayMs } from './languageUtils';
 import { getNextPendingTimedCue, getTimerMetrics } from './timerEngine';
 
@@ -140,3 +141,70 @@ export function formatDocumentTitle(
       return `${session.isPaused ? 'PAUSED ' : ''}${cd} · ${exam?.subject ?? 'Exam'} — Exam Timer`;
   }
 }
+
+export interface QuickExamEditDraft {
+  form: string;
+  subjectLabel: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+}
+
+export type QuickExamEditResult =
+  | { ok: true; exam: ExamItem }
+  | { ok: false; error: string };
+
+/**
+ * Applies a quick inline edit from the console board card without touching `examType`,
+ * `language`, or script routing. Schedule fields (`scheduledStart`, `scheduledEnd`, `duration`)
+ * are updated only when `canEditSchedule` is true (`IDLE`), protecting live auto-announcements.
+ */
+export function applyQuickExamEdit(
+  exam: ExamItem,
+  draft: QuickExamEditDraft,
+  canEditSchedule: boolean,
+): QuickExamEditResult {
+  const cleanForm = draft.form.trim().replace(/^Form\s+(\d+)$/i, 'F$1');
+  const rawSubject = draft.subjectLabel.trim();
+  if (!rawSubject) {
+    return { ok: false, error: 'Please enter a subject or paper name.' };
+  }
+
+  let nextSubject = rawSubject;
+  if (cleanForm) {
+    const escapedForm = cleanForm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped =
+      rawSubject.replace(new RegExp(`^${escapedForm}\\s+`, 'i'), '').trim() || rawSubject;
+    nextSubject = `${cleanForm} ${stripped}`;
+  }
+
+  if (!canEditSchedule) {
+    return {
+      ok: true,
+      exam: {
+        ...exam,
+        form: cleanForm,
+        subject: nextSubject,
+      },
+    };
+  }
+
+  const start = draft.scheduledStart.trim();
+  const end = draft.scheduledEnd.trim();
+  const computedDuration = computeMinutesBetween(start, end);
+  if (computedDuration === null || computedDuration <= 0) {
+    return { ok: false, error: 'End time must be after start time.' };
+  }
+
+  return {
+    ok: true,
+    exam: {
+      ...exam,
+      form: cleanForm,
+      subject: nextSubject,
+      scheduledStart: start,
+      scheduledEnd: end,
+      duration: computedDuration,
+    },
+  };
+}
+

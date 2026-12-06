@@ -1,4 +1,5 @@
-import { Pause, Play, SkipForward, Square, Volume2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Pause, Pencil, Play, SkipForward, Square, Volume2, X } from 'lucide-react';
 import type {
   AnnouncementState,
   ExamItem,
@@ -6,12 +7,14 @@ import type {
   ResolvedLanguage,
   TimerSession,
 } from '../types';
+import { computeMinutesBetween } from '../lib/csvParser';
 import {
   formatClockTime,
   formatCountdown,
   formatExamBoardLabels,
 } from '../lib/languageUtils';
 import { getTimerMetrics, type UrgencyLevel } from '../lib/timerEngine';
+import { applyQuickExamEdit } from '../lib/uxHelpers';
 
 interface ExamDisplayStageProps {
   exam: ExamItem | null;
@@ -35,6 +38,7 @@ interface ExamDisplayStageProps {
   onPauseResumeSpeech?: () => void;
   onStopCurrentSpeaking?: () => void;
   onStopSpeaking?: () => void;
+  onQuickEditExam?: (exam: ExamItem) => void;
 }
 
 function getStatusPill(
@@ -275,6 +279,12 @@ interface ExamBoardCardProps {
   boardIndex: 1 | 2;
   studentOnly: boolean;
   isChinese: boolean;
+  onQuickEditExam?: (exam: ExamItem) => void;
+}
+
+function toInputHHMM(value: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : value;
 }
 
 function ExamBoardCard({
@@ -288,7 +298,22 @@ function ExamBoardCard({
   boardIndex,
   studentOnly,
   isChinese,
+  onQuickEditExam,
 }: ExamBoardCardProps) {
+  const allowInlineEdit = Boolean(!projectorMode && !studentOnly && onQuickEditExam && exam);
+  const canEditSchedule = session.phase === 'IDLE';
+  const [isEditing, setIsEditing] = useState(false);
+  const [formDraft, setFormDraft] = useState('');
+  const [subjectDraft, setSubjectDraft] = useState('');
+  const [startDraft, setStartDraft] = useState('');
+  const [endDraft, setEndDraft] = useState('');
+  const [editError, setEditError] = useState('');
+
+  useEffect(() => {
+    setIsEditing(false);
+    setEditError('');
+  }, [exam?.id, allowInlineEdit]);
+
   const metrics = getTimerMetrics(session, exam, nowMs);
   const startText =
     metrics.displayStartTimeMs !== null
@@ -323,6 +348,38 @@ function ExamBoardCard({
 
   const { formLabel, subjectLabel } = formatExamBoardLabels(exam);
   const subjectLen = subjectLabel.length;
+
+  const openEditor = () => {
+    setFormDraft(exam.form);
+    setSubjectDraft(subjectLabel);
+    setStartDraft(toInputHHMM(exam.scheduledStart));
+    setEndDraft(toInputHHMM(exam.scheduledEnd));
+    setEditError('');
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!onQuickEditExam) return;
+    const res = applyQuickExamEdit(
+      exam,
+      {
+        form: formDraft,
+        subjectLabel: subjectDraft,
+        scheduledStart: startDraft,
+        scheduledEnd: endDraft,
+      },
+      canEditSchedule,
+    );
+    if (!res.ok) {
+      setEditError(res.error);
+      return;
+    }
+    onQuickEditExam(res.exam);
+    setIsEditing(false);
+  };
+
+  const liveDuration = canEditSchedule ? computeMinutesBetween(startDraft, endDraft) : null;
 
   const dualAccentBorder = isDual
     ? boardIndex === 1
@@ -385,10 +442,16 @@ function ExamBoardCard({
           ? 'text-white'
           : 'text-black';
 
+  const editInputCls = `w-full rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
+    isDark
+      ? 'bg-[#001028] border-[#2868B5] text-white placeholder:text-[#7DA4D4]'
+      : 'bg-white border-[#B8CDE6] text-black placeholder:text-slate-400'
+  }`;
+
   return (
     <div
       data-testid={`exam-board-${boardIndex}`}
-      className={`flex flex-col items-center justify-center text-center rounded-2xl border h-full ${dualAccentBorder} ${
+      className={`relative flex flex-col items-center justify-center text-center rounded-2xl border h-full ${dualAccentBorder} ${
         projectorMode
           ? isDual
             ? 'px-[2vw] py-[1.8vh]'
@@ -400,81 +463,260 @@ function ExamBoardCard({
           : 'bg-[#F5F8FC] border-[#D5E1EF]'
       }`}
     >
-      {/* Clean Centered Exam Details: Form, Subject, Start – End Time */}
-      <div
-        className={`w-full flex flex-col items-center justify-center ${
-          projectorMode
-            ? isDual
-              ? 'gap-[1.2vh] min-h-0'
-              : 'gap-[1.4vh] min-h-0'
-            : 'space-y-1.5 sm:space-y-2'
-        }`}
-      >
-        <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-          <div
-            className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
-              isDual
-                ? boardIndex === 1
-                  ? isDark
-                    ? 'text-[#7BB4F8]'
-                    : 'text-[#004898]'
+      {allowInlineEdit && !isEditing && (
+        <button
+          type="button"
+          onClick={openEditor}
+          data-testid={`quick-edit-board-${boardIndex}`}
+          aria-label={`Edit Board ${boardIndex} exam info`}
+          title="Edit exam info"
+          className={`absolute top-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer ${
+            isDark
+              ? 'bg-[#002452]/80 border-[#2868B5]/60 text-[#9EC6F5] hover:bg-[#00397A] hover:text-white'
+              : 'bg-white/90 border-[#C5D5E8] text-[#004898]/75 hover:bg-[#EBF2FA] hover:text-[#004898]'
+          }`}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </button>
+      )}
+
+      {allowInlineEdit && isEditing ? (
+        <form
+          onSubmit={handleSaveEdit}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setIsEditing(false);
+            }
+          }}
+          data-testid={`quick-edit-form-${boardIndex}`}
+          className="w-full max-w-xl mx-auto text-left space-y-2.5"
+        >
+          <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-2">
+            <div>
+              <label
+                htmlFor={`quick-form-${boardIndex}`}
+                className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${
+                  isDark ? 'text-[#9EC4F0]' : 'text-[#004898]'
+                }`}
+              >
+                Form
+              </label>
+              <input
+                id={`quick-form-${boardIndex}`}
+                type="text"
+                value={formDraft}
+                onChange={(e) => {
+                  setEditError('');
+                  setFormDraft(e.target.value);
+                }}
+                placeholder="e.g. F5"
+                className={editInputCls}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor={`quick-subject-${boardIndex}`}
+                className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${
+                  isDark ? 'text-[#9EC4F0]' : 'text-[#004898]'
+                }`}
+              >
+                Subject / Paper
+              </label>
+              <input
+                id={`quick-subject-${boardIndex}`}
+                type="text"
+                autoFocus
+                value={subjectDraft}
+                onChange={(e) => {
+                  setEditError('');
+                  setSubjectDraft(e.target.value);
+                }}
+                placeholder="Subject / Paper name"
+                className={editInputCls}
+              />
+            </div>
+          </div>
+
+          {canEditSchedule ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`quick-start-${boardIndex}`}
+                  className={`text-xs font-semibold ${
+                    isDark ? 'text-[#9EC4F0]' : 'text-slate-600'
+                  }`}
+                >
+                  Start:
+                </label>
+                <input
+                  id={`quick-start-${boardIndex}`}
+                  type="time"
+                  value={startDraft}
+                  onChange={(e) => {
+                    setEditError('');
+                    setStartDraft(e.target.value);
+                  }}
+                  className={`rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
+                    isDark
+                      ? 'bg-[#001028] border-[#2868B5] text-white'
+                      : 'bg-white border-[#B8CDE6] text-black'
+                  }`}
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`quick-end-${boardIndex}`}
+                  className={`text-xs font-semibold ${
+                    isDark ? 'text-[#9EC4F0]' : 'text-slate-600'
+                  }`}
+                >
+                  End:
+                </label>
+                <input
+                  id={`quick-end-${boardIndex}`}
+                  type="time"
+                  value={endDraft}
+                  onChange={(e) => {
+                    setEditError('');
+                    setEndDraft(e.target.value);
+                  }}
+                  className={`rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
+                    isDark
+                      ? 'bg-[#001028] border-[#2868B5] text-white'
+                      : 'bg-white border-[#B8CDE6] text-black'
+                  }`}
+                />
+              </div>
+              {liveDuration !== null && liveDuration > 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                    isDark
+                      ? 'bg-[#00295C] text-[#FCE28A]'
+                      : 'bg-[#EBF2FA] text-[#004898]'
+                  }`}
+                >
+                  {liveDuration} min
+                </span>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}
+            >
+              <span className="font-semibold tabular-nums">
+                {startText} – {endText}
+              </span>{' '}
+              <span className="opacity-75">
+                (Start/End locked after start — use ±1m / ±5m)
+              </span>
+            </div>
+          )}
+
+          {editError && (
+            <p className="text-xs font-semibold text-[#FF6B74]">{editError}</p>
+          )}
+
+          <div className="flex items-center justify-end gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                isDark
+                  ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#D7E8FC]'
+                  : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
+              }`}
+            >
+              <X className="h-3.5 w-3.5" />
+              Cancel
+            </button>
+            <button
+              type="submit"
+              data-testid={`quick-save-board-${boardIndex}`}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#004898] hover:bg-[#0058B8] px-3 py-1 text-xs font-bold text-white transition cursor-pointer"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Save
+            </button>
+          </div>
+        </form>
+      ) : (
+        /* Clean Centered Exam Details: Form, Subject, Start – End Time */
+        <div
+          className={`w-full flex flex-col items-center justify-center ${
+            projectorMode
+              ? isDual
+                ? 'gap-[1.2vh] min-h-0'
+                : 'gap-[1.4vh] min-h-0'
+              : 'space-y-1.5 sm:space-y-2'
+          }`}
+        >
+          <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
+            <div
+              className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
+                isDual
+                  ? boardIndex === 1
+                    ? isDark
+                      ? 'text-[#7BB4F8]'
+                      : 'text-[#004898]'
+                    : isDark
+                      ? 'text-[#EFBD2D]'
+                      : 'text-[#8A5600]'
                   : isDark
                     ? 'text-[#EFBD2D]'
-                    : 'text-[#8A5600]'
-                : isDark
-                  ? 'text-[#EFBD2D]'
-                  : 'text-[#004898]'
-            }`}
-          >
-            {formLabel || exam.examType}
-          </div>
-          <span
-            className={`font-semibold tabular-nums ${
-              projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
-            } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
-          >
-            · {exam.duration} min
-            {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
-            {adjustmentMins !== 0 && session.phase !== 'IDLE'
-              ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
-              : ''}
-            {pausedMins > 0 && session.phase !== 'IDLE'
-              ? ` · +${pausedMins}m paused`
-              : ''}
-          </span>
-        </div>
-
-        <div
-          className={`font-bold break-words ${
-            projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
-          } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
-          title={exam.subject}
-        >
-          {subjectLabel}
-        </div>
-
-        <div
-          data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
-          className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
-            projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
-          } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
-        >
-          {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
-            <span
-              className={`font-sans font-semibold uppercase tracking-wider ${
-                projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
-              } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
+                    : 'text-[#004898]'
+              }`}
             >
-              {isChinese ? '預定' : 'Scheduled'}
+              {formLabel || exam.examType}
+            </div>
+            <span
+              className={`font-semibold tabular-nums ${
+                projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
+              } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
+            >
+              · {exam.duration} min
+              {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
+              {adjustmentMins !== 0 && session.phase !== 'IDLE'
+                ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
+                : ''}
+              {pausedMins > 0 && session.phase !== 'IDLE'
+                ? ` · +${pausedMins}m paused`
+                : ''}
             </span>
-          )}
-          <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
-            {startText}
-          </span>
-          <span className="opacity-45">–</span>
-          <span className={endTimeColorClass}>{endText}</span>
+          </div>
+
+          <div
+            className={`font-bold break-words ${
+              projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
+            } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
+            title={exam.subject}
+          >
+            {subjectLabel}
+          </div>
+
+          <div
+            data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
+            className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
+              projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
+            } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
+          >
+            {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
+              <span
+                className={`font-sans font-semibold uppercase tracking-wider ${
+                  projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
+                } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
+              >
+                {isChinese ? '預定' : 'Scheduled'}
+              </span>
+            )}
+            <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
+              {startText}
+            </span>
+            <span className="opacity-45">–</span>
+            <span className={endTimeColorClass}>{endText}</span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -499,6 +741,7 @@ export function ExamDisplayStage({
   onPauseResumeSpeech,
   onStopCurrentSpeaking,
   onStopSpeaking,
+  onQuickEditExam,
 }: ExamDisplayStageProps) {
   const isDark = theme === 'dark';
   const metrics = getTimerMetrics(session, exam, nowMs);
@@ -904,6 +1147,7 @@ export function ExamDisplayStage({
           boardIndex={1}
           studentOnly={studentOnly}
           isChinese={isChinese}
+          onQuickEditExam={!projectorMode && !studentOnly ? onQuickEditExam : undefined}
         />
 
         {dualMode && (
@@ -918,6 +1162,7 @@ export function ExamDisplayStage({
             boardIndex={2}
             studentOnly={studentOnly}
             isChinese={isBoard2Chinese}
+            onQuickEditExam={!projectorMode && !studentOnly ? onQuickEditExam : undefined}
           />
         )}
       </div>

@@ -43,6 +43,7 @@ import {
   wouldAdjustmentEndSession,
 } from '../timerEngine';
 import {
+  applyQuickExamEdit,
   formatDocumentTitle,
   formatPausedDuration,
   formatRelativeCountdown,
@@ -1294,6 +1295,80 @@ describe('UX Helpers & Workflow Ergonomics', () => {
     const atStart = tickSession(atCheckPages.session, expected0819, cues);
     expect(atStart.session.phase).toBe('WRITING');
     expect(atStart.cuesToFire.map((c) => c.id)).toEqual([startCue.id]);
+  });
+
+  it('applies quick inline exam edits in IDLE and protects Start/End/Duration once running', () => {
+    const f4Chem = STARTER_EXAMS.find((e) => e.subject === 'F4 Chemistry')!;
+
+    // 1. IDLE: edits Form ("Form 4" -> "F4"), Subject, Start/End, and auto-recomputes duration
+    const idleOk = applyQuickExamEdit(
+      f4Chem,
+      {
+        form: 'Form 4',
+        subjectLabel: 'Chemistry Paper 1 (Extended)',
+        scheduledStart: '09:00',
+        scheduledEnd: '10:45',
+      },
+      true,
+    );
+    expect(idleOk.ok).toBe(true);
+    if (idleOk.ok) {
+      expect(idleOk.exam.form).toBe('F4');
+      expect(idleOk.exam.subject).toBe('F4 Chemistry Paper 1 (Extended)');
+      expect(idleOk.exam.scheduledStart).toBe('09:00');
+      expect(idleOk.exam.scheduledEnd).toBe('10:45');
+      expect(idleOk.exam.duration).toBe(105);
+      expect(idleOk.exam.examType).toBe(f4Chem.examType);
+      expect(idleOk.exam.language).toBe(f4Chem.language);
+    }
+
+    // Also avoids duplicating Form prefix if user typed "F4 Chemistry" into Subject field
+    const noDupPrefix = applyQuickExamEdit(
+      f4Chem,
+      {
+        form: 'F4',
+        subjectLabel: 'F4 Chemistry Paper 1',
+        scheduledStart: '08:15',
+        scheduledEnd: '09:45',
+      },
+      true,
+    );
+    expect(noDupPrefix.ok && noDupPrefix.exam.subject).toBe('F4 Chemistry Paper 1');
+
+    // 2. Validation in IDLE
+    const emptySubj = applyQuickExamEdit(
+      f4Chem,
+      { form: 'F4', subjectLabel: '   ', scheduledStart: '08:15', scheduledEnd: '09:45' },
+      true,
+    );
+    expect(emptySubj.ok).toBe(false);
+
+    const invalidTimes = applyQuickExamEdit(
+      f4Chem,
+      { form: 'F4', subjectLabel: 'Chemistry', scheduledStart: '10:00', scheduledEnd: '09:30' },
+      true,
+    );
+    expect(invalidTimes.ok).toBe(false);
+
+    // 3. Running (!IDLE): updates Form/Subject safely while locking Start/End/Duration
+    const liveRes = applyQuickExamEdit(
+      f4Chem,
+      {
+        form: 'F5',
+        subjectLabel: 'Chemistry (Updated Room Paper)',
+        scheduledStart: '11:00',
+        scheduledEnd: '13:00',
+      },
+      false,
+    );
+    expect(liveRes.ok).toBe(true);
+    if (liveRes.ok) {
+      expect(liveRes.exam.form).toBe('F5');
+      expect(liveRes.exam.subject).toBe('F5 Chemistry (Updated Room Paper)');
+      expect(liveRes.exam.scheduledStart).toBe(f4Chem.scheduledStart);
+      expect(liveRes.exam.scheduledEnd).toBe(f4Chem.scheduledEnd);
+      expect(liveRes.exam.duration).toBe(f4Chem.duration);
+    }
   });
 });
 

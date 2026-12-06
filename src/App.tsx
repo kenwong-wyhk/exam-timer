@@ -2610,6 +2610,7 @@ function ExamTimerConsole() {
               }}
               onStopCurrentSpeaking={() => announcementController.stopCurrent()}
               onStopSpeaking={() => announcementController.stopAll()}
+              onQuickEditExam={handleSaveExam}
             />
 
             {/* Invigilator Controls */}

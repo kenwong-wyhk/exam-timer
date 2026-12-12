@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useId, useRef, useState } from 'react';
 import {
   Download,
   FastForward,
@@ -33,12 +33,11 @@ interface RehearsalBackupTabProps {
   onRequestFactoryReset: () => void;
 }
 
-export function RehearsalBackupTab({
+export const RehearsalBackupTab = memo(function RehearsalBackupTab({
   appData,
   speedMultiplier,
   nextPendingCue,
   canTestNextAnnouncement,
-  theme,
   onSetSpeedMultiplier,
   onJumpToNextCue,
   onTestNextAnnouncement,
@@ -47,21 +46,15 @@ export function RehearsalBackupTab({
   onImportBackup,
   onRequestFactoryReset,
 }: RehearsalBackupTabProps) {
-  const isDark = theme === 'dark';
+  const idPrefix = useId();
   const [backupMessage, setBackupMessage] = useState('');
   const [backupError, setBackupError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canExportHtml = isRunningStandaloneBundle();
 
-  const cardCls = `rounded-2xl border p-4 space-y-3.5 ${
-    isDark ? 'bg-[#001F47]/90 border-[#1A4E8C]' : 'bg-[#F5F8FC] border-[#C5D5E8]'
-  }`;
-
-  const inputCls = `w-full rounded-xl border px-3 py-2 text-sm ${
-    isDark
-      ? 'bg-[#001028] border-[#1D5396] text-white'
-      : 'bg-white border-[#B8CDE6] text-black'
-  }`;
+  const cardCls = 'rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-3.5';
+  const inputCls =
+    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink';
 
   const triggerDownload = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
@@ -93,11 +86,12 @@ export function RehearsalBackupTab({
     }
     try {
       const html = buildPreconfiguredOfflineHtml(appData);
-      const slug = appData.configMeta.termName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40) || 'configured';
+      const slug =
+        appData.configMeta.termName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 40) || 'configured';
       triggerDownload(html, `SchoolExamTimer-${slug}.html`, 'text/html;charset=utf-8');
       setBackupMessage(
         `Downloaded standalone offline SchoolExamTimer-${slug}.html pre-loaded with all ${appData.exams.length} exams & scripts! Copy to USB and double-click on any room laptop.`,
@@ -128,133 +122,131 @@ export function RehearsalBackupTab({
 
   return (
     <div className="space-y-5">
-      {/* Publish & Distribute Updated Exam Settings (Teacher Workflow) */}
+      {/* Publish & Distribute Updated Exam Settings (flat 2-column layout without nested card frames) */}
       <div className={cardCls}>
         <div className="flex items-center gap-2">
-          <Globe className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-sm font-bold uppercase tracking-wider">
+          <Globe className="h-4 w-4 text-success-text shrink-0" aria-hidden="true" />
+          <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
             Publish &amp; Distribute Settings (Zero-Code Teacher Workflow)
-          </h3>
+          </h2>
         </div>
-        <p className={`text-xs leading-relaxed ${isDark ? 'text-[#DCEBFF]' : 'text-slate-700'}`}>
+        <p className="text-xs leading-relaxed text-ink-secondary max-w-prose">
           Current Pack: <strong>{appData.configMeta.schoolName}</strong> —{' '}
           <strong>{appData.configMeta.termName}</strong> ({appData.exams.length} exam papers,{' '}
           {appData.scripts.length} script templates).
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge-subtle pt-1">
           {/* Option 1: Hosted School Web Server */}
-          <div
-            className={`rounded-xl border p-3.5 space-y-2 ${
-              isDark ? 'bg-[#00122A]/85 border-[#1D5396]' : 'bg-white border-[#C5D5E8]'
-            }`}
-          >
-            <div className={`text-xs font-bold ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`}>
+          <div className="space-y-2 pb-4 md:pb-0 md:pr-5">
+            <h3 className="text-xs font-bold text-brand-text">
               Option 1 — School Intranet / Web Hosting (Recommended)
-            </div>
-            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-              Edit the timetable in the <strong>Exams &amp; CSV</strong> tab, click below to download{' '}
-              <code className="font-mono">exam-config.json</code>, and replace that single file next to{' '}
-              <code className="font-mono">index.html</code> on the school web server. All exam-room laptops auto-detect updates on next open (and stay cached offline).
+            </h3>
+            <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
+              Edit the timetable in the <strong>Timetable &amp; Exams</strong> tab, click below to
+              download <code className="font-mono">exam-config.json</code>, and replace that single
+              file next to <code className="font-mono">index.html</code> on the school web server.
+              All exam-room laptops auto-detect updates on next open (and stay cached offline).
             </p>
             <button
               type="button"
               onClick={handleExportPublishedJson}
               data-testid="export-backup-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export exam-config.json
             </button>
           </div>
 
           {/* Option 2: Zero-Server Offline HTML */}
-          <div
-            className={`rounded-xl border p-3.5 space-y-2 ${
-              isDark ? 'bg-[#00122A]/85 border-[#1D5396]' : 'bg-white border-[#C5D5E8]'
-            }`}
-          >
-            <div className={`text-xs font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+          <div className="space-y-2 pt-4 md:pt-0 md:pl-5">
+            <h3 className="text-xs font-bold text-success-text">
               Option 2 — Pre-Configured Standalone Offline HTML (USB)
-            </div>
-            <p className={`text-[11px] leading-relaxed ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-              Packages the entire app + your latest edited timetable &amp; scripts into a single self-contained{' '}
-              <code className="font-mono">.html</code> file. Copy onto USB sticks and double-click on any offline room laptop — no manual import needed.
+            </h3>
+            <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
+              Packages the entire app + your latest edited timetable &amp; scripts into a single
+              self-contained <code className="font-mono">.html</code> file. Copy onto USB sticks and
+              double-click on any offline room laptop — no manual import needed.
             </p>
             <button
               type="button"
               onClick={handleExportPreconfiguredHtml}
               data-testid="export-offline-html-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-success px-3.5 py-2 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
             >
-              <FileCode2 className="h-3.5 w-3.5" />
+              <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
               Download Pre-Configured Offline HTML
             </button>
           </div>
         </div>
 
         {/* Import / Restore */}
-        <div className="flex flex-wrap items-center gap-2.5 pt-1 border-t border-current/10">
+        <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-edge-subtle">
           <input
             ref={fileInputRef}
             type="file"
             accept=".json,application/json"
             onChange={(e) => void handleImportFile(e)}
             className="hidden"
+            aria-label="Import exam configuration JSON file"
           />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             data-testid="import-backup-btn"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer ${
-              isDark
-                ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
-                : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
-            }`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-4 py-2 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Import exam-config.json / Backup
           </button>
 
           <button
             type="button"
             onClick={onRequestFactoryReset}
-            className={`ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
-              isDark
-                ? 'text-[#FF7A82] hover:bg-[#D7000F]/20'
-                : 'text-[#D7000F] hover:bg-[#FDF0F1]'
-            }`}
+            className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
           >
             Restore Built-In WYHK 2026–27 Defaults
           </button>
         </div>
 
         {backupMessage && (
-          <p className="text-xs font-semibold text-emerald-400" data-testid="backup-status-msg">
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs font-semibold text-success-text max-w-prose"
+            data-testid="backup-status-msg"
+          >
             {backupMessage}
           </p>
         )}
-        {backupError && <p className="text-xs font-semibold text-[#FF7A82]">{backupError}</p>}
+        {backupError && (
+          <p role="alert" className="text-xs font-semibold text-danger-text max-w-prose">
+            {backupError}
+          </p>
+        )}
       </div>
 
       {/* Rehearsal & Fast-Forward Testing */}
       <div className={cardCls}>
         <div className="flex items-center gap-2">
-          <FastForward className="h-4 w-4 text-[#EFBD2D]" />
-          <h3 className="text-sm font-bold uppercase tracking-wider">
+          <FastForward className="h-4 w-4 text-gold-text shrink-0" aria-hidden="true" />
+          <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
             Exam Rehearsal / Fast-Forward Simulator
-          </h3>
+          </h2>
         </div>
-        <p className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-          Test an entire exam schedule, phase transition, and voice cue sequence in seconds before exam day. Remember to return to <strong>1x (Real Time)</strong> before a real examination.
+        <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
+          Test an entire exam schedule, phase transition, and voice cue sequence in seconds before
+          exam day. Remember to return to <strong>1x (Real Time)</strong> before a real examination.
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold mr-1">Simulation Speed:</span>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Simulation speed">
+          <span className="text-xs font-semibold text-ink-secondary mr-1">Simulation Speed:</span>
           {[1, 10, 60].map((speed) => (
             <button
               key={speed}
               type="button"
+              aria-pressed={speedMultiplier === speed}
               onClick={() => {
                 if (speed === 1) {
                   onResetClockToRealTime();
@@ -263,14 +255,12 @@ export function RehearsalBackupTab({
                 }
               }}
               data-testid={`speed-${speed}x-btn`}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex min-h-9 items-center rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                 speedMultiplier === speed
                   ? speed > 1
-                    ? 'bg-[#EFBD2D] text-[#001836]'
-                    : 'bg-emerald-700 text-white'
-                  : isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
-                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
+                    ? 'bg-gold-btn text-gold-btn-text'
+                    : 'bg-success text-success-on'
+                  : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
               }`}
             >
               {speed === 1 ? '1x (Real Time)' : `${speed}x Fast-Forward`}
@@ -284,9 +274,9 @@ export function RehearsalBackupTab({
             disabled={!nextPendingCue}
             onClick={onJumpToNextCue}
             data-testid="jump-next-cue-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C59436] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#AE7E24] disabled:opacity-40 cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold-btn px-3.5 py-2 text-xs font-bold text-gold-btn-text hover:bg-gold-btn-hover disabled:opacity-40 cursor-pointer"
           >
-            <SkipForward className="h-3.5 w-3.5" />
+            <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             {nextPendingCue
               ? `Jump 2s Before ${nextPendingCue.cue.triggerTag}`
               : 'Jump to Next Timed Cue (Start Timer First)'}
@@ -297,22 +287,18 @@ export function RehearsalBackupTab({
             disabled={!canTestNextAnnouncement}
             onClick={onTestNextAnnouncement}
             data-testid="test-next-announcement-btn"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] hover:bg-[#0058B8] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-40 cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs font-bold text-brand-on disabled:opacity-40 cursor-pointer"
           >
-            <Volume2 className="h-3.5 w-3.5" />
+            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             Test Next Announcement
           </button>
 
           <button
             type="button"
             onClick={onResetClockToRealTime}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer ${
-              isDark
-                ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
-                : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
-            }`}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Sync Real Clock (1x)
           </button>
         </div>
@@ -321,14 +307,22 @@ export function RehearsalBackupTab({
       {/* Display & Invigilator Preferences */}
       <div className={cardCls}>
         <div className="flex items-center gap-2">
-          <Sliders className={`h-4 w-4 ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`} />
-          <h3 className="text-sm font-bold uppercase tracking-wider">Display &amp; Invigilator Preferences</h3>
+          <Sliders className="h-4 w-4 text-brand-text shrink-0" aria-hidden="true" />
+          <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+            Display &amp; Invigilator Preferences
+          </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold mb-1 opacity-80">Theme Mode</label>
+            <label
+              htmlFor={`${idPrefix}-pref-theme`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              Theme Mode
+            </label>
             <select
+              id={`${idPrefix}-pref-theme`}
               value={appData.preferences.theme}
               onChange={(e) =>
                 onUpdatePreferences({
@@ -344,8 +338,14 @@ export function RehearsalBackupTab({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1 opacity-80">Clock Format (WYHK Style Guide §6.1)</label>
+            <label
+              htmlFor={`${idPrefix}-pref-clock`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              Clock Format (WYHK Style Guide §6.1)
+            </label>
             <select
+              id={`${idPrefix}-pref-clock`}
               value={appData.preferences.clockFormat}
               onChange={(e) =>
                 onUpdatePreferences({
@@ -361,8 +361,12 @@ export function RehearsalBackupTab({
           </div>
 
           <div className="sm:col-span-2">
-            <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer">
+            <label
+              htmlFor={`${idPrefix}-pref-captions`}
+              className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer max-w-prose"
+            >
               <input
+                id={`${idPrefix}-pref-captions`}
                 type="checkbox"
                 data-testid="toggle-announcement-captions"
                 checked={appData.preferences.showAnnouncementCaptions}
@@ -372,20 +376,27 @@ export function RehearsalBackupTab({
                     showAnnouncementCaptions: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 accent-[#004898]"
+                className="mt-1 h-4 w-4 shrink-0"
               />
               <span>
-                <strong className="block">Show Announcement Script on Screen While Speaking</strong>
-                <span className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-                  Off by default to keep the exam timer clean. Turn on to display live spoken announcement captions on the display and student projector.
+                <strong className="block text-ink">
+                  Show Announcement Script on Screen While Speaking
+                </strong>
+                <span className="text-xs leading-relaxed text-ink-muted">
+                  Off by default to keep the exam timer clean. Turn on to display live spoken
+                  announcement captions on the display and student projector.
                 </span>
               </span>
             </label>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer">
+            <label
+              htmlFor={`${idPrefix}-pref-reminders`}
+              className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer max-w-prose"
+            >
               <input
+                id={`${idPrefix}-pref-reminders`}
                 type="checkbox"
                 data-testid="toggle-invigilator-reminders"
                 checked={appData.preferences.showInvigilatorReminders}
@@ -395,22 +406,30 @@ export function RehearsalBackupTab({
                     showInvigilatorReminders: e.target.checked,
                   })
                 }
-                className="mt-0.5 h-4 w-4 accent-[#004898]"
+                className="mt-1 h-4 w-4 shrink-0"
               />
               <span>
-                <strong className="block">Show Invigilator-Only Notes in Cue Panel</strong>
-                <span className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-                  Off by default. Turn on to show invigilator-only handbook reminders and emergency contact in the Cue Panel; strictly hidden in Full-Screen Projector Mode and the Pop-Out Student Display window.
+                <strong className="block text-ink">
+                  Show Invigilator-Only Notes on Console
+                </strong>
+                <span className="text-xs leading-relaxed text-ink-muted">
+                  Off by default. Turn on to show invigilator-only handbook reminders and emergency
+                  contact below the console controls; strictly hidden in Full-Screen Projector Mode
+                  and the Pop-Out Student Display window.
                 </span>
               </span>
             </label>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold mb-1 opacity-80">
+            <label
+              htmlFor={`${idPrefix}-pref-emergency`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
               Emergency Contact (Invigilator-Only)
             </label>
             <input
+              id={`${idPrefix}-pref-emergency`}
               type="text"
               value={appData.preferences.emergencyContact}
               onChange={(e) =>
@@ -426,4 +445,4 @@ export function RehearsalBackupTab({
       </div>
     </div>
   );
-}
+});

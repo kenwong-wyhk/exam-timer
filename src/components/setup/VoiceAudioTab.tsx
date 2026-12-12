@@ -1,4 +1,13 @@
-import { AlertTriangle, Bell, Info, RotateCcw, ShieldCheck, Volume2, VolumeX } from 'lucide-react';
+import { memo, useId, useMemo } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Info,
+  RotateCcw,
+  ShieldCheck,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type { ChimeStyle, ResolvedLanguage, VoiceSettings } from '../../types';
 import { groupVoicesByLanguage, hasVoiceForLanguage } from '../../lib/speechEngine';
 
@@ -12,17 +21,18 @@ interface VoiceAudioTabProps {
   onTestActiveExamVoice: () => void;
 }
 
-export function VoiceAudioTab({
+export const VoiceAudioTab = memo(function VoiceAudioTab({
   voiceSettings,
   voices,
   isSpeechSupported,
-  theme,
   onUpdateVoiceSettings,
   onTestLanguageVoice,
   onTestActiveExamVoice,
 }: VoiceAudioTabProps) {
-  const isDark = theme === 'dark';
-  const voiceGroups = groupVoicesByLanguage(voices);
+  const idPrefix = useId();
+  const voiceGroups = useMemo(() => groupVoicesByLanguage(voices), [voices]);
+  const offlineCount = useMemo(() => voices.filter((v) => v.localService).length, [voices]);
+  const onlineCount = voices.length - offlineCount;
 
   const hasNonDefaultDelivery =
     Math.abs(voiceSettings.rate - 1.0) > 0.001 ||
@@ -30,17 +40,13 @@ export function VoiceAudioTab({
     Math.abs(voiceSettings.volume - 1.0) > 0.001 ||
     Math.abs(voiceSettings.chimeVolume - 0.7) > 0.001;
 
-  const selectCls = `w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#004898] ${
-    isDark
-      ? 'bg-[#001028] border-[#1D5396] text-white'
-      : 'bg-white border-[#B8CDE6] text-black'
-  }`;
+  const selectCls =
+    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink transition';
 
-  const cardCls = `rounded-2xl border p-4 space-y-4 ${
-    isDark ? 'bg-[#001F47]/90 border-[#1A4E8C]' : 'bg-[#F5F8FC] border-[#C5D5E8]'
-  }`;
+  const cardCls = 'rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-4';
 
   const renderVoiceDropdown = (
+    fieldId: string,
     label: string,
     value: string,
     onChange: (uri: string) => void,
@@ -50,28 +56,18 @@ export function VoiceAudioTab({
     return (
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold opacity-85">{label}</label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor={fieldId} className="text-xs font-semibold text-ink-secondary">
+              {label}
+            </label>
             {availability && !availability.hasAny && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  isDark
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
-                    : 'bg-amber-100 text-amber-900 border border-amber-400'
-                }`}
-              >
-                <AlertTriangle className="h-2.5 w-2.5" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Voice Pack Missing
               </span>
             )}
             {availability && availability.hasAny && !availability.hasLocal && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  isDark
-                    ? 'bg-[#004898]/50 text-[#CFE4FF] border border-[#3B82D6]/50'
-                    : 'bg-[#EBF2FA] text-[#004898] border border-[#004898]/40'
-                }`}
-              >
+              <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2 py-0.5 text-[11px] font-bold text-status-info-text">
                 Online Only
               </span>
             )}
@@ -80,18 +76,20 @@ export function VoiceAudioTab({
             <button
               type="button"
               onClick={() => onTestLanguageVoice(testLang)}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                isDark
-                  ? 'bg-[#00285C] text-[#CFE4FF] hover:bg-[#004898] border border-[#2868B5]'
-                  : 'bg-[#EBF2FA] text-[#004898] hover:bg-[#D8E7F7] border border-[#B8CDE6]'
-              }`}
+              aria-label={`Test ${label}`}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
             >
-              <Volume2 className="h-3 w-3" />
+              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               Test
             </button>
           )}
         </div>
-        <select value={value} onChange={(e) => onChange(e.target.value)} className={selectCls}>
+        <select
+          id={fieldId}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className={selectCls}
+        >
           <option value="">Auto-detect best available browser/OS voice</option>
           {voiceGroups.map((group) => (
             <optgroup key={group.groupLabel} label={group.groupLabel}>
@@ -113,23 +111,22 @@ export function VoiceAudioTab({
       <div
         className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs ${
           isSpeechSupported
-            ? isDark
-              ? 'bg-[#00285C]/55 border-[#2868B5]/60 text-[#DCEBFF]'
-              : 'bg-[#EBF2FA] border-[#B8CDE6] text-[#00326E]'
-            : isDark
-              ? 'bg-rose-950/40 border-[#FF5A65]/50 text-rose-200'
-              : 'bg-rose-50 border-[#D7000F]/50 text-rose-900'
+            ? 'border-status-info-border bg-status-info-bg text-status-info-text'
+            : 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
         }`}
       >
-        <Info className="h-4 w-4 shrink-0 mt-0.5" />
-        <div className="space-y-1">
+        <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="space-y-1 max-w-prose">
           <p className="font-bold">
             {isSpeechSupported
-              ? `${voices.length} speech voice${voices.length === 1 ? '' : 's'} detected (${voices.filter((v) => v.localService).length} offline local OS, ${voices.filter((v) => !v.localService).length} online).`
+              ? `${voices.length} speech voice${voices.length === 1 ? '' : 's'} detected (${offlineCount} offline local OS, ${onlineCount} online).`
               : 'Web Speech API is not supported in this browser.'}
           </p>
-          <p className="opacity-85">
-            Cantonese (zh-HK) is used for Chinese exams by default; Putonghua (zh-CN) is only used for Putonghua exams/tests. If a Cantonese or Putonghua voice pack is marked missing, install Chinese (Hong Kong / PRC) speech packs in Windows Settings → Time &amp; Language → Speech.
+          <p className="leading-relaxed">
+            Cantonese (zh-HK) is used for Chinese exams by default; Putonghua (zh-CN) is only used
+            for Putonghua exams/tests. If a Cantonese or Putonghua voice pack is marked missing,
+            install Chinese (Hong Kong / PRC) speech packs in Windows Settings → Time &amp; Language
+            → Speech.
           </p>
         </div>
       </div>
@@ -137,8 +134,12 @@ export function VoiceAudioTab({
       {/* Offline Safety & Quick Silent Toggle */}
       <div className={cardCls}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer">
+          <label
+            htmlFor={`${idPrefix}-prefer-offline`}
+            className="inline-flex items-start gap-2.5 text-xs sm:text-sm cursor-pointer max-w-prose"
+          >
             <input
+              id={`${idPrefix}-prefer-offline`}
               type="checkbox"
               checked={voiceSettings.preferOfflineVoices !== false}
               onChange={(e) =>
@@ -147,40 +148,41 @@ export function VoiceAudioTab({
                   preferOfflineVoices: e.target.checked,
                 })
               }
-              className="mt-0.5 h-4 w-4 accent-emerald-500"
+              className="mt-1 h-4 w-4 shrink-0"
             />
             <span>
-              <strong className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <strong className="inline-flex items-center gap-1.5 text-ink">
+                <ShieldCheck className="h-4 w-4 text-success-text shrink-0" aria-hidden="true" />
                 Prefer Offline Local OS Voices (Recommended for Exam Halls)
               </strong>
-              <span className={`block text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-                Prioritizes locally installed Windows/macOS voices over cloud voices that can fail or hang on flaky hall Wi-Fi. Cloud voices also automatically fall back to local OS voices if an error occurs.
+              <span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">
+                Prioritizes locally installed Windows/macOS voices over cloud voices that can fail
+                or hang on flaky hall Wi-Fi. Cloud voices also automatically fall back to local OS
+                voices if an error occurs.
               </span>
             </span>
           </label>
 
           <button
             type="button"
+            aria-pressed={voiceSettings.muted}
             onClick={() =>
               onUpdateVoiceSettings({ ...voiceSettings, muted: !voiceSettings.muted })
             }
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer ${
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer ${
               voiceSettings.muted
-                ? 'bg-[#D7000F] text-white'
-                : isDark
-                  ? 'bg-[#002D63] text-white border border-[#2868B5]'
-                  : 'bg-white text-[#004898] border border-[#B8CDE6]'
+                ? 'bg-danger text-danger-on hover:bg-danger-hover'
+                : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
             }`}
           >
             {voiceSettings.muted ? (
               <>
-                <VolumeX className="h-4 w-4" />
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
                 Silent Mode: ON (Audio Muted)
               </>
             ) : (
               <>
-                <Volume2 className="h-4 w-4" />
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
                 Audio Active
               </>
             )}
@@ -190,9 +192,12 @@ export function VoiceAudioTab({
 
       {/* Per-Language Voice Selectors */}
       <div className={cardCls}>
-        <h3 className="text-sm font-bold uppercase tracking-wider">Voice Selection by Language</h3>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+          Voice Selection by Language
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {renderVoiceDropdown(
+            `${idPrefix}-voice-en`,
             'English Voice (en)',
             voiceSettings.voiceByLanguage.en,
             (uri) =>
@@ -204,6 +209,7 @@ export function VoiceAudioTab({
           )}
 
           {renderVoiceDropdown(
+            `${idPrefix}-voice-zh-hk`,
             'Cantonese Voice (zh-HK — Default Chinese)',
             voiceSettings.voiceByLanguage['zh-HK'],
             (uri) =>
@@ -215,6 +221,7 @@ export function VoiceAudioTab({
           )}
 
           {renderVoiceDropdown(
+            `${idPrefix}-voice-zh-cn`,
             'Putonghua Voice (zh-CN — Putonghua Exams Only)',
             voiceSettings.voiceByLanguage['zh-CN'],
             (uri) =>
@@ -226,6 +233,7 @@ export function VoiceAudioTab({
           )}
 
           {renderVoiceDropdown(
+            `${idPrefix}-voice-fallback`,
             'Global Fallback Voice',
             voiceSettings.defaultVoiceURI,
             (uri) =>
@@ -240,7 +248,9 @@ export function VoiceAudioTab({
       {/* Speech Rate, Pitch, Volume */}
       <div className={cardCls}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold uppercase tracking-wider">Speech Delivery &amp; Chime</h3>
+          <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+            Speech Delivery &amp; Chime
+          </h2>
           <div className="flex flex-wrap items-center gap-2">
             {hasNonDefaultDelivery && (
               <button
@@ -255,13 +265,9 @@ export function VoiceAudioTab({
                     chimeVolume: 0.7,
                   })
                 }
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold border transition cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#FCE28A] border-[#2868B5]'
-                    : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border-[#B8CDE6]'
-                }`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-bold text-gold-text hover:bg-secondary-btn-hover transition cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset Defaults
               </button>
             )}
@@ -269,9 +275,9 @@ export function VoiceAudioTab({
               type="button"
               onClick={onTestActiveExamVoice}
               data-testid="test-audio-btn"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#004898] px-4 py-2 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
             >
-              <Volume2 className="h-4 w-4" />
+              <Volume2 className="h-4 w-4" aria-hidden="true" />
               Test Audio (Active Exam)
             </button>
           </div>
@@ -279,22 +285,26 @@ export function VoiceAudioTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <div className="flex justify-between text-xs font-semibold mb-1">
-              <span>Speech Rate</span>
-              <span className="tabular-nums">{voiceSettings.rate.toFixed(2)}x</span>
+            <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <label htmlFor={`${idPrefix}-rate`} className="text-ink-secondary">
+                Speech Rate
+              </label>
+              <span className="tabular-nums text-ink">{voiceSettings.rate.toFixed(2)}x</span>
             </div>
             <input
+              id={`${idPrefix}-rate`}
               type="range"
               min={0.7}
               max={1.3}
               step={0.05}
               value={voiceSettings.rate}
+              aria-valuetext={`${voiceSettings.rate.toFixed(2)}x`}
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, rate: Number(e.target.value) })
               }
-              className="w-full accent-[#004898]"
+              className="w-full min-h-6 cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] opacity-60">
+            <div className="flex justify-between text-[11px] text-ink-muted">
               <span>0.7x Slower</span>
               <span>1.0x (Default)</span>
               <span>1.3x Faster</span>
@@ -302,60 +312,80 @@ export function VoiceAudioTab({
           </div>
 
           <div>
-            <div className="flex justify-between text-xs font-semibold mb-1">
-              <span>Pitch</span>
-              <span className="tabular-nums">{voiceSettings.pitch.toFixed(2)}</span>
+            <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <label htmlFor={`${idPrefix}-pitch`} className="text-ink-secondary">
+                Pitch
+              </label>
+              <span className="tabular-nums text-ink">{voiceSettings.pitch.toFixed(2)}</span>
             </div>
             <input
+              id={`${idPrefix}-pitch`}
               type="range"
               min={0.5}
               max={1.5}
               step={0.05}
               value={voiceSettings.pitch}
+              aria-valuetext={voiceSettings.pitch.toFixed(2)}
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, pitch: Number(e.target.value) })
               }
-              className="w-full accent-[#004898]"
+              className="w-full min-h-6 cursor-pointer"
             />
           </div>
 
           <div>
-            <div className="flex justify-between text-xs font-semibold mb-1">
-              <span>Voice Volume</span>
-              <span className="tabular-nums">{Math.round(voiceSettings.volume * 100)}%</span>
+            <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <label htmlFor={`${idPrefix}-volume`} className="text-ink-secondary">
+                Voice Volume
+              </label>
+              <span className="tabular-nums text-ink">
+                {Math.round(voiceSettings.volume * 100)}%
+              </span>
             </div>
             <input
+              id={`${idPrefix}-volume`}
               type="range"
               min={0}
               max={1}
               step={0.05}
               value={voiceSettings.volume}
+              aria-valuetext={`${Math.round(voiceSettings.volume * 100)} percent`}
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, volume: Number(e.target.value) })
               }
-              className="w-full accent-[#004898]"
+              className="w-full min-h-6 cursor-pointer"
             />
           </div>
         </div>
 
         {/* Web Audio Chime Controls */}
-        <div className="border-t border-current/10 pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-          <label className="inline-flex items-center gap-2.5 text-sm font-semibold cursor-pointer">
+        <div className="border-t border-edge-subtle pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+          <label
+            htmlFor={`${idPrefix}-chime-enabled`}
+            className="inline-flex min-h-9 items-center gap-2.5 text-sm font-semibold text-ink cursor-pointer"
+          >
             <input
+              id={`${idPrefix}-chime-enabled`}
               type="checkbox"
               checked={voiceSettings.chimeEnabled}
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, chimeEnabled: e.target.checked })
               }
-              className="h-4 w-4 accent-[#004898]"
+              className="h-4 w-4"
             />
-            <Bell className={`h-4 w-4 ${isDark ? 'text-[#7BB4F8]' : 'text-[#004898]'}`} />
+            <Bell className="h-4 w-4 text-brand-text" aria-hidden="true" />
             Pre-Announcement Chime
           </label>
 
           <div>
-            <label className="block text-xs font-semibold mb-1 opacity-80">Chime Tone</label>
+            <label
+              htmlFor={`${idPrefix}-chime-style`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              Chime Tone
+            </label>
             <select
+              id={`${idPrefix}-chime-style`}
               disabled={!voiceSettings.chimeEnabled}
               value={voiceSettings.chimeStyle}
               onChange={(e) =>
@@ -364,7 +394,7 @@ export function VoiceAudioTab({
                   chimeStyle: e.target.value as ChimeStyle,
                 })
               }
-              className={`${selectCls} disabled:opacity-40`}
+              className={`${selectCls} disabled:opacity-45`}
             >
               <option value="two-tone">Two-Tone Exam Hall Chime</option>
               <option value="gentle-bell">Gentle Single Bell</option>
@@ -373,26 +403,31 @@ export function VoiceAudioTab({
           </div>
 
           <div>
-            <div className="flex justify-between text-xs font-semibold mb-1">
-              <span>Chime Volume</span>
-              <span className="tabular-nums">{Math.round(voiceSettings.chimeVolume * 100)}%</span>
+            <div className="flex justify-between text-xs font-semibold mb-1.5">
+              <label htmlFor={`${idPrefix}-chime-volume`} className="text-ink-secondary">
+                Chime Volume
+              </label>
+              <span className="tabular-nums text-ink">
+                {Math.round(voiceSettings.chimeVolume * 100)}%
+              </span>
             </div>
             <input
+              id={`${idPrefix}-chime-volume`}
               type="range"
               min={0.1}
               max={1}
               step={0.05}
               disabled={!voiceSettings.chimeEnabled}
               value={voiceSettings.chimeVolume}
+              aria-valuetext={`${Math.round(voiceSettings.chimeVolume * 100)} percent`}
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, chimeVolume: Number(e.target.value) })
               }
-              className="w-full accent-[#004898] disabled:opacity-40"
+              className="w-full min-h-6 cursor-pointer disabled:opacity-45"
             />
           </div>
         </div>
       </div>
     </div>
   );
-}
-
+});

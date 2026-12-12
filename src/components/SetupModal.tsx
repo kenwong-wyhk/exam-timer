@@ -1,11 +1,5 @@
-import { useState } from 'react';
-import {
-  BookOpen,
-  FileText,
-  Sliders,
-  Volume2,
-  X,
-} from 'lucide-react';
+import { memo, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { BookOpen, FileText, Sliders, Volume2, X } from 'lucide-react';
 import type {
   AppPreferences,
   ConfigMetadata,
@@ -16,6 +10,7 @@ import type {
   ScriptConfig,
   VoiceSettings,
 } from '../types';
+import { useModalDialog } from '../hooks/useModalDialog';
 import { ExamsManagerTab } from './setup/ExamsManagerTab';
 import { ScriptsManagerTab } from './setup/ScriptsManagerTab';
 import { VoiceAudioTab } from './setup/VoiceAudioTab';
@@ -56,7 +51,9 @@ interface SetupModalProps {
   onRequestFactoryReset: () => void;
 }
 
-export function SetupModal({
+const TAB_ORDER: SetupTabId[] = ['exams', 'scripts', 'voice', 'rehearsal'];
+
+export const SetupModal = memo(function SetupModal({
   isOpen,
   initialTab,
   activeExamType = null,
@@ -90,15 +87,26 @@ export function SetupModal({
 }: SetupModalProps) {
   const [activeTab, setActiveTab] = useState<SetupTabId>(initialTab);
   const [lastInitialTab, setLastInitialTab] = useState<SetupTabId>(initialTab);
+  const tabRefs = useRef<Record<SetupTabId, HTMLButtonElement | null>>({
+    exams: null,
+    scripts: null,
+    voice: null,
+    rehearsal: null,
+  });
 
   if (initialTab !== lastInitialTab) {
     setLastInitialTab(initialTab);
     setActiveTab(initialTab);
   }
 
-  if (!isOpen) return null;
-
-  const isDark = appData.preferences.theme === 'dark';
+  const titleId = useId();
+  const tabIdPrefix = useId();
+  const dialogRef = useModalDialog({
+    isOpen,
+    onClose,
+    allowBackdropDismiss: true,
+    allowEscape: true,
+  });
 
   const tabs: Array<{ id: SetupTabId; label: string; icon: typeof BookOpen }> = [
     { id: 'exams', label: `Timetable & Exams (${appData.exams.length})`, icon: BookOpen },
@@ -107,144 +115,159 @@ export function SetupModal({
     { id: 'rehearsal', label: 'Publish, Rehearsal & Backup', icon: Sliders },
   ];
 
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % TAB_ORDER.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TAB_ORDER.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextId = TAB_ORDER[nextIdx];
+      setActiveTab(nextId);
+      tabRefs.current[nextId]?.focus();
+    }
+  };
+
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-2 sm:p-5 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Exam Timer Setup"
+    <dialog
+      ref={dialogRef}
+      data-theme={appData.preferences.theme}
+      aria-labelledby={titleId}
+      className="wyhk-modal w-[calc(100vw-1.5rem)] max-w-6xl"
+      {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div
-        className={`flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${
-          isDark
-            ? 'bg-[#001736] border-[#2868B5] text-white'
-            : 'bg-white border-[#B8CDE6] text-black'
-        }`}
-      >
-        {/* Modal Header — WYHK Royal Blue / White with Crimson Accent */}
-        <div
-          className={`flex items-center justify-between border-b-2 border-[#D7000F] px-5 py-3.5 ${
-            isDark ? 'bg-[#004898] text-white' : 'bg-[#F5F8FC] text-[#004898]'
-          }`}
-        >
-          <div>
-            <h2 className="text-lg font-bold">Exam Timetable &amp; Settings Manager</h2>
-            <p className={`text-xs ${isDark ? 'text-[#DCEBFF]' : 'text-slate-600'}`}>
-              {appData.configMeta.schoolName} • {appData.configMeta.termName}
-            </p>
+      {isOpen && (
+        <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-edge-strong bg-surface text-ink shadow-2xl">
+          {/* Modal Header — WYHK Royal Blue / White with Crimson Accent */}
+          <div className="flex items-center justify-between gap-3 border-b-2 border-wyhk-red bg-header px-5 py-3.5 text-header-text">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-lg font-bold leading-snug">
+                Exam Timetable &amp; Settings Manager
+              </h2>
+              <p className="text-xs opacity-90 truncate">
+                {appData.configMeta.schoolName} • {appData.configMeta.termName}
+              </p>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={onClose}
+              data-testid="close-setup-modal-btn"
+              aria-label="Close settings"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-header-btn-border bg-header-btn text-header-btn-text transition hover:bg-header-btn-hover cursor-pointer"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            data-testid="close-setup-modal-btn"
-            className={`rounded-xl p-2 cursor-pointer ${
-              isDark ? 'hover:bg-white/15 text-white' : 'hover:bg-[#E1ECF8] text-[#004898]'
-            }`}
+
+          {/* WAI-ARIA Tablist */}
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            className="flex flex-wrap gap-1.5 border-b border-edge-subtle bg-canvas px-4 py-2.5 sm:px-5"
           >
-            <X className="h-5 w-5" />
-          </button>
+            {tabs.map((tab, idx) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(node) => {
+                    tabRefs.current[tab.id] = node;
+                  }}
+                  id={`${tabIdPrefix}-tab-${tab.id}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  aria-controls={`${tabIdPrefix}-panel-${tab.id}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  data-testid={`setup-tab-${tab.id}`}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                    active
+                      ? 'bg-brand text-brand-on shadow-xs'
+                      : 'text-brand-text hover:bg-surface-hover'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Tabpanel Body */}
+          <div
+            id={`${tabIdPrefix}-panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`${tabIdPrefix}-tab-${activeTab}`}
+            className="flex-1 overflow-y-auto p-4 sm:p-5"
+          >
+            {activeTab === 'exams' && (
+              <ExamsManagerTab
+                configMeta={appData.configMeta}
+                exams={appData.exams}
+                scripts={appData.scripts}
+                selectedExamId={appData.selectedExamId}
+                voices={voices}
+                theme={appData.preferences.theme}
+                clockFormat={appData.preferences.clockFormat}
+                onUpdateConfigMeta={onUpdateConfigMeta}
+                onSaveExam={onSaveExam}
+                onBulkUpdateExams={onBulkUpdateExams}
+                onDeleteExam={onDeleteExam}
+                onDeleteExams={onDeleteExams}
+                onSelectExam={onSelectExam}
+                onBulkImportExams={onBulkImportExams}
+              />
+            )}
+
+            {activeTab === 'scripts' && (
+              <ScriptsManagerTab
+                scripts={appData.scripts}
+                initialExamType={activeExamType}
+                voices={voices}
+                theme={appData.preferences.theme}
+                onUpdateScript={onUpdateScript}
+                onAddScript={onAddScript}
+                onDeleteScript={onDeleteScript}
+              />
+            )}
+
+            {activeTab === 'voice' && (
+              <VoiceAudioTab
+                voiceSettings={appData.voiceSettings}
+                voices={voices}
+                isSpeechSupported={isSpeechSupported}
+                theme={appData.preferences.theme}
+                onUpdateVoiceSettings={onUpdateVoiceSettings}
+                onTestLanguageVoice={onTestLanguageVoice}
+                onTestActiveExamVoice={onTestActiveExamVoice}
+              />
+            )}
+
+            {activeTab === 'rehearsal' && (
+              <RehearsalBackupTab
+                appData={appData}
+                speedMultiplier={speedMultiplier}
+                nextPendingCue={nextPendingCue}
+                canTestNextAnnouncement={canTestNextAnnouncement}
+                theme={appData.preferences.theme}
+                onSetSpeedMultiplier={onSetSpeedMultiplier}
+                onJumpToNextCue={onJumpToNextCue}
+                onTestNextAnnouncement={onTestNextAnnouncement}
+                onResetClockToRealTime={onResetClockToRealTime}
+                onUpdatePreferences={onUpdatePreferences}
+                onImportBackup={onImportBackup}
+                onRequestFactoryReset={onRequestFactoryReset}
+              />
+            )}
+          </div>
         </div>
-
-        {/* Tabs */}
-        <div
-          className={`flex flex-wrap gap-1.5 border-b px-5 py-2.5 ${
-            isDark
-              ? 'bg-[#00122A] border-[#1A4E8C]'
-              : 'bg-[#F4F7FB] border-[#D3E0EE]'
-          }`}
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                data-testid={`setup-tab-${tab.id}`}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                  active
-                    ? 'bg-[#004898] text-white shadow-xs'
-                    : isDark
-                      ? 'text-[#B8D4F6] hover:bg-[#00285C]'
-                      : 'text-[#004898] hover:bg-[#E1ECF8]'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-          {activeTab === 'exams' && (
-            <ExamsManagerTab
-              configMeta={appData.configMeta}
-              exams={appData.exams}
-              scripts={appData.scripts}
-              selectedExamId={appData.selectedExamId}
-              voices={voices}
-              theme={appData.preferences.theme}
-              clockFormat={appData.preferences.clockFormat}
-              onUpdateConfigMeta={onUpdateConfigMeta}
-              onSaveExam={onSaveExam}
-              onBulkUpdateExams={onBulkUpdateExams}
-              onDeleteExam={onDeleteExam}
-              onDeleteExams={onDeleteExams}
-              onSelectExam={(id) => {
-                onSelectExam(id);
-              }}
-              onBulkImportExams={onBulkImportExams}
-            />
-          )}
-
-          {activeTab === 'scripts' && (
-            <ScriptsManagerTab
-              scripts={appData.scripts}
-              initialExamType={activeExamType}
-              voices={voices}
-              theme={appData.preferences.theme}
-              onUpdateScript={onUpdateScript}
-              onAddScript={onAddScript}
-              onDeleteScript={onDeleteScript}
-            />
-          )}
-
-          {activeTab === 'voice' && (
-            <VoiceAudioTab
-              voiceSettings={appData.voiceSettings}
-              voices={voices}
-              isSpeechSupported={isSpeechSupported}
-              theme={appData.preferences.theme}
-              onUpdateVoiceSettings={onUpdateVoiceSettings}
-              onTestLanguageVoice={onTestLanguageVoice}
-              onTestActiveExamVoice={onTestActiveExamVoice}
-            />
-          )}
-
-          {activeTab === 'rehearsal' && (
-            <RehearsalBackupTab
-              appData={appData}
-              speedMultiplier={speedMultiplier}
-              nextPendingCue={nextPendingCue}
-              canTestNextAnnouncement={canTestNextAnnouncement}
-              theme={appData.preferences.theme}
-              onSetSpeedMultiplier={onSetSpeedMultiplier}
-              onJumpToNextCue={onJumpToNextCue}
-              onTestNextAnnouncement={onTestNextAnnouncement}
-              onResetClockToRealTime={onResetClockToRealTime}
-              onUpdatePreferences={onUpdatePreferences}
-              onImportBackup={onImportBackup}
-              onRequestFactoryReset={onRequestFactoryReset}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
-}
+});

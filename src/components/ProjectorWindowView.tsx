@@ -7,6 +7,8 @@ import { createIdleSession } from '../lib/timerEngine';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { ExamDisplayStage } from './ExamDisplayStage';
 
+const EMPTY_IDLE_SESSION = createIdleSession(null);
+
 /**
  * Pure student-facing Projector Display Window opened via "#projector".
  * Styled to Wah Yan College, Hong Kong Visual Identity with ZERO invigilator controls or notes.
@@ -18,8 +20,18 @@ export function ProjectorWindowView() {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [controlsVisible, setControlsVisible] = useState<boolean>(false);
   const hideTimerRef = useRef<number | null>(null);
+  const speedRef = useRef<number>(1);
+  speedRef.current = payload?.speedMultiplier || 1;
 
   useWakeLock(true);
+
+  const theme = payload?.theme ?? 'dark';
+
+  // Sync root document theme & native color-scheme
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
   const revealControls = useCallback(() => {
     setControlsVisible(true);
@@ -41,9 +53,16 @@ export function ProjectorWindowView() {
     return unsubscribe;
   }, []);
 
+  // Quantize re-renders to 1Hz at 1x speed (keeps 200ms fluidity during rehearsal fast-forward)
   useEffect(() => {
+    let lastSec = Math.floor(Date.now() / 1000);
     const interval = window.setInterval(() => {
-      setLocalNow(Date.now());
+      const now = Date.now();
+      const sec = Math.floor(now / 1000);
+      if (speedRef.current > 1 || sec !== lastSec) {
+        lastSec = sec;
+        setLocalNow(now);
+      }
     }, 200);
     return () => window.clearInterval(interval);
   }, []);
@@ -108,22 +127,19 @@ export function ProjectorWindowView() {
       Math.max(0, localNow - payload.sentAtMs) * (payload.speedMultiplier || 1)
     : localNow;
 
-  const isStale =
-    lastReceivedAtMs > 0 && localNow - lastReceivedAtMs > 12_000;
-
-  const theme = payload?.theme ?? 'dark';
+  const isStale = lastReceivedAtMs > 0 && localNow - lastReceivedAtMs > 12_000;
 
   return (
-    <div
+    <main
+      aria-label="Student Examination Display"
+      data-theme={theme}
       onMouseMove={isFullscreen ? revealControls : undefined}
       onTouchStart={isFullscreen ? revealControls : undefined}
-      className={`relative h-screen h-dvh w-full overflow-hidden ${
-        theme === 'dark' ? 'bg-[#00204A]' : 'bg-white'
-      }`}
+      className="relative h-screen h-dvh w-full overflow-hidden bg-canvas"
     >
       <ExamDisplayStage
         exam={payload?.exam ?? null}
-        session={payload?.session ?? createIdleSession(null)}
+        session={payload?.session ?? EMPTY_IDLE_SESSION}
         dualMode={payload?.dualMode ?? false}
         secondaryExam={payload?.secondaryExam ?? null}
         secondarySession={payload?.secondarySession ?? null}
@@ -141,10 +157,12 @@ export function ProjectorWindowView() {
 
       {isStale && (
         <div
+          role="status"
+          aria-live="polite"
           data-testid="projector-stale-indicator"
-          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-lg border border-[#EFBD2D] bg-[#001836]/95 px-3 py-1.5 text-xs font-bold text-[#FCE28A] shadow-lg"
+          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-lg border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-bold text-status-warn-text shadow-lg"
         >
-          <WifiOff className="h-3.5 w-3.5" />
+          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           Console Disconnected
         </div>
       )}
@@ -152,6 +170,9 @@ export function ProjectorWindowView() {
       <button
         type="button"
         onClick={() => void toggleFullscreen()}
+        onFocus={() => {
+          if (isFullscreen) revealControls();
+        }}
         onMouseEnter={() => {
           if (isFullscreen) {
             if (hideTimerRef.current !== null) {
@@ -163,22 +184,21 @@ export function ProjectorWindowView() {
         }}
         onMouseLeave={isFullscreen ? revealControls : undefined}
         title={isFullscreen ? 'Exit Full Screen (Esc / F)' : 'Enter Full Screen on Projector (F)'}
-        className={`fixed bottom-4 right-4 z-30 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity duration-300 cursor-pointer ${
+        className={`fixed bottom-4 right-4 z-30 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-edge-strong bg-brand hover:bg-brand-hover px-3 py-1.5 text-xs font-semibold text-brand-on transition-opacity duration-300 cursor-pointer focus-visible:opacity-100 focus-visible:pointer-events-auto ${
           isFullscreen
             ? controlsVisible
               ? 'opacity-95 pointer-events-auto'
               : 'opacity-0 pointer-events-none hover:opacity-90 hover:pointer-events-auto'
-            : 'opacity-80 hover:opacity-100 pointer-events-auto'
-        } ${
-          theme === 'dark'
-            ? 'bg-[#004898] text-white border border-white/30'
-            : 'bg-[#004898] text-white border border-[#003570]'
+            : 'opacity-85 hover:opacity-100 pointer-events-auto'
         }`}
       >
-        {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+        {isFullscreen ? (
+          <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
         {isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
       </button>
-    </div>
+    </main>
   );
 }
-

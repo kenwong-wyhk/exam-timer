@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { memo, useEffect, useState, type FormEvent } from 'react';
 import { Check, Pause, Pencil, Play, SkipForward, Square, Volume2, X } from 'lucide-react';
 import type {
   AnnouncementState,
@@ -44,7 +44,6 @@ interface ExamDisplayStageProps {
 function getStatusPill(
   session: TimerSession,
   urgencyLevel: UrgencyLevel,
-  isDark: boolean,
   isChinese: boolean,
 ): { label: string; className: string } | null {
   if (session.phase === 'IDLE' || session.phase === 'PRE_EXAM') {
@@ -55,17 +54,14 @@ function getStatusPill(
       label: isChinese
         ? '計時已暫停 · 完結時間將順延'
         : 'TIMER PAUSED — END TIME WILL BE EXTENDED',
-      className: isDark
-        ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
-        : 'bg-[#C59436] text-white border-[#8A5600]',
+      className:
+        'bg-status-paused-bg text-status-paused-text border-status-paused-border',
     };
   }
   if (session.phase === 'READING') {
     return {
       label: isChinese ? '閱讀時間 · 切勿作答' : 'READING TIME — DO NOT WRITE',
-      className: isDark
-        ? 'bg-[#004898] text-white border-[#7BB4F8]'
-        : 'bg-[#004898] text-white border-[#003570]',
+      className: 'bg-brand text-brand-on border-board1-border',
     };
   }
   if (session.phase === 'FINISHED' || urgencyLevel === 'ended') {
@@ -73,81 +69,119 @@ function getStatusPill(
       label: isChinese
         ? '考試完結 · 停止作答 · 請放下所有文具'
         : 'TIME IS UP — STOP WORKING · PENS DOWN',
-      className: 'bg-[#D7000F] text-white border-[#FF8A92]',
+      className: 'bg-danger text-danger-on border-status-crit-border',
     };
   }
   if (session.phase === 'WRITING' && urgencyLevel === 'critical-5') {
     return {
       label: isChinese ? '最後 5 分鐘 · FINAL 5 MIN' : 'FINAL 5 MINUTES',
-      className: isDark
-        ? 'bg-[#D7000F]/35 text-[#FFD6D9] border-[#FF5A65]/80'
-        : 'bg-[#D7000F] text-white border-[#D7000F]',
+      className: 'bg-danger text-danger-on border-status-crit-border',
     };
   }
   if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
     return {
       label: isChinese ? '最後 15 分鐘 · FINAL 15 MIN' : 'FINAL 15 MINUTES',
-      className: isDark
-        ? 'bg-[#C59436]/30 text-[#FCE28A] border-[#EFBD2D]/70'
-        : 'bg-[#FEF4D6] text-[#8A5600] border-[#8A5600]',
+      className: 'bg-status-warn-bg text-status-warn-text border-status-warn-border',
     };
   }
   return null;
 }
 
-function getCountdownColor(
-  session: TimerSession,
-  urgencyLevel: UrgencyLevel,
-  isDark: boolean,
-): string {
+function getCountdownColor(session: TimerSession, urgencyLevel: UrgencyLevel): string {
   if (
     session.phase === 'FINISHED' ||
     urgencyLevel === 'ended' ||
     urgencyLevel === 'critical-5'
   ) {
-    return isDark ? 'text-[#FF5A65]' : 'text-[#D7000F]';
+    return 'text-countdown-crit';
   }
   if (session.isPaused) {
-    return isDark ? 'text-[#FCE28A]' : 'text-[#8A5600]';
+    return 'text-countdown-paused';
   }
   if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
-    return isDark ? 'text-[#EFBD2D]' : 'text-[#8A5600]';
+    return 'text-countdown-warn';
   }
   if (session.phase === 'READING' || session.phase === 'PRE_EXAM') {
-    return isDark ? 'text-[#7BB4F8]' : 'text-[#004898]';
+    return 'text-countdown-reading';
   }
-  return isDark ? 'text-white' : 'text-black';
+  return 'text-countdown-normal';
 }
 
-function getProgressFill(
-  session: TimerSession,
-  urgencyLevel: UrgencyLevel,
-  isDark: boolean,
-): string {
+function getProgressFill(session: TimerSession, urgencyLevel: UrgencyLevel): string {
   if (
     session.phase === 'FINISHED' ||
     urgencyLevel === 'ended' ||
     urgencyLevel === 'critical-5'
   ) {
-    return 'bg-[#D7000F]';
+    return 'bg-progress-crit';
   }
   if (session.isPaused) {
-    return isDark ? 'bg-[#EFBD2D]' : 'bg-[#8A5600]';
+    return 'bg-progress-paused';
   }
   if (session.phase === 'WRITING' && urgencyLevel === 'warning-15') {
-    return isDark ? 'bg-[#EFBD2D]' : 'bg-[#B47800]';
+    return 'bg-progress-warn';
   }
   if (session.phase === 'READING') {
-    return isDark ? 'bg-[#7BB4F8]' : 'bg-[#004898]';
+    return 'bg-progress-reading';
   }
-  return isDark ? 'bg-[#3B8CE8]' : 'bg-[#004898]';
+  return 'bg-progress-fill';
+}
+
+interface ProgressBarProps {
+  percent: number;
+  fillClass: string;
+  marker15Pct: number | null;
+  marker5Pct: number | null;
+  heightClass: string;
+  label: string;
+}
+
+function ExamProgressBar({
+  percent,
+  fillClass,
+  marker15Pct,
+  marker5Pct,
+  heightClass,
+  label,
+}: ProgressBarProps) {
+  const clamped = Math.max(0, Math.min(100, percent));
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(clamped)}
+      className={`relative w-full overflow-hidden rounded-full bg-progress-track ${heightClass}`}
+    >
+      <div
+        className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${fillClass}`}
+        style={{ transform: `scaleX(${clamped / 100})` }}
+      />
+      {marker15Pct !== null && (
+        <div
+          aria-hidden="true"
+          title="15 minutes remaining"
+          className="absolute top-0 bottom-0 w-1.5 bg-wyhk-gold ring-1 ring-canvas/70"
+          style={{ left: `${marker15Pct}%` }}
+        />
+      )}
+      {marker5Pct !== null && (
+        <div
+          aria-hidden="true"
+          title="5 minutes remaining"
+          className="absolute top-0 bottom-0 w-1.5 bg-wyhk-red ring-1 ring-canvas/70"
+          style={{ left: `${marker5Pct}%` }}
+        />
+      )}
+    </div>
+  );
 }
 
 interface IndependentCountdownTileProps {
   exam: ExamItem;
   session: TimerSession;
   nowMs: number;
-  isDark: boolean;
   projectorMode: boolean;
   boardIndex: 1 | 2;
   isChinese: boolean;
@@ -161,16 +195,15 @@ function IndependentCountdownTile({
   exam,
   session,
   nowMs,
-  isDark,
   projectorMode,
   boardIndex,
   isChinese,
 }: IndependentCountdownTileProps) {
   const metrics = getTimerMetrics(session, exam, nowMs);
   const { formLabel, subjectLabel } = formatExamBoardLabels(exam);
-  const statusPill = getStatusPill(session, metrics.urgencyLevel, isDark, isChinese);
-  const countdownColor = getCountdownColor(session, metrics.urgencyLevel, isDark);
-  const progressFill = getProgressFill(session, metrics.urgencyLevel, isDark);
+  const statusPill = getStatusPill(session, metrics.urgencyLevel, isChinese);
+  const countdownColor = getCountdownColor(session, metrics.urgencyLevel);
+  const progressFill = getProgressFill(session, metrics.urgencyLevel);
 
   const marker15Pct =
     session.phase === 'WRITING' && metrics.phaseTotalMs > 15 * 60_000
@@ -181,43 +214,38 @@ function IndependentCountdownTile({
       ? ((metrics.phaseTotalMs - 5 * 60_000) / metrics.phaseTotalMs) * 100
       : null;
 
-  const accentBorder =
-    boardIndex === 1
-      ? isDark
-        ? 'border-t-[#3B8CE8]'
-        : 'border-t-[#004898]'
-      : isDark
-        ? 'border-t-[#EFBD2D]'
-        : 'border-t-[#C59436]';
+  const boardTitle = formLabel ? `${formLabel} · ${subjectLabel}` : subjectLabel;
 
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-t-4 ${accentBorder} ${
-        projectorMode ? 'px-4 py-[1.6vh] sm:px-6' : 'px-3 py-2.5'
-      } ${
-        isDark
-          ? 'bg-[#001633]/80 border-[#1C4D8C]'
-          : 'bg-[#F5F8FC] border-[#D5E1EF]'
+      className={`flex flex-col items-center justify-center ${
+        projectorMode
+          ? `rounded-2xl border px-4 py-[1.6vh] sm:px-6 ${
+              boardIndex === 1
+                ? 'border-board1-border bg-board1-tint'
+                : 'border-board2-border bg-board2-tint'
+            }`
+          : 'px-3 py-2'
       }`}
     >
       <div className="flex flex-wrap items-center justify-center gap-2 mb-1 w-full">
         <span
-          className={`font-bold truncate max-w-full leading-normal py-0.5 ${
+          className={`inline-flex items-center gap-1.5 font-bold truncate max-w-full leading-normal py-0.5 ${
             projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
-          } ${
-            boardIndex === 1
-              ? isDark
-                ? 'text-[#9EC6F5]'
-                : 'text-[#004898]'
-              : isDark
-                ? 'text-[#FCE28A]'
-                : 'text-[#8A5600]'
-          }`}
+          } ${boardIndex === 1 ? 'text-board1-accent' : 'text-board2-accent'}`}
         >
-          {formLabel ? `${formLabel} · ${subjectLabel}` : subjectLabel}
+          <span
+            aria-hidden="true"
+            className={`inline-block h-2 w-2 rounded-full shrink-0 ${
+              boardIndex === 1 ? 'bg-board1-accent' : 'bg-board2-accent'
+            }`}
+          />
+          <span className="truncate">{boardTitle}</span>
         </span>
         {statusPill && (
           <span
+            role="status"
+            aria-live="polite"
             className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
               projectorMode
                 ? 'px-3.5 py-0.5 text-sm sm:text-base lg:text-lg'
@@ -238,31 +266,15 @@ function IndependentCountdownTile({
         {formatCountdown(metrics.phaseRemainingMs)}
       </div>
 
-      <div
-        className={`relative w-full overflow-hidden rounded-full ${
-          projectorMode ? 'mt-1.5 h-3 sm:h-3.5' : 'mt-1.5 h-2'
-        } ${isDark ? 'bg-[#002452]' : 'bg-[#DDE7F3]'}`}
-      >
-        <div
-          className={`h-full rounded-full transition-all duration-300 ${progressFill}`}
-          style={{ width: `${metrics.progressPercent}%` }}
+      <div className="mt-1.5 w-full">
+        <ExamProgressBar
+          percent={metrics.progressPercent}
+          fillClass={progressFill}
+          marker15Pct={marker15Pct}
+          marker5Pct={marker5Pct}
+          heightClass={projectorMode ? 'h-3 sm:h-3.5' : 'h-2'}
+          label={`${boardTitle} progress`}
         />
-        {marker15Pct !== null && (
-          <div
-            className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
-              isDark ? 'ring-black/40' : 'ring-white/80'
-            }`}
-            style={{ left: `${marker15Pct}%` }}
-          />
-        )}
-        {marker5Pct !== null && (
-          <div
-            className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
-              isDark ? 'ring-black/40' : 'ring-white/80'
-            }`}
-            style={{ left: `${marker5Pct}%` }}
-          />
-        )}
       </div>
     </div>
   );
@@ -272,7 +284,6 @@ interface ExamBoardCardProps {
   exam: ExamItem | null;
   session: TimerSession;
   nowMs: number;
-  isDark: boolean;
   clockFormat: '24h' | '12h';
   projectorMode: boolean;
   isDual: boolean;
@@ -291,7 +302,6 @@ function ExamBoardCard({
   exam,
   session,
   nowMs,
-  isDark,
   clockFormat,
   projectorMode,
   isDual,
@@ -329,10 +339,8 @@ function ExamBoardCard({
   if (!exam) {
     return (
       <div
-        className={`flex items-center justify-center rounded-2xl border border-dashed p-6 text-sm h-full ${
-          isDark
-            ? 'border-[#1D5396] bg-[#001430]/50 text-[#89B3E6]'
-            : 'border-[#C5D5E8] bg-[#F5F8FC] text-slate-500'
+        className={`flex items-center justify-center p-6 text-sm h-full text-ink-muted ${
+          projectorMode ? 'rounded-2xl border border-dashed border-edge bg-surface-muted/60' : ''
         }`}
       >
         {studentOnly
@@ -381,16 +389,6 @@ function ExamBoardCard({
 
   const liveDuration = canEditSchedule ? computeMinutesBetween(startDraft, endDraft) : null;
 
-  const dualAccentBorder = isDual
-    ? boardIndex === 1
-      ? isDark
-        ? 'border-t-4 border-t-[#3B8CE8]'
-        : 'border-t-4 border-t-[#004898]'
-      : isDark
-        ? 'border-t-4 border-t-[#EFBD2D]'
-        : 'border-t-4 border-t-[#C59436]'
-    : '';
-
   const formSizeClass = projectorMode
     ? isDual
       ? 'board-form-projector-dual'
@@ -431,55 +429,29 @@ function ExamBoardCard({
     session.phase === 'FINISHED' ||
     metrics.urgencyLevel === 'ended' ||
     metrics.urgencyLevel === 'critical-5'
-      ? isDark
-        ? 'text-[#FF5A65]'
-        : 'text-[#D7000F]'
+      ? 'text-countdown-crit'
       : session.phase === 'WRITING' && metrics.urgencyLevel === 'warning-15'
-        ? isDark
-          ? 'text-[#EFBD2D]'
-          : 'text-[#8A5600]'
-        : isDark
-          ? 'text-white'
-          : 'text-black';
+        ? 'text-countdown-warn'
+        : 'text-ink';
 
-  const editInputCls = `w-full rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
-    isDark
-      ? 'bg-[#001028] border-[#2868B5] text-white placeholder:text-[#7DA4D4]'
-      : 'bg-white border-[#B8CDE6] text-black placeholder:text-slate-400'
-  }`;
+  const editInputCls =
+    'w-full min-h-9 rounded-lg border border-edge-strong bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
+
+  const containerCls = projectorMode
+    ? `rounded-2xl border ${
+        isDual
+          ? boardIndex === 1
+            ? 'border-board1-border bg-board1-tint px-[2vw] py-[1.8vh]'
+            : 'border-board2-border bg-board2-tint px-[2vw] py-[1.8vh]'
+          : 'border-edge bg-surface-muted px-[3vw] py-[2vh]'
+      }`
+    : 'px-3 py-4 sm:px-6 sm:py-5';
 
   return (
     <div
       data-testid={`exam-board-${boardIndex}`}
-      className={`relative flex flex-col items-center justify-center text-center rounded-2xl border h-full ${dualAccentBorder} ${
-        projectorMode
-          ? isDual
-            ? 'px-[2vw] py-[1.8vh]'
-            : 'px-[3vw] py-[2vh]'
-          : 'px-5 py-4 sm:px-7 sm:py-5'
-      } ${
-        isDark
-          ? 'bg-[#00142E]/92 border-[#1C4D8C]'
-          : 'bg-[#F5F8FC] border-[#D5E1EF]'
-      }`}
+      className={`relative flex flex-col items-center justify-center text-center h-full ${containerCls}`}
     >
-      {allowInlineEdit && !isEditing && (
-        <button
-          type="button"
-          onClick={openEditor}
-          data-testid={`quick-edit-board-${boardIndex}`}
-          aria-label={`Edit Board ${boardIndex} exam info`}
-          title="Edit exam info"
-          className={`absolute top-2.5 right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer ${
-            isDark
-              ? 'bg-[#002452]/80 border-[#2868B5]/60 text-[#9EC6F5] hover:bg-[#00397A] hover:text-white'
-              : 'bg-white/90 border-[#C5D5E8] text-[#004898]/75 hover:bg-[#EBF2FA] hover:text-[#004898]'
-          }`}
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </button>
-      )}
-
       {allowInlineEdit && isEditing ? (
         <form
           onSubmit={handleSaveEdit}
@@ -496,9 +468,7 @@ function ExamBoardCard({
             <div>
               <label
                 htmlFor={`quick-form-${boardIndex}`}
-                className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${
-                  isDark ? 'text-[#9EC4F0]' : 'text-[#004898]'
-                }`}
+                className="block text-xs font-bold uppercase tracking-wider mb-1 text-brand-text"
               >
                 Form
               </label>
@@ -517,15 +487,14 @@ function ExamBoardCard({
             <div>
               <label
                 htmlFor={`quick-subject-${boardIndex}`}
-                className={`block text-[11px] font-bold uppercase tracking-wider mb-1 ${
-                  isDark ? 'text-[#9EC4F0]' : 'text-[#004898]'
-                }`}
+                className="block text-xs font-bold uppercase tracking-wider mb-1 text-brand-text"
               >
                 Subject / Paper
               </label>
               <input
                 id={`quick-subject-${boardIndex}`}
                 type="text"
+                required
                 autoFocus
                 value={subjectDraft}
                 onChange={(e) => {
@@ -543,9 +512,7 @@ function ExamBoardCard({
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor={`quick-start-${boardIndex}`}
-                  className={`text-xs font-semibold ${
-                    isDark ? 'text-[#9EC4F0]' : 'text-slate-600'
-                  }`}
+                  className="text-xs font-semibold text-ink-secondary"
                 >
                   Start:
                 </label>
@@ -557,19 +524,13 @@ function ExamBoardCard({
                     setEditError('');
                     setStartDraft(e.target.value);
                   }}
-                  className={`rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
-                    isDark
-                      ? 'bg-[#001028] border-[#2868B5] text-white'
-                      : 'bg-white border-[#B8CDE6] text-black'
-                  }`}
+                  className="min-h-9 rounded-lg border border-edge-strong bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
                 />
               </div>
               <div className="flex items-center gap-1.5">
                 <label
                   htmlFor={`quick-end-${boardIndex}`}
-                  className={`text-xs font-semibold ${
-                    isDark ? 'text-[#9EC4F0]' : 'text-slate-600'
-                  }`}
+                  className="text-xs font-semibold text-ink-secondary"
                 >
                   End:
                 </label>
@@ -581,61 +542,45 @@ function ExamBoardCard({
                     setEditError('');
                     setEndDraft(e.target.value);
                   }}
-                  className={`rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] ${
-                    isDark
-                      ? 'bg-[#001028] border-[#2868B5] text-white'
-                      : 'bg-white border-[#B8CDE6] text-black'
-                  }`}
+                  className="min-h-9 rounded-lg border border-edge-strong bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
                 />
               </div>
               {liveDuration !== null && liveDuration > 0 && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                    isDark
-                      ? 'bg-[#00295C] text-[#FCE28A]'
-                      : 'bg-[#EBF2FA] text-[#004898]'
-                  }`}
-                >
+                <span className="rounded-full bg-status-info-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-info-text">
                   {liveDuration} min
                 </span>
               )}
             </div>
           ) : (
-            <div
-              className={`text-xs ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}
-            >
-              <span className="font-semibold tabular-nums">
+            <div className="text-xs text-ink-muted">
+              <span className="font-semibold tabular-nums text-ink-secondary">
                 {startText} – {endText}
               </span>{' '}
-              <span className="opacity-75">
-                (Start/End locked after start — use ±1m / ±5m)
-              </span>
+              (Start/End locked after start — use ±1m / ±5m)
             </div>
           )}
 
           {editError && (
-            <p className="text-xs font-semibold text-[#FF6B74]">{editError}</p>
+            <p role="alert" className="text-xs font-semibold text-danger-text">
+              {editError}
+            </p>
           )}
 
-          <div className="flex items-center justify-end gap-1.5 pt-0.5">
+          <div className="flex items-center justify-end gap-2 pt-0.5">
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                isDark
-                  ? 'bg-[#00295C] hover:bg-[#003A7D] text-[#D7E8FC]'
-                  : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
-              }`}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn px-3 py-1 text-xs font-semibold text-secondary-btn-text transition hover:bg-secondary-btn-hover cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               Cancel
             </button>
             <button
               type="submit"
               data-testid={`quick-save-board-${boardIndex}`}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#004898] hover:bg-[#0058B8] px-3 py-1 text-xs font-bold text-white transition cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3.5 py-1 text-xs font-bold text-brand-on transition cursor-pointer"
             >
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Save
             </button>
           </div>
@@ -644,11 +589,7 @@ function ExamBoardCard({
         /* Clean Centered Exam Details: Form, Subject, Start – End Time */
         <div
           className={`w-full flex flex-col items-center justify-center ${
-            projectorMode
-              ? isDual
-                ? 'gap-[1.2vh] min-h-0'
-                : 'gap-[1.4vh] min-h-0'
-              : 'space-y-1.5 sm:space-y-2'
+            projectorMode ? 'gap-[1.3vh] min-h-0' : 'space-y-1.5 sm:space-y-2'
           }`}
         >
           <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
@@ -656,39 +597,44 @@ function ExamBoardCard({
               className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
                 isDual
                   ? boardIndex === 1
-                    ? isDark
-                      ? 'text-[#7BB4F8]'
-                      : 'text-[#004898]'
-                    : isDark
-                      ? 'text-[#EFBD2D]'
-                      : 'text-[#8A5600]'
-                  : isDark
-                    ? 'text-[#EFBD2D]'
-                    : 'text-[#004898]'
+                    ? 'text-board1-accent'
+                    : 'text-board2-accent'
+                  : 'text-gold-text'
               }`}
             >
               {formLabel || exam.examType}
             </div>
             <span
-              className={`font-semibold tabular-nums ${
+              className={`font-semibold tabular-nums text-ink-muted ${
                 projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
-              } ${isDark ? 'text-[#89B3E6]' : 'text-slate-600'}`}
+              }`}
             >
               · {exam.duration} min
               {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
               {adjustmentMins !== 0 && session.phase !== 'IDLE'
                 ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
                 : ''}
-              {pausedMins > 0 && session.phase !== 'IDLE'
-                ? ` · +${pausedMins}m paused`
-                : ''}
+              {pausedMins > 0 && session.phase !== 'IDLE' ? ` · +${pausedMins}m paused` : ''}
             </span>
+            {allowInlineEdit && !isEditing && (
+              <button
+                type="button"
+                onClick={openEditor}
+                data-testid={`quick-edit-board-${boardIndex}`}
+                aria-label={`Edit Board ${boardIndex} exam info`}
+                title="Edit exam info"
+                className="inline-flex min-h-7 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-ink cursor-pointer self-center"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+            )}
           </div>
 
           <div
-            className={`font-bold break-words ${
+            className={`font-bold break-words text-ink ${
               projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
-            } ${subjectSizeClass} ${isDark ? 'text-white' : 'text-black'}`}
+            } ${subjectSizeClass}`}
             title={exam.subject}
           >
             {subjectLabel}
@@ -696,15 +642,15 @@ function ExamBoardCard({
 
           <div
             data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
-            className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 ${
+            className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 text-ink-secondary ${
               projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
-            } ${timeSizeClass} ${isDark ? 'text-[#CFE4FF]' : 'text-slate-800'}`}
+            } ${timeSizeClass}`}
           >
             {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
               <span
-                className={`font-sans font-semibold uppercase tracking-wider ${
+                className={`font-sans font-semibold uppercase tracking-wider text-ink-muted ${
                   projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
-                } ${isDark ? 'text-[#89B3E6]' : 'text-slate-500'}`}
+                }`}
               >
                 {isChinese ? '預定' : 'Scheduled'}
               </span>
@@ -712,7 +658,9 @@ function ExamBoardCard({
             <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
               {startText}
             </span>
-            <span className="opacity-45">–</span>
+            <span aria-hidden="true" className="text-ink-muted">
+              –
+            </span>
             <span className={endTimeColorClass}>{endText}</span>
           </div>
         </div>
@@ -721,7 +669,7 @@ function ExamBoardCard({
   );
 }
 
-export function ExamDisplayStage({
+export const ExamDisplayStage = memo(function ExamDisplayStage({
   exam,
   session,
   dualMode = false,
@@ -743,7 +691,6 @@ export function ExamDisplayStage({
   onStopSpeaking,
   onQuickEditExam,
 }: ExamDisplayStageProps) {
-  const isDark = theme === 'dark';
   const metrics = getTimerMetrics(session, exam, nowMs);
   const isChinese = resolvedLanguage !== 'en';
   const isBoard2Chinese = (secondaryResolvedLanguage ?? resolvedLanguage) !== 'en';
@@ -763,9 +710,9 @@ export function ExamDisplayStage({
 
   const wallClockText = formatClockTime(nowMs, clockFormat, true);
   const countdownText = formatCountdown(metrics.phaseRemainingMs);
-  const statusPill = getStatusPill(session, metrics.urgencyLevel, isDark, isChinese);
-  const countdownColorClass = getCountdownColor(session, metrics.urgencyLevel, isDark);
-  const progressFillClass = getProgressFill(session, metrics.urgencyLevel, isDark);
+  const statusPill = getStatusPill(session, metrics.urgencyLevel, isChinese);
+  const countdownColorClass = getCountdownColor(session, metrics.urgencyLevel);
+  const progressFillClass = getProgressFill(session, metrics.urgencyLevel);
 
   const marker15Pct =
     session.phase === 'WRITING' && metrics.phaseTotalMs > 15 * 60_000
@@ -777,9 +724,7 @@ export function ExamDisplayStage({
       : null;
 
   const isAnnouncing = Boolean(showAnnouncementCaptions && announcement.activeCueId);
-  const showExtensionBanner = Boolean(
-    extensionNotice && nowMs < extensionNotice.expiresAtMs,
-  );
+  const showExtensionBanner = Boolean(extensionNotice && nowMs < extensionNotice.expiresAtMs);
 
   const wallClockClass = projectorMode
     ? hasIndependentCountdowns
@@ -810,62 +755,34 @@ export function ExamDisplayStage({
     session.phase === 'FINISHED' ||
     Boolean(activeDual && secondarySession?.phase === 'FINISHED');
   const anyPaused =
-    session.isPaused ||
-    Boolean(activeDual && secondarySession?.isPaused);
+    session.isPaused || Boolean(activeDual && secondarySession?.isPaused);
 
   return (
     <div
-      className={`relative overflow-hidden flex flex-col ${
+      data-theme={theme}
+      className={`stage-surface relative overflow-hidden flex flex-col text-ink ${
         projectorMode
           ? 'h-screen h-dvh w-full px-[3vw] py-[2vh] gap-[2vh]'
-          : 'flex-1 justify-between gap-4 lg:gap-5 rounded-2xl border px-5 py-4 sm:px-8 sm:py-6 shadow-xs'
-      } ${
-        isDark
-          ? projectorMode
-            ? 'stage-surface-dark text-white'
-            : `stage-surface-dark text-white ${
-                session.phase === 'FINISHED' ? 'border-[#D7000F]/80' : 'border-[#194A87]'
-              }`
-          : projectorMode
-            ? 'stage-surface-light text-black'
-            : `stage-surface-light text-black ${
-                session.phase === 'FINISHED' ? 'border-[#D7000F]/80' : 'border-[#D0DCEB]'
-              }`
+          : `flex-1 justify-between gap-4 rounded-2xl border px-5 py-4 sm:px-8 sm:py-6 shadow-xs ${
+              anyFinished ? 'border-wyhk-red' : 'border-edge'
+            }`
       }`}
     >
-      {/* Subtle WYHK Top Hairline Accent — phase-responsive (Finished Red / Paused Gold / Standard Royal Blue + Cross Red) */}
+      {/* Subtle WYHK Top Hairline Accent — phase-responsive */}
       {anyFinished ? (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-[#D7000F] transition-colors duration-300"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-wyhk-red transition-colors duration-300"
           aria-hidden="true"
         />
       ) : anyPaused ? (
         <div
-          className={`pointer-events-none absolute inset-x-0 top-0 h-1.5 transition-colors duration-300 ${
-            isDark ? 'bg-[#EFBD2D]' : 'bg-[#C59436]'
-          }`}
+          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-status-paused-bg transition-colors duration-300"
           aria-hidden="true"
         />
       ) : (
         <div className="pointer-events-none absolute inset-x-0 top-0 flex h-1" aria-hidden="true">
-          <div className="h-full flex-1 bg-[#004898]" />
-          <div className="h-full w-24 sm:w-40 bg-[#D7000F]" />
-        </div>
-      )}
-
-      {/* Temporary Student-Facing Extension Confirmation Strip (Overlays cleanly, zero layout jump) */}
-      {showExtensionBanner && extensionNotice && (
-        <div
-          data-testid="extension-notice-banner"
-          className={`pointer-events-none absolute inset-x-[3vw] top-[1.8vh] z-20 mx-auto max-w-4xl rounded-xl border-2 px-5 py-2.5 text-center font-bold shadow-xl ${
-            projectorMode ? 'text-base sm:text-xl lg:text-2xl' : 'text-xs sm:text-sm'
-          } ${
-            isDark
-              ? 'bg-emerald-900/95 border-emerald-400 text-emerald-50'
-              : 'bg-emerald-50/98 border-emerald-600 text-emerald-950'
-          }`}
-        >
-          {extensionNotice.message}
+          <div className="h-full flex-1 bg-wyhk-blue" />
+          <div className="h-full w-24 sm:w-40 bg-wyhk-red" />
         </div>
       )}
 
@@ -882,36 +799,28 @@ export function ExamDisplayStage({
           <>
             {/* ROW 1: REAL TIME */}
             <div className="text-center">
-              <div
-                className={`font-semibold uppercase tracking-[0.22em] projector-label mb-0.5 ${
-                  isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
-                }`}
-              >
+              <div className="font-semibold uppercase tracking-[0.22em] projector-label mb-0.5 text-ink-muted">
                 {isChinese ? '現時時間' : 'Current Time'}
               </div>
               <div
                 data-testid="wall-clock"
-                className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
-                  isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
-                }`}
+                className={`tabular-nums font-wyhk-display font-extrabold select-none text-clock-text ${wallClockClass}`}
               >
                 {wallClockText}
               </div>
             </div>
 
-            {/* ROW 2A: SHARED REMAINING TIME (Single Mode or Dual Same-Duration Mode) */}
+            {/* ROW 2A: SHARED REMAINING TIME */}
             {!hasIndependentCountdowns && (
               <div className="flex flex-col items-center w-full mt-[1.2vh] max-w-6xl">
                 <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
-                  <span
-                    className={`font-semibold uppercase tracking-[0.22em] projector-label ${
-                      isDark ? 'text-[#8AB4E8]' : 'text-slate-600'
-                    }`}
-                  >
+                  <span className="font-semibold uppercase tracking-[0.22em] projector-label text-ink-muted">
                     {countdownHeading}
                   </span>
                   {statusPill && (
                     <span
+                      role="status"
+                      aria-live="polite"
                       data-testid="status-pill"
                       className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-4 py-0.5 projector-label ${statusPill.className}`}
                     >
@@ -927,48 +836,26 @@ export function ExamDisplayStage({
                   {countdownText}
                 </div>
 
-                {/* Ultra-clean Progress Bar */}
                 <div className="mt-[1.4vh] w-full">
-                  <div
-                    className={`relative w-full overflow-hidden rounded-full h-3.5 sm:h-4 ${
-                      isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
-                    }`}
-                  >
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
-                      style={{ width: `${metrics.progressPercent}%` }}
-                    />
-                    {marker15Pct !== null && (
-                      <div
-                        title="15 minutes remaining"
-                        className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
-                          isDark ? 'ring-black/40' : 'ring-white/80'
-                        }`}
-                        style={{ left: `${marker15Pct}%` }}
-                      />
-                    )}
-                    {marker5Pct !== null && (
-                      <div
-                        title="5 minutes remaining"
-                        className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
-                          isDark ? 'ring-black/40' : 'ring-white/80'
-                        }`}
-                        style={{ left: `${marker5Pct}%` }}
-                      />
-                    )}
-                  </div>
+                  <ExamProgressBar
+                    percent={metrics.progressPercent}
+                    fillClass={progressFillClass}
+                    marker15Pct={marker15Pct}
+                    marker5Pct={marker5Pct}
+                    heightClass="h-3.5 sm:h-4"
+                    label="Examination time progress"
+                  />
                 </div>
               </div>
             )}
 
-            {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (kept inside Top 50% right above Exam Info!) */}
+            {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES */}
             {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
               <div className="grid grid-cols-1 md:grid-cols-2 w-full mt-[1.2vh] gap-[2vw]">
                 <IndependentCountdownTile
                   exam={exam}
                   session={session}
                   nowMs={nowMs}
-                  isDark={isDark}
                   projectorMode={projectorMode}
                   boardIndex={1}
                   isChinese={isChinese}
@@ -977,7 +864,6 @@ export function ExamDisplayStage({
                   exam={secondaryExam}
                   session={secondarySession}
                   nowMs={nowMs}
-                  isDark={isDark}
                   projectorMode={projectorMode}
                   boardIndex={2}
                   isChinese={isBoard2Chinese}
@@ -987,27 +873,17 @@ export function ExamDisplayStage({
           </>
         ) : (
           <>
-            {/* Compact Invigilator Console Top: Shared Remaining vs Independent Dual Countdowns */}
+            {/* Compact Invigilator Console Top */}
             {!hasIndependentCountdowns ? (
               <div className="w-full">
                 <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-3 sm:gap-6 w-full">
-                  <div
-                    className={`flex flex-col items-center justify-center text-center sm:border-r sm:pr-6 ${
-                      isDark ? 'sm:border-[#1C4D8C]' : 'sm:border-[#D5E1EF]'
-                    }`}
-                  >
-                    <div
-                      className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] mb-1 ${
-                        isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
-                      }`}
-                    >
+                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge-subtle sm:pr-6">
+                    <div className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] mb-1 text-ink-muted">
                       {isChinese ? '現時時間' : 'Current Time'}
                     </div>
                     <div
                       data-testid="wall-clock"
-                      className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
-                        isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
-                      }`}
+                      className={`tabular-nums font-wyhk-display font-extrabold select-none text-clock-text ${wallClockClass}`}
                     >
                       {wallClockText}
                     </div>
@@ -1015,15 +891,13 @@ export function ExamDisplayStage({
 
                   <div className="flex flex-col items-center justify-center text-center">
                     <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
-                      <span
-                        className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] ${
-                          isDark ? 'text-[#8AB4E8]' : 'text-slate-600'
-                        }`}
-                      >
+                      <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-ink-muted">
                         {countdownHeading}
                       </span>
                       {statusPill && (
                         <span
+                          role="status"
+                          aria-live="polite"
                           data-testid="status-pill"
                           className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
                         >
@@ -1041,65 +915,37 @@ export function ExamDisplayStage({
                   </div>
                 </div>
 
-                {/* Full-width Progress Bar */}
                 <div className="mt-4 w-full">
-                  <div
-                    className={`relative w-full overflow-hidden rounded-full h-2.5 sm:h-3 ${
-                      isDark ? 'bg-[#00132C]' : 'bg-[#E3ECF6]'
-                    }`}
-                  >
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${progressFillClass}`}
-                      style={{ width: `${metrics.progressPercent}%` }}
-                    />
-                    {marker15Pct !== null && (
-                      <div
-                        title="15 minutes remaining"
-                        className={`absolute top-0 bottom-0 w-1.5 bg-[#EFBD2D] ring-1 ${
-                          isDark ? 'ring-black/40' : 'ring-white/80'
-                        }`}
-                        style={{ left: `${marker15Pct}%` }}
-                      />
-                    )}
-                    {marker5Pct !== null && (
-                      <div
-                        title="5 minutes remaining"
-                        className={`absolute top-0 bottom-0 w-1.5 bg-[#D7000F] ring-1 ${
-                          isDark ? 'ring-black/40' : 'ring-white/80'
-                        }`}
-                        style={{ left: `${marker5Pct}%` }}
-                      />
-                    )}
-                  </div>
+                  <ExamProgressBar
+                    percent={metrics.progressPercent}
+                    fillClass={progressFillClass}
+                    marker15Pct={marker15Pct}
+                    marker5Pct={marker5Pct}
+                    heightClass="h-2.5 sm:h-3"
+                    label="Examination time progress"
+                  />
                 </div>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 mb-2.5">
-                  <span
-                    className={`text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] ${
-                      isDark ? 'text-[#8AB4E8]' : 'text-[#004898]/75'
-                    }`}
-                  >
+                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 mb-3">
+                  <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-ink-muted">
                     {isChinese ? '現時時間' : 'Current Time'}
                   </span>
                   <div
                     data-testid="wall-clock"
-                    className={`tabular-nums font-wyhk-display font-extrabold select-none ${wallClockClass} ${
-                      isDark ? 'text-[#CFE4FF]' : 'text-[#004898]'
-                    }`}
+                    className={`tabular-nums font-wyhk-display font-extrabold select-none text-clock-text ${wallClockClass}`}
                   >
                     {wallClockText}
                   </div>
                 </div>
 
                 {exam && secondaryExam && secondarySession && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 w-full gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 w-full divide-y md:divide-y-0 md:divide-x divide-edge-subtle">
                     <IndependentCountdownTile
                       exam={exam}
                       session={session}
                       nowMs={nowMs}
-                      isDark={isDark}
                       projectorMode={projectorMode}
                       boardIndex={1}
                       isChinese={isChinese}
@@ -1108,7 +954,6 @@ export function ExamDisplayStage({
                       exam={secondaryExam}
                       session={secondarySession}
                       nowMs={nowMs}
-                      isDark={isDark}
                       projectorMode={projectorMode}
                       boardIndex={2}
                       isChinese={isBoard2Chinese}
@@ -1121,26 +966,25 @@ export function ExamDisplayStage({
         )}
       </div>
 
-      {/* BOTTOM 50% (in Projector/Pop-Out): Exam Info Board(s) — Form, Subject, Start – End Time */}
+      {/* BOTTOM 50% (in Projector/Pop-Out): Exam Info Board(s) — Flat divider-split in Console (zero nested cards!), crisp cards in full-bleed Projector */}
       <div
         data-testid="projector-bottom-half"
-        className={`${
+        className={
           projectorMode
             ? `flex-1 basis-1/2 min-h-0 grid w-full ${
                 dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
               }`
-            : `flex-1 grid gap-3.5 ${
+            : `flex-1 grid border-t border-edge-subtle pt-3 ${
                 dualMode
-                  ? 'grid-cols-1 md:grid-cols-2'
+                  ? 'grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge-subtle'
                   : 'grid-cols-1 w-full'
               }`
-        }`}
+        }
       >
         <ExamBoardCard
           exam={exam}
           session={session}
           nowMs={nowMs}
-          isDark={isDark}
           clockFormat={clockFormat}
           projectorMode={projectorMode}
           isDual={dualMode}
@@ -1155,7 +999,6 @@ export function ExamDisplayStage({
             exam={secondaryExam}
             session={secondarySession ?? session}
             nowMs={nowMs}
-            isDark={isDark}
             clockFormat={clockFormat}
             projectorMode={projectorMode}
             isDual={dualMode}
@@ -1167,38 +1010,48 @@ export function ExamDisplayStage({
         )}
       </div>
 
+      {/* Non-overlapping Student-Facing Extension Confirmation Toast (anchored at bottom, never covers Current Time!) */}
+      {showExtensionBanner && extensionNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="extension-notice-banner"
+          className={`pointer-events-none mx-auto max-w-4xl rounded-xl border-2 border-status-success-border bg-status-success-bg px-5 py-2 text-center font-bold text-status-success-text shadow-lg ${
+            projectorMode
+              ? `absolute inset-x-[3vw] ${isAnnouncing ? 'bottom-[15vh]' : 'bottom-[2.5vh]'} z-20 text-base sm:text-xl lg:text-2xl`
+              : 'w-full text-xs sm:text-sm'
+          }`}
+        >
+          {extensionNotice.message}
+        </div>
+      )}
+
       {/* Live Announcement Banner (Overlays bottom cleanly in Projector Mode — zero layout jump!) */}
       {isAnnouncing && (
         <div
+          role="status"
+          aria-live="polite"
           data-testid="announcement-banner"
           className={`${
             projectorMode
               ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-2xl border-2 px-6 py-4 sm:px-8 sm:py-5'
-              : 'mt-5 rounded-xl border-2 px-5 py-4 sm:px-7 sm:py-5'
-          } transition-all ${
-            isDark
-              ? 'bg-[#004898]/98 border-[#EFBD2D] shadow-2xl shadow-black/60'
-              : 'bg-[#F0F5FC]/98 border-[#004898] shadow-xl'
-          }`}
+              : 'rounded-xl border-2 px-5 py-4 sm:px-7 sm:py-5'
+          } border-status-info-border bg-status-info-bg text-ink shadow-xl`}
         >
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Volume2
-                  className={`h-5 w-5 shrink-0 ${
+                  aria-hidden="true"
+                  className={`h-5 w-5 shrink-0 text-gold-text ${
                     announcement.isLingering || announcement.isPaused ? '' : 'animate-gentle-pulse'
-                  } ${isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'}`}
+                  }`}
                 />
-                {/* Prominent Subject Target Badge in Dual Mode (ALWAYS shown even in studentOnly!) */}
                 {announcement.targetSubject && (
                   <span
                     data-testid="announcement-target-badge"
-                    className={`rounded-full px-3 py-0.5 font-extrabold uppercase tracking-wide ${
+                    className={`rounded-full bg-gold-btn px-3 py-0.5 font-extrabold uppercase tracking-wide text-gold-btn-text ${
                       projectorMode ? 'text-sm sm:text-base lg:text-lg' : 'text-xs'
-                    } ${
-                      isDark
-                        ? 'bg-[#EFBD2D] text-[#001836]'
-                        : 'bg-[#D7000F] text-white'
                     }`}
                   >
                     {isChinese
@@ -1207,9 +1060,9 @@ export function ExamDisplayStage({
                   </span>
                 )}
                 <span
-                  className={`font-bold uppercase tracking-wider ${
+                  className={`font-bold uppercase tracking-wider text-brand-text ${
                     projectorMode ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
-                  } ${isDark ? 'text-[#FCE28A]' : 'text-[#004898]'}`}
+                  }`}
                 >
                   {announcement.isChimePlaying
                     ? isChinese
@@ -1222,27 +1075,17 @@ export function ExamDisplayStage({
                       : announcement.activeLabel || 'Announcement'}
                 </span>
                 {!studentOnly && announcement.isPaused && (
-                  <span className="inline-flex items-center rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-slate-950">
+                  <span className="inline-flex items-center rounded-full bg-gold-btn px-2.5 py-0.5 text-xs font-bold text-gold-btn-text">
                     Speech Paused
                   </span>
                 )}
                 {!studentOnly && announcement.pauseRemainingSec > 0 && (
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
-                      isDark
-                        ? 'bg-[#EFBD2D]/25 text-[#FCE28A] border border-[#EFBD2D]'
-                        : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
-                    }`}
-                  >
+                  <span className="inline-flex items-center rounded-full border border-status-warn-border bg-status-warn-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-warn-text">
                     Pause: {Math.ceil(announcement.pauseRemainingSec)}s
                   </span>
                 )}
                 {!studentOnly && announcement.queuedCueIds.length > 0 && (
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      isDark ? 'bg-white/15 text-white' : 'bg-[#004898]/15 text-[#004898]'
-                    }`}
-                  >
+                  <span className="inline-flex items-center rounded-full border border-edge bg-surface px-2.5 py-0.5 text-xs font-bold text-ink-secondary">
                     +{announcement.queuedCueIds.length} queued
                   </span>
                 )}
@@ -1254,13 +1097,9 @@ export function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onSkipPause}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                        isDark
-                          ? 'bg-[#EFBD2D] text-[#001836] hover:bg-[#F6D365]'
-                          : 'bg-[#C59436] text-white hover:bg-[#AE7E24]'
-                      }`}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-2.5 py-1 text-xs font-bold text-gold-btn-text transition cursor-pointer"
                     >
-                      <SkipForward className="h-3.5 w-3.5" />
+                      <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                       Skip Pause
                     </button>
                   )}
@@ -1268,20 +1107,16 @@ export function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onPauseResumeSpeech}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                        isDark
-                          ? 'bg-white/15 text-white hover:bg-white/25'
-                          : 'bg-[#004898]/15 text-[#004898] hover:bg-[#004898]/25'
-                      }`}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text transition cursor-pointer"
                     >
                       {announcement.isPaused ? (
                         <>
-                          <Play className="h-3 w-3 fill-current" />
+                          <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                           Resume Speech
                         </>
                       ) : (
                         <>
-                          <Pause className="h-3 w-3" />
+                          <Pause className="h-3 w-3" aria-hidden="true" />
                           Pause Speech
                         </>
                       )}
@@ -1292,13 +1127,9 @@ export function ExamDisplayStage({
                       type="button"
                       onClick={onStopCurrentSpeaking}
                       title="Skip only this announcement and play the next queued announcement"
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
-                        isDark
-                          ? 'bg-[#002B5E] text-white hover:bg-[#00397A] border border-white/25'
-                          : 'bg-white text-[#004898] hover:bg-[#E1ECF8] border border-[#004898]/35'
-                      }`}
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text transition cursor-pointer"
                     >
-                      <SkipForward className="h-3 w-3" />
+                      <SkipForward className="h-3 w-3" aria-hidden="true" />
                       Skip Current
                     </button>
                   )}
@@ -1306,9 +1137,9 @@ export function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onStopSpeaking}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#D7000F] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#B8000D] transition cursor-pointer"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-danger hover:bg-danger-hover px-2.5 py-1 text-xs font-bold text-danger-on transition cursor-pointer"
                     >
-                      <Square className="h-3 w-3" />
+                      <Square className="h-3 w-3" aria-hidden="true" />
                       Stop Audio
                     </button>
                   )}
@@ -1317,11 +1148,9 @@ export function ExamDisplayStage({
             </div>
 
             <p
-              className={`font-semibold leading-relaxed pb-0.5 line-clamp-3 ${
-                projectorMode
-                  ? 'text-xl sm:text-2xl lg:text-3xl'
-                  : 'text-sm sm:text-lg'
-              } ${isDark ? 'text-white' : 'text-black'}`}
+              className={`font-semibold leading-relaxed pb-0.5 line-clamp-3 text-ink ${
+                projectorMode ? 'text-xl sm:text-2xl lg:text-3xl' : 'text-sm sm:text-lg'
+              }`}
             >
               {announcement.isChimePlaying
                 ? isChinese
@@ -1334,4 +1163,4 @@ export function ExamDisplayStage({
       )}
     </div>
   );
-}
+});

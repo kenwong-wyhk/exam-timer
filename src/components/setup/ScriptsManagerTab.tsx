@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -48,7 +48,7 @@ const INSERT_CHIPS = [
   '{materials}',
 ];
 
-export function ScriptsManagerTab({
+export const ScriptsManagerTab = memo(function ScriptsManagerTab({
   scripts,
   initialExamType = null,
   voices,
@@ -57,7 +57,7 @@ export function ScriptsManagerTab({
   onAddScript,
   onDeleteScript,
 }: ScriptsManagerTabProps) {
-  const isDark = theme === 'dark';
+  const idPrefix = useId();
   const [selectedType, setSelectedType] = useState<string>(() => {
     if (initialExamType && scripts.some((s) => s.examType === initialExamType)) {
       return initialExamType;
@@ -79,16 +79,15 @@ export function ScriptsManagerTab({
     }
   }, [initialExamType]);
 
-  const activeScript =
-    scripts.find((s) => s.examType === selectedType) ?? scripts[0] ?? null;
-  const parsed = activeScript ? parseScript(activeScript.rawScript) : { cues: [], warnings: [] };
-  const voiceGroups = groupVoicesByLanguage(voices);
+  const activeScript = scripts.find((s) => s.examType === selectedType) ?? scripts[0] ?? null;
+  const parsed = useMemo(
+    () => (activeScript ? parseScript(activeScript.rawScript) : { cues: [], warnings: [] }),
+    [activeScript],
+  );
+  const voiceGroups = useMemo(() => groupVoicesByLanguage(voices), [voices]);
 
-  const inputCls = `w-full rounded-xl border px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#004898] ${
-    isDark
-      ? 'bg-[#001028] border-[#1D5396] text-white placeholder:text-[#7DA4D4]'
-      : 'bg-white border-[#B8CDE6] text-black placeholder:text-slate-400'
-  }`;
+  const inputCls =
+    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition';
 
   const handleCreateScript = () => {
     const trimmed = newTypeName.trim();
@@ -164,28 +163,27 @@ export function ScriptsManagerTab({
   return (
     <div className="space-y-5">
       {/* Exam Type selector & creation */}
-      <div
-        className={`rounded-2xl border p-4 space-y-3 ${
-          isDark ? 'bg-[#001F47]/90 border-[#1A4E8C]' : 'bg-[#F5F8FC] border-[#C5D5E8]'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Select script template"
+          >
             {scripts.map((s) => (
               <button
                 key={s.examType}
                 type="button"
+                aria-pressed={activeScript?.examType === s.examType}
                 onClick={() => {
                   setSelectedType(s.examType);
                   setUploadStatus('');
                   setUploadError('');
                 }}
-                className={`rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex min-h-9 items-center rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   activeScript?.examType === s.examType
-                    ? 'bg-[#004898] text-white shadow-xs'
-                    : isDark
-                      ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC]'
-                      : 'bg-white hover:bg-[#EBF2FA] text-[#004898] border border-[#C5D5E8]'
+                    ? 'bg-brand text-brand-on shadow-xs'
+                    : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
                 }`}
               >
                 {s.examType}
@@ -194,23 +192,23 @@ export function ScriptsManagerTab({
           </div>
 
           <div className="flex items-center gap-2">
+            <label htmlFor={`${idPrefix}-new-type`} className="sr-only">
+              New exam script type name
+            </label>
             <input
+              id={`${idPrefix}-new-type`}
               type="text"
               value={newTypeName}
               onChange={(e) => setNewTypeName(e.target.value)}
               placeholder="New Exam Type (e.g. Listening)"
-              className={`rounded-xl border px-3 py-1.5 text-xs ${
-                isDark
-                  ? 'bg-[#001028] border-[#1D5396] text-white placeholder:text-[#7DA4D4]'
-                  : 'bg-white border-[#B8CDE6] text-black'
-              }`}
+              className="min-h-9 rounded-xl border border-edge bg-input px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted"
             />
             <button
               type="button"
               onClick={handleCreateScript}
-              className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-success px-3 py-1.5 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add Type
             </button>
           </div>
@@ -219,13 +217,18 @@ export function ScriptsManagerTab({
 
       {activeScript && (
         <div className="space-y-4">
-          {/* Per-Script Voice & Language Settings + File Upload */}
+          {/* Per-Script Voice & Language Settings */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold mb-1 opacity-80">
+              <label
+                htmlFor={`${idPrefix}-script-lang`}
+                className="block text-xs font-semibold mb-1 text-ink-secondary"
+              >
                 Script Default Language
               </label>
               <select
+                id={`${idPrefix}-script-lang`}
+                aria-describedby={`${idPrefix}-script-lang-hint`}
                 value={activeScript.defaultLanguage}
                 onChange={(e) =>
                   onUpdateScript({
@@ -239,16 +242,24 @@ export function ScriptsManagerTab({
                 <option value="zh-HK">Cantonese (zh-HK)</option>
                 <option value="zh-CN">Putonghua (zh-CN)</option>
               </select>
-              <p className={`mt-1 text-[11px] ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
-                Note: Exams marked Putonghua (or named Putonghua / 普通話) automatically override to Putonghua (zh-CN).
+              <p
+                id={`${idPrefix}-script-lang-hint`}
+                className="mt-1 text-xs leading-relaxed text-ink-muted max-w-prose"
+              >
+                Note: Exams marked Putonghua (or named Putonghua / 普通話) automatically override to
+                Putonghua (zh-CN).
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold mb-1 opacity-80">
+              <label
+                htmlFor={`${idPrefix}-script-voice`}
+                className="block text-xs font-semibold mb-1 text-ink-secondary"
+              >
                 Preferred Voice for &ldquo;{activeScript.examType}&rdquo;
               </label>
               <select
+                id={`${idPrefix}-script-voice`}
                 value={activeScript.preferredVoiceURI}
                 onChange={(e) =>
                   onUpdateScript({ ...activeScript, preferredVoiceURI: e.target.value })
@@ -278,17 +289,14 @@ export function ScriptsManagerTab({
                 accept=".txt,.json,text/plain,application/json"
                 onChange={(e) => void handleFileUpload(e)}
                 className="hidden"
+                aria-label="Upload script file"
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
-                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
-                }`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
-                <Upload className="h-3.5 w-3.5" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload .txt / .json Script
               </button>
 
@@ -301,13 +309,9 @@ export function ScriptsManagerTab({
                     'text/plain;charset=utf-8',
                   )
                 }
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
-                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
-                }`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Export .txt
               </button>
 
@@ -320,13 +324,9 @@ export function ScriptsManagerTab({
                     'application/json;charset=utf-8',
                   )
                 }
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'bg-[#00285C] hover:bg-[#00397A] text-[#D7E8FC] border border-[#2868B5]'
-                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#C5D5E8]'
-                }`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
-                <FileText className="h-3.5 w-3.5" />
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 Export .json
               </button>
             </div>
@@ -335,24 +335,28 @@ export function ScriptsManagerTab({
               <button
                 type="button"
                 onClick={() => setPendingDeleteType(activeScript.examType)}
-                className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold cursor-pointer ${
-                  isDark
-                    ? 'text-[#FF7A82] hover:bg-[#D7000F]/20'
-                    : 'text-[#D7000F] hover:bg-[#FDF0F1]'
-                }`}
+                className="inline-flex min-h-9 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Delete Exam Type
               </button>
             )}
           </div>
 
-          {uploadStatus && <p className="text-xs font-semibold text-emerald-400">{uploadStatus}</p>}
-          {uploadError && <p className="text-xs font-semibold text-[#FF7A82]">{uploadError}</p>}
+          {uploadStatus && (
+            <p role="status" aria-live="polite" className="text-xs font-semibold text-success-text">
+              {uploadStatus}
+            </p>
+          )}
+          {uploadError && (
+            <p role="alert" className="text-xs font-semibold text-danger-text">
+              {uploadError}
+            </p>
+          )}
 
           {/* Quick-Insert Tag & Placeholder Chips */}
           <div>
-            <div className={`text-[11px] font-semibold mb-1.5 ${isDark ? 'text-[#9EC4F0]' : 'text-slate-600'}`}>
+            <div className="text-xs font-semibold mb-1.5 text-ink-muted">
               Click to insert trigger, pause, or placeholder at cursor:
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -361,11 +365,7 @@ export function ScriptsManagerTab({
                   key={chip}
                   type="button"
                   onClick={() => handleInsertChip(chip)}
-                  className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold transition cursor-pointer ${
-                    isDark
-                      ? 'bg-[#00285C] hover:bg-[#004898] text-[#9EC6F5] hover:text-white border border-[#2868B5]'
-                      : 'bg-[#F0F5FB] hover:bg-[#004898] text-[#004898] hover:text-white border border-[#C5D5E8]'
-                  }`}
+                  className="inline-flex min-h-8 items-center rounded-md border border-secondary-btn-border bg-secondary-btn px-2 py-1 font-mono text-xs font-semibold text-secondary-btn-text transition hover:bg-brand hover:text-brand-on cursor-pointer"
                 >
                   {chip.trim()}
                 </button>
@@ -374,34 +374,39 @@ export function ScriptsManagerTab({
           </div>
 
           {/* Script Editor */}
-          <textarea
-            ref={editorRef}
-            rows={13}
-            value={activeScript.rawScript}
-            onChange={(e) =>
-              onUpdateScript({ ...activeScript, rawScript: e.target.value })
-            }
-            data-testid="script-editor-textarea"
-            spellCheck={false}
-            className={`${inputCls} font-mono text-xs leading-relaxed`}
-          />
+          <div>
+            <label
+              htmlFor={`${idPrefix}-script-editor`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              Announcement Script ({activeScript.examType})
+            </label>
+            <textarea
+              id={`${idPrefix}-script-editor`}
+              ref={editorRef}
+              rows={13}
+              value={activeScript.rawScript}
+              onChange={(e) => onUpdateScript({ ...activeScript, rawScript: e.target.value })}
+              data-testid="script-editor-textarea"
+              spellCheck={false}
+              className={`${inputCls} font-mono text-xs leading-relaxed`}
+            />
+          </div>
 
           {/* Parse Validation Summary */}
           <div
+            role="status"
+            aria-live="polite"
             className={`rounded-xl border p-3.5 text-xs ${
               parsed.warnings.length > 0
-                ? isDark
-                  ? 'bg-amber-950/30 border-amber-500/50'
-                  : 'bg-amber-50 border-amber-400'
-                : isDark
-                  ? 'bg-emerald-950/25 border-emerald-500/40'
-                  : 'bg-emerald-50 border-emerald-300'
+                ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
+                : 'border-status-success-border bg-status-success-bg text-status-success-text'
             }`}
           >
             <div className="flex items-center gap-2 font-bold">
               {parsed.warnings.length > 0 ? (
                 <>
-                  <AlertTriangle className="h-4 w-4 text-amber-400" />
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     Parsed {parsed.cues.length} valid cues ({parsed.warnings.length} warning
                     {parsed.warnings.length === 1 ? '' : 's'})
@@ -409,14 +414,14 @@ export function ScriptsManagerTab({
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>Script valid — {parsed.cues.length} announcement cues ready.</span>
                 </>
               )}
             </div>
 
             {parsed.warnings.length > 0 && (
-              <ul className="mt-2 space-y-1 list-disc list-inside opacity-90">
+              <ul className="mt-2 space-y-1 list-disc list-inside">
                 {parsed.warnings.map((w) => (
                   <li key={`${w.lineNumber}-${w.line}`}>
                     Line {w.lineNumber}: {w.message}
@@ -446,4 +451,4 @@ export function ScriptsManagerTab({
       />
     </div>
   );
-}
+});

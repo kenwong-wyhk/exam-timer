@@ -267,6 +267,7 @@ function ExamTimerConsole() {
   const [showFactoryResetConfirm, setShowFactoryResetConfirm] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmState | null>(null);
   const [popupNotice, setPopupNotice] = useState<string>('');
+  const popupNoticeTimerRef = useRef<number | null>(null);
   const [isPopupOpen, setIsPopupOpen] = useState<boolean>(false);
   const popupWindowRef = useRef<Window | null>(null);
   const [hostedUpdate, setHostedUpdate] = useState<PersistedAppData | null>(null);
@@ -492,6 +493,13 @@ function ExamTimerConsole() {
     saveAppData(appData);
   }, [appData]);
 
+  // Sync root document theme & native browser color-scheme (scrollbars, date/time pickers, selection)
+  useEffect(() => {
+    const theme = appData.preferences.theme;
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [appData.preferences.theme]);
+
   // Subscribe to AnnouncementController updates
   useEffect(() => {
     return announcementController.subscribe((next) => {
@@ -613,11 +621,13 @@ function ExamTimerConsole() {
   );
 
   // 200ms drift-free timer tick + dual-session tick + live projector broadcast
+  // Quantizes React clock re-renders to 1Hz at 1x speed while preserving 200ms cue precision.
   useEffect(() => {
+    let lastRenderedSecond = Math.floor(getVirtualNow() / 1000);
     const intervalId = window.setInterval(() => {
       const now = getVirtualNow();
-      setVirtualNowMs(now);
 
+      const popupOpen = Boolean(popupWindowRef.current && !popupWindowRef.current.closed);
       if (popupWindowRef.current?.closed) {
         popupWindowRef.current = null;
         setIsPopupOpen(false);
@@ -639,7 +649,9 @@ function ExamTimerConsole() {
       } = stateRef.current;
 
       // Clear expired student extension notice
+      let extExpired = false;
       if (extNotice && now >= extNotice.expiresAtMs) {
+        extExpired = true;
         setExtensionNotice(null);
       }
 
@@ -712,7 +724,18 @@ function ExamTimerConsole() {
         res1.session !== cur1 ||
         next2 !== cur2 ||
         res1.cuesToFire.length > 0 ||
-        cuesToFire2.length > 0;
+        cuesToFire2.length > 0 ||
+        extExpired;
+
+      const currentSec = Math.floor(now / 1000);
+      if (
+        clockAnchorRef.current.speedMultiplier > 1 ||
+        anyChanged ||
+        currentSec !== lastRenderedSecond
+      ) {
+        lastRenderedSecond = currentSec;
+        setVirtualNowMs(now);
+      }
 
       broadcasterRef.current?.publish(
         {
@@ -733,6 +756,7 @@ function ExamTimerConsole() {
           showAnnouncementCaptions: preferences.showAnnouncementCaptions,
         },
         anyChanged,
+        popupOpen,
       );
     }, 200);
 
@@ -786,11 +810,14 @@ function ExamTimerConsole() {
     document.title = pageTitle;
   }, [pageTitle]);
 
-  // Cleanup fullscreen auto-reveal timer on unmount
+  // Cleanup fullscreen auto-reveal & popup-notice timers on unmount
   useEffect(() => {
     return () => {
       if (fsHideTimerRef.current !== null) {
         window.clearTimeout(fsHideTimerRef.current);
+      }
+      if (popupNoticeTimerRef.current !== null) {
+        window.clearTimeout(popupNoticeTimerRef.current);
       }
     };
   }, []);
@@ -846,10 +873,6 @@ function ExamTimerConsole() {
       if (e.key === 'Escape') {
         if (st.isProjectorFullscreen) {
           st.handleExitFullscreen();
-        } else if (st.setupModalOpen && !st.hasConfirmModalOpen) {
-          setSetupModalOpen(false);
-        } else if (st.venuePopoverOpen && !st.hasConfirmModalOpen) {
-          setVenuePopover('closed');
         }
       } else if (
         (e.key === 'f' || e.key === 'F') &&
@@ -1905,7 +1928,13 @@ function ExamTimerConsole() {
       setPopupNotice(
         'Pop-up was blocked by the browser. Allow pop-ups for this page or use Full-Screen Projector Mode.',
       );
-      window.setTimeout(() => setPopupNotice(''), 6000);
+      if (popupNoticeTimerRef.current !== null) {
+        window.clearTimeout(popupNoticeTimerRef.current);
+      }
+      popupNoticeTimerRef.current = window.setTimeout(() => {
+        popupNoticeTimerRef.current = null;
+        setPopupNotice('');
+      }, 6000);
     } else {
       popupWindowRef.current = win;
       setIsPopupOpen(true);
@@ -1915,6 +1944,152 @@ function ExamTimerConsole() {
 
   const isDark = appData.preferences.theme === 'dark';
   const hasPreCues = parsedScript.cues.some((c) => c.triggerKind === 'PRE');
+  const minuteNowMs = Math.floor(virtualNowMs / 60_000) * 60_000;
+
+  // Stable ref-backed callbacks so React.memo children (SetupModal, VenueSchedulePanel, CueTimelinePanel, etc.)
+  // do NOT re-render on every clock tick!
+  const handlersRef = useRef({
+    handleUpdateConfigMeta,
+    handleSaveExam,
+    handleBulkUpdateExams,
+    handleDeleteExam,
+    handleDeleteExams,
+    handleSelectExam,
+    handleBulkImportExams,
+    handleUpdateScript,
+    handleAddScript,
+    handleDeleteScript,
+    handleUpdateVoiceSettings,
+    handleTestLanguageVoice,
+    handleTestActiveExamVoice,
+    handleSetSpeedMultiplier,
+    handleJumpToNextCue,
+    handleTestNextAnnouncement,
+    handleResetClockToRealTime,
+    handleUpdatePreferences,
+    handleImportBackup,
+    handleSelectVenue,
+    handleSelectVenueDate,
+    handleLoadVenueSession,
+    handleStartNow,
+    handleStartFromPreExam,
+    handleArmPreExam,
+    handlePauseResume,
+    handleAdjustMinutes,
+    handleEnterFullscreen,
+    handleOpenProjectorWindow,
+    handleSpeakCueNow,
+    handleConfirmReset,
+    handleConfirmFactoryReset,
+  });
+  handlersRef.current = {
+    handleUpdateConfigMeta,
+    handleSaveExam,
+    handleBulkUpdateExams,
+    handleDeleteExam,
+    handleDeleteExams,
+    handleSelectExam,
+    handleBulkImportExams,
+    handleUpdateScript,
+    handleAddScript,
+    handleDeleteScript,
+    handleUpdateVoiceSettings,
+    handleTestLanguageVoice,
+    handleTestActiveExamVoice,
+    handleSetSpeedMultiplier,
+    handleJumpToNextCue,
+    handleTestNextAnnouncement,
+    handleResetClockToRealTime,
+    handleUpdatePreferences,
+    handleImportBackup,
+    handleSelectVenue,
+    handleSelectVenueDate,
+    handleLoadVenueSession,
+    handleStartNow,
+    handleStartFromPreExam,
+    handleArmPreExam,
+    handlePauseResume,
+    handleAdjustMinutes,
+    handleEnterFullscreen,
+    handleOpenProjectorWindow,
+    handleSpeakCueNow,
+    handleConfirmReset,
+    handleConfirmFactoryReset,
+  };
+
+  const stableHandlers = useMemo(
+    () => ({
+      closeSetup: () => setSetupModalOpen(false),
+      closeVenue: () => setVenuePopover('closed'),
+      requestReset: () => setShowResetConfirm(true),
+      cancelReset: () => setShowResetConfirm(false),
+      requestFactoryReset: () => setShowFactoryResetConfirm(true),
+      cancelFactoryReset: () => setShowFactoryResetConfirm(false),
+      cancelPendingConfirm: () => setPendingConfirm(null),
+      openScriptsSettings: () => {
+        setSetupInitialTab('scripts');
+        setSetupModalOpen(true);
+      },
+      skipPause: () => announcementController.skipCurrentPause(),
+      pauseResumeSpeech: () => {
+        if (stateRef.current.announcement.isPaused) announcementController.resumeSpeech();
+        else announcementController.pauseSpeech();
+      },
+      stopCurrentSpeaking: () => announcementController.stopCurrent(),
+      stopSpeaking: () => announcementController.stopAll(),
+      unmute: () =>
+        handlersRef.current.handleUpdateVoiceSettings({
+          ...stateRef.current.voiceSettings,
+          muted: false,
+        }),
+      selectExamFromSetup: (id: string) => {
+        handlersRef.current.handleSelectExam(id);
+        setSetupModalOpen(false);
+      },
+      updateConfigMeta: (next: ConfigMetadata) => handlersRef.current.handleUpdateConfigMeta(next),
+      saveExam: (exam: ExamItem) => handlersRef.current.handleSaveExam(exam),
+      bulkUpdateExams: (ids: string[], patch: Partial<ExamItem>) =>
+        handlersRef.current.handleBulkUpdateExams(ids, patch),
+      deleteExam: (id: string) => handlersRef.current.handleDeleteExam(id),
+      deleteExams: (ids: string[]) => handlersRef.current.handleDeleteExams(ids),
+      bulkImportExams: (exams: ExamItem[], replace: boolean) =>
+        handlersRef.current.handleBulkImportExams(exams, replace),
+      updateScript: (script: ScriptConfig) => handlersRef.current.handleUpdateScript(script),
+      addScript: (script: ScriptConfig) => handlersRef.current.handleAddScript(script),
+      deleteScript: (examType: string) => handlersRef.current.handleDeleteScript(examType),
+      updateVoiceSettings: (next: VoiceSettings) =>
+        handlersRef.current.handleUpdateVoiceSettings(next),
+      testLanguageVoice: (lang: ResolvedLanguage) =>
+        handlersRef.current.handleTestLanguageVoice(lang),
+      testActiveExamVoice: () => handlersRef.current.handleTestActiveExamVoice(),
+      setSpeedMultiplier: (speed: number) => handlersRef.current.handleSetSpeedMultiplier(speed),
+      jumpToNextCue: () => handlersRef.current.handleJumpToNextCue(),
+      testNextAnnouncement: () => handlersRef.current.handleTestNextAnnouncement(),
+      resetClockToRealTime: () => handlersRef.current.handleResetClockToRealTime(),
+      updatePreferences: (next: AppPreferences) =>
+        handlersRef.current.handleUpdatePreferences(next),
+      importBackup: (data: PersistedAppData) => handlersRef.current.handleImportBackup(data),
+      selectVenue: (v: string) => handlersRef.current.handleSelectVenue(v),
+      selectVenueDate: (d: string) => handlersRef.current.handleSelectVenueDate(d),
+      loadVenueSession: (
+        s: VenueExamSession,
+        m?: 'auto' | 'primaryOnly' | 'secondaryOnly',
+      ) => handlersRef.current.handleLoadVenueSession(s, m),
+      startNow: () => handlersRef.current.handleStartNow(),
+      startFromPreExam: () => handlersRef.current.handleStartFromPreExam(),
+      armPreExam: (preMs: number, exactMs?: number) =>
+        handlersRef.current.handleArmPreExam(preMs, exactMs),
+      pauseResume: () => handlersRef.current.handlePauseResume(),
+      adjustMinutes: (delta: number) => handlersRef.current.handleAdjustMinutes(delta),
+      enterFullscreen: () => handlersRef.current.handleEnterFullscreen(),
+      openProjectorWindow: () => handlersRef.current.handleOpenProjectorWindow(),
+      speakCueNow: (cue: ParsedCue, board: 1 | 2) =>
+        handlersRef.current.handleSpeakCueNow(cue, board),
+      confirmReset: () => handlersRef.current.handleConfirmReset(),
+      confirmFactoryReset: () => handlersRef.current.handleConfirmFactoryReset(),
+    }),
+    [],
+  );
 
   // Missing OS voice pack diagnostics (Invigilator-only!)
   const missingVoiceLabels = useMemo(() => {
@@ -1964,10 +2139,11 @@ function ExamTimerConsole() {
   // --- Full-Screen Projector Mode (Distraction-free, zero invigilator reminders/clutter) ---
   if (isProjectorFullscreen) {
     return (
-      <div
+      <main
+        aria-label="Full-Screen Student Examination Display"
         onMouseMove={revealFsControls}
         onTouchStart={revealFsControls}
-        className={`relative h-screen h-dvh w-full overflow-hidden ${isDark ? 'bg-[#00204A]' : 'bg-white'}`}
+        className="relative h-screen h-dvh w-full overflow-hidden bg-canvas"
       >
         <ExamDisplayStage
           exam={activeExam}
@@ -1987,8 +2163,9 @@ function ExamTimerConsole() {
           studentOnly={true}
         />
 
-        {/* Auto-fading subtle hover controls (Escape / F also exits) */}
+        {/* Auto-fading subtle hover/focus controls (Escape / F also exits) */}
         <div
+          onFocus={revealFsControls}
           onMouseEnter={() => {
             if (fsHideTimerRef.current !== null) {
               window.clearTimeout(fsHideTimerRef.current);
@@ -1997,23 +2174,23 @@ function ExamTimerConsole() {
             setFsControlsVisible(true);
           }}
           onMouseLeave={revealFsControls}
-          className={`fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-xl border px-3 py-2 transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto ${
+          className={`fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-xl border border-edge-strong bg-surface/95 px-3 py-2 text-ink shadow-lg transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto ${
             fsControlsVisible
               ? 'opacity-95 pointer-events-auto'
               : 'opacity-0 pointer-events-none'
-          } ${
-            isDark
-              ? 'bg-[#001836]/95 border-[#2868B5] text-white'
-              : 'bg-white/95 border-[#004898]/40 text-[#004898] shadow-lg'
           }`}
         >
           {isAnyBoardActive && (
             <button
               type="button"
               onClick={handlePauseResume}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold hover:bg-[#004898]/20 cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
             >
-              {isAnyPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {isAnyPaused ? (
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
               {isAnyPaused ? 'Resume' : 'Pause'}
             </button>
           )}
@@ -2025,22 +2202,27 @@ function ExamTimerConsole() {
                 theme: isDark ? 'light' : 'dark',
               })
             }
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold hover:bg-[#004898]/20 cursor-pointer"
+            aria-label={`Switch to ${isDark ? 'Light' : 'Dark'} theme`}
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
           >
-            {isDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            {isDark ? (
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             Theme
           </button>
           <button
             type="button"
             onClick={handleExitFullscreen}
             data-testid="exit-fullscreen-btn"
-            className="inline-flex items-center gap-1 rounded-lg bg-[#004898] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-2.5 py-1 text-xs font-bold text-brand-on cursor-pointer"
           >
-            <Minimize2 className="h-3.5 w-3.5" />
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
             Exit Projector (Esc)
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -2050,27 +2232,19 @@ function ExamTimerConsole() {
 
   // --- Standard Invigilator Main View ---
   return (
-    <div
-      className={`min-h-screen min-h-dvh flex flex-col ${
-        isDark ? 'bg-[#00122A] text-white' : 'bg-[#F4F7FB] text-black'
-      }`}
-    >
+    <div className="min-h-screen min-h-dvh flex flex-col bg-canvas text-ink">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       {/* Top Invigilator Navigation Bar — Clean, Minimal WYHK Header */}
-      <header
-        className={`sticky top-0 z-30 shrink-0 border-b-2 border-[#D7000F] shadow-sm ${
-          isDark ? 'bg-[#004898] text-white' : 'bg-white text-black'
-        }`}
-      >
-        <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <header className="sticky top-0 z-30 shrink-0 border-b-2 border-wyhk-red bg-header text-header-text shadow-sm">
+        <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
           {/* Minimal Brand Title + Active Language Pill */}
           <div className="flex items-center gap-2.5">
-            <span
-              className={`text-sm sm:text-base font-extrabold tracking-tight whitespace-nowrap ${
-                isDark ? 'text-white' : 'text-[#004898]'
-              }`}
-            >
+            <h1 className="text-base sm:text-lg font-extrabold tracking-tight whitespace-nowrap text-header-text">
               Exam Timer
-            </span>
+            </h1>
             <span
               data-testid="active-language-badge"
               title={
@@ -2080,18 +2254,12 @@ function ExamTimerConsole() {
                     ? `No exact ${resolvedLanguage} voice pack installed`
                     : 'TTS Unavailable'
               }
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                 resolvedLanguage === 'zh-CN'
-                  ? isDark
-                    ? 'bg-[#EFBD2D] text-[#001836]'
-                    : 'bg-[#FEF4D6] text-[#8A5600] border border-[#C59436]'
+                  ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                   : resolvedLanguage === 'zh-HK'
-                    ? isDark
-                      ? 'bg-emerald-500/25 text-emerald-100 border border-emerald-300/60'
-                      : 'bg-emerald-50 text-emerald-900 border border-emerald-500'
-                    : isDark
-                      ? 'bg-[#002D63] text-white border border-white/25'
-                      : 'bg-[#EBF2FA] text-[#004898] border border-[#004898]/35'
+                    ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                    : 'border-header-btn-border bg-header-btn text-header-btn-text'
               }`}
             >
               {getLanguageDisplayName(resolvedLanguage)}
@@ -2100,10 +2268,10 @@ function ExamTimerConsole() {
               <span
                 title="Screen Wake Lock active"
                 className={`hidden md:inline-flex items-center gap-1 text-[11px] font-bold ${
-                  isDark ? 'text-[#EFBD2D]' : 'text-emerald-700'
+                  isDark ? 'text-wyhk-gold' : 'text-success-text'
                 }`}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Awake
               </span>
             )}
@@ -2125,33 +2293,29 @@ function ExamTimerConsole() {
                       : 'Select this room or venue'
                   }
                   aria-expanded={venuePopover === 'rooms'}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
                     venuePopover === 'rooms'
-                      ? isDark
-                        ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
-                        : 'bg-[#004898] text-white border-[#004898]'
-                      : isDark
-                        ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-white'
-                        : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
+                      ? 'border-status-paused-border bg-gold-btn text-gold-btn-text'
+                      : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
                   }`}
                 >
                   <MapPin
+                    aria-hidden="true"
                     className={`h-3.5 w-3.5 shrink-0 ${
                       venuePopover === 'rooms'
                         ? ''
                         : isDark
-                          ? 'text-[#EFBD2D]'
-                          : 'text-[#004898]'
+                          ? 'text-wyhk-gold'
+                          : 'text-brand-text'
                     }`}
                   />
                   <span>{validSelectedVenue ?? 'Select Venue'}</span>
                   {validRoomCode && (
-                    <span className="text-[11px] font-semibold opacity-75">
-                      ({validRoomCode})
-                    </span>
+                    <span className="text-[11px] font-semibold opacity-85">({validRoomCode})</span>
                   )}
                   <ChevronDown
-                    className={`h-3.5 w-3.5 shrink-0 opacity-80 transition-transform ${
+                    aria-hidden="true"
+                    className={`h-3.5 w-3.5 shrink-0 opacity-85 transition-transform ${
                       venuePopover === 'rooms' ? 'rotate-180' : ''
                     }`}
                   />
@@ -2163,11 +2327,7 @@ function ExamTimerConsole() {
                     data-testid="venue-date-selector"
                     value={selectedVenueDate}
                     onChange={(e) => handleSelectVenueDate(e.target.value)}
-                    className={`rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                      isDark
-                        ? 'bg-[#002B5E] border-white/25 text-white'
-                        : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
-                    }`}
+                    className="min-h-10 rounded-xl border border-header-btn-border bg-header-btn px-2.5 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                   >
                     {selectedVenueDate &&
                       !availableDates.some(([iso]) => iso === selectedVenueDate) && (
@@ -2190,11 +2350,7 @@ function ExamTimerConsole() {
                     onClick={() => handleSelectVenueDate(todayIso)}
                     data-testid="venue-header-today-btn"
                     title="Jump to today's examinations"
-                    className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                      isDark
-                        ? 'bg-[#EFBD2D] hover:bg-[#F6D365] text-[#001836] border-[#FCE28A]'
-                        : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border-[#C59436]'
-                    }`}
+                    className="inline-flex min-h-10 items-center rounded-xl border border-status-paused-border bg-gold-btn hover:bg-gold-btn-hover px-3 py-2 text-xs font-bold text-gold-btn-text transition cursor-pointer whitespace-nowrap"
                   >
                     Today
                   </button>
@@ -2209,24 +2365,21 @@ function ExamTimerConsole() {
                     }
                     title="View or switch exam slots in this venue"
                     aria-expanded={venuePopover === 'slots'}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                       venuePopover === 'slots'
-                        ? isDark
-                          ? 'bg-[#EFBD2D] text-[#001836] border-[#FCE28A]'
-                          : 'bg-[#004898] text-white border-[#004898]'
-                        : isDark
-                          ? 'bg-[#002B5E] hover:bg-[#00397A] border-white/25 text-[#CFE4FF]'
-                          : 'bg-[#F5F8FC] hover:bg-[#E1ECF8] border-[#B8CDE6] text-[#004898]'
+                        ? 'border-status-paused-border bg-gold-btn text-gold-btn-text'
+                        : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
                     }`}
                   >
-                    <Layers className="h-3.5 w-3.5 shrink-0" />
+                    <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>
                       {venueSessions.length === 0
                         ? 'No exams'
                         : `${venueSessions.length} ${venueSessions.length === 1 ? 'slot' : 'slots'}`}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 shrink-0 opacity-80 transition-transform ${
+                      aria-hidden="true"
+                      className={`h-3.5 w-3.5 shrink-0 opacity-85 transition-transform ${
                         venuePopover === 'slots' ? 'rotate-180' : ''
                       }`}
                     />
@@ -2243,11 +2396,7 @@ function ExamTimerConsole() {
                   data-testid="exam-selector"
                   value={activeExam?.id ?? ''}
                   onChange={(e) => handleSelectExam(e.target.value)}
-                  className={`min-w-[170px] flex-1 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#EFBD2D] cursor-pointer ${
-                    isDark
-                      ? 'bg-[#002B5E] border-white/25 text-white'
-                      : 'bg-[#F5F8FC] border-[#B8CDE6] text-black'
-                  }`}
+                  className="min-h-10 min-w-[170px] flex-1 rounded-xl border border-header-btn-border bg-header-btn px-3 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                 >
                   {appData.exams.map((exam) => {
                     const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
@@ -2270,10 +2419,16 @@ function ExamTimerConsole() {
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-2">
-            {/* Quick Silent / Mute Audio Toggle (for Listening / Dictation or live mic) */}
+            {/* Quick Silent / Mute Audio Toggle */}
             <button
               type="button"
               data-testid="mute-audio-toggle-btn"
+              aria-pressed={appData.voiceSettings.muted}
+              aria-label={
+                appData.voiceSettings.muted
+                  ? 'Unmute voice announcements and chimes'
+                  : 'Mute voice announcements and chimes'
+              }
               onClick={() => {
                 const nextMuted = !appData.voiceSettings.muted;
                 if (nextMuted) announcementController.stopAll();
@@ -2287,22 +2442,23 @@ function ExamTimerConsole() {
                   ? 'Audio is muted (Silent Mode ON). Click to unmute voice announcements & chime.'
                   : 'Mute all voice announcements & chimes (useful for Listening/Dictation exams or live microphone)'
               }
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                 appData.voiceSettings.muted
-                  ? 'bg-[#D7000F] text-white border border-[#FF8A92]'
-                  : isDark
-                    ? 'bg-[#002B5E] hover:bg-[#00397A] text-white border border-white/25'
-                    : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#B8CDE6]'
+                  ? 'border-status-crit-border bg-danger text-danger-on hover:bg-danger-hover'
+                  : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
               }`}
             >
               {appData.voiceSettings.muted ? (
                 <>
-                  <VolumeX className="h-4 w-4" />
+                  <VolumeX className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden xl:inline">Muted</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className={`h-4 w-4 ${isDark ? 'text-[#EFBD2D]' : 'text-[#004898]'}`} />
+                  <Volume2
+                    aria-hidden="true"
+                    className={`h-4 w-4 ${isDark ? 'text-wyhk-gold' : 'text-brand-text'}`}
+                  />
                   <span className="hidden xl:inline">Sound ON</span>
                 </>
               )}
@@ -2316,12 +2472,8 @@ function ExamTimerConsole() {
                   ? 'Exam active — click requires confirmation before playing test audio'
                   : 'Test chime & announcement voice for active exam'
               }
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                isAnyBoardActive ? 'opacity-60' : ''
-              } ${
-                isDark
-                  ? 'bg-[#002B5E] hover:bg-[#00397A] text-white border border-white/25'
-                  : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#B8CDE6]'
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-header-btn-border bg-header-btn hover:bg-header-btn-hover px-3 py-2 text-xs font-bold text-header-btn-text transition cursor-pointer ${
+                isAnyBoardActive ? 'opacity-70' : ''
               }`}
             >
               <span className="hidden lg:inline">Test Audio</span>
@@ -2337,14 +2489,17 @@ function ExamTimerConsole() {
                 })
               }
               data-testid="theme-toggle-btn"
+              aria-label={`Switch to ${isDark ? 'WYHK Classic White (Light)' : 'WYHK Royal Blue (Dark)'} mode`}
               title={`Switch to ${isDark ? 'WYHK Classic White' : 'WYHK Royal Blue'} Mode`}
-              className={`inline-flex items-center justify-center rounded-xl p-2 transition cursor-pointer ${
-                isDark
-                  ? 'bg-[#002B5E] hover:bg-[#00397A] text-[#EFBD2D] border border-white/25'
-                  : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898] border border-[#B8CDE6]'
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-header-btn-border bg-header-btn hover:bg-header-btn-hover transition cursor-pointer ${
+                isDark ? 'text-wyhk-gold' : 'text-brand-text'
               }`}
             >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {isDark ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
 
             <button
@@ -2355,13 +2510,9 @@ function ExamTimerConsole() {
                 setSetupModalOpen(true);
               }}
               data-testid="open-setup-btn"
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
-                isDark
-                  ? 'bg-white text-[#004898] hover:bg-[#EBF2FA]'
-                  : 'bg-[#004898] text-white hover:bg-[#0058B8]'
-              }`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-header-cta hover:bg-header-cta-hover px-3.5 py-2 text-xs sm:text-sm font-bold text-header-cta-text transition cursor-pointer"
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-4 w-4" aria-hidden="true" />
               Settings
             </button>
           </div>
@@ -2369,19 +2520,22 @@ function ExamTimerConsole() {
       </header>
 
       {/* Main Content Container */}
-      <main className="mx-auto w-full max-w-[1680px] flex-1 flex flex-col gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1680px] flex-1 flex flex-col gap-3 px-4 py-3 sm:px-6 sm:py-3.5 focus:outline-none"
+      >
         {/* Recovered Live Session Notice (Invigilator-only) */}
         {recoveredNotice && (
           <div
+            role="status"
+            aria-live="polite"
             data-testid="recovered-session-banner"
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs sm:text-sm ${
-              isDark
-                ? 'border-emerald-400/60 bg-emerald-600/20 text-emerald-100'
-                : 'border-emerald-600 bg-emerald-50 text-emerald-950'
-            }`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-status-success-border bg-status-success-bg px-4 py-2.5 text-xs sm:text-sm text-status-success-text"
           >
             <div className="font-semibold">
-              Recovered active exam session automatically after page reload. Click any button to unlock browser audio if needed.
+              Recovered active exam session automatically after page reload. Click any button to
+              unlock browser audio if needed.
             </div>
             <button
               type="button"
@@ -2389,7 +2543,7 @@ function ExamTimerConsole() {
                 announcementController.unlockAudio();
                 setRecoveredNotice(false);
               }}
-              className="rounded-lg bg-emerald-700 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
+              className="inline-flex min-h-9 items-center rounded-lg bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
             >
               Unlock Audio &amp; Dismiss
             </button>
@@ -2399,19 +2553,20 @@ function ExamTimerConsole() {
         {/* TTS Audio Failure Alert (Invigilator-only — never silently swallowed!) */}
         {announcement.lastError && (
           <div
+            role="alert"
             data-testid="tts-error-banner"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#FF5A65] bg-[#D7000F]/95 px-4 py-3 text-xs sm:text-sm text-white shadow-lg"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-status-crit-border bg-danger px-4 py-3 text-xs sm:text-sm text-danger-on shadow-lg"
           >
             <div className="flex items-center gap-2 font-bold">
-              <AlertTriangle className="h-5 w-5 shrink-0 text-[#FCE28A]" />
+              <AlertTriangle className="h-5 w-5 shrink-0 text-wyhk-gold" aria-hidden="true" />
               <span>AUDIO FAILURE — ANNOUNCE MANUALLY: {announcement.lastError}</span>
             </div>
             <button
               type="button"
               onClick={() => announcementController.dismissError()}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/20 px-3 py-1 text-xs font-bold text-white hover:bg-white/30 cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-danger-hover border border-white/30 px-3 py-1 text-xs font-bold text-danger-on hover:opacity-90 cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
               Dismiss
             </button>
           </div>
@@ -2421,17 +2576,14 @@ function ExamTimerConsole() {
         {missingVoiceLabels.length > 0 && (
           <div
             data-testid="missing-voice-pack-banner"
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
-              isDark
-                ? 'border-[#EFBD2D]/70 bg-amber-950/45 text-[#FCE28A]'
-                : 'border-amber-500 bg-amber-50 text-amber-950'
-            }`}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs text-status-warn-text"
           >
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 <strong>OS Voice Pack Not Detected:</strong> No matching speech voice installed for{' '}
-                <strong>{missingVoiceLabels.join(', ')}</strong>. Announcements may be silent or use the wrong accent — install Windows Speech Packs or read live on the microphone.
+                <strong>{missingVoiceLabels.join(', ')}</strong>. Announcements may be silent or use
+                the wrong accent — install Windows Speech Packs or read live on the microphone.
               </span>
             </div>
             <button
@@ -2440,24 +2592,20 @@ function ExamTimerConsole() {
                 setSetupInitialTab('voice');
                 setSetupModalOpen(true);
               }}
-              className="rounded-lg bg-[#C59436] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#AE7E24] cursor-pointer"
+              className="inline-flex min-h-9 items-center rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-3 py-1.5 text-xs font-bold text-gold-btn-text cursor-pointer"
             >
               Check Voices
             </button>
           </div>
         )}
 
-        {/* Exam-Specific Invigilator Notes Strip (e.g., Flag Raising 8:10, F1 Maths NO Calculators — Invigilator-only!) */}
+        {/* Exam-Specific Invigilator Notes Strip (Invigilator-only!) */}
         {activeExamNotes.length > 0 && (
           <div
             data-testid="exam-notes-banner"
-            className={`flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs ${
-              isDark
-                ? 'border-[#3B82D6]/60 bg-[#00285C]/80 text-[#DCEBFF]'
-                : 'border-[#004898]/40 bg-[#EBF2FA] text-[#00326E]'
-            }`}
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-status-info-border bg-status-info-bg px-4 py-2.5 text-xs text-status-info-text"
           >
-            <Info className="h-4 w-4 shrink-0 text-[#EFBD2D]" />
+            <Info className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {activeExamNotes.map((item) => (
                 <span key={item.label}>
@@ -2471,28 +2619,28 @@ function ExamTimerConsole() {
         {/* Hosted exam-config.json Update Notice (Invigilator-only) */}
         {hostedUpdate && (
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
-              isDark
-                ? 'border-emerald-400/60 bg-emerald-600/20 text-emerald-100'
-                : 'border-emerald-600 bg-emerald-50 text-emerald-950'
-            }`}
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-success-border bg-status-success-bg px-4 py-3 text-xs sm:text-sm text-status-success-text"
           >
             <div className="font-semibold">
-              Updated timetable available on server: <strong>{hostedUpdate.configMeta.termName}</strong> ({hostedUpdate.exams.length} exams). Room voice &amp; theme settings will be kept.
+              Updated timetable available on server:{' '}
+              <strong>{hostedUpdate.configMeta.termName}</strong> ({hostedUpdate.exams.length}{' '}
+              exams). Room voice &amp; theme settings will be kept.
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleLoadHostedUpdate}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Load Update
               </button>
               <button
                 type="button"
                 onClick={() => setHostedUpdate(null)}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-semibold opacity-75 hover:opacity-100 cursor-pointer"
+                className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:underline cursor-pointer"
               >
                 Dismiss
               </button>
@@ -2504,16 +2652,13 @@ function ExamTimerConsole() {
         {isRehearsalActive && (
           <div
             data-testid="rehearsal-active-banner"
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm ${
-              isDark
-                ? 'border-[#EFBD2D] bg-[#C59436]/20 text-[#FCE28A]'
-                : 'border-[#C59436] bg-[#FEF4D6] text-[#7A540E]'
-            }`}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-warn-border bg-status-warn-bg px-4 py-3 text-xs sm:text-sm text-status-warn-text"
           >
             <div className="flex items-center gap-2 font-bold">
-              <FastForward className="h-4 w-4" />
+              <FastForward className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                REHEARSAL MODE ACTIVE ({speedMultiplier}x speed) — Virtual clock is active for testing.
+                REHEARSAL MODE ACTIVE ({speedMultiplier}x speed) — Virtual clock is active for
+                testing.
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -2521,18 +2666,18 @@ function ExamTimerConsole() {
                 <button
                   type="button"
                   onClick={handleJumpToNextCue}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#C59436] px-3 py-1 text-xs font-bold text-white hover:bg-[#AE7E24] cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-3 py-1 text-xs font-bold text-gold-btn-text cursor-pointer"
                 >
-                  <SkipForward className="h-3.5 w-3.5" />
+                  <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                   Jump to {nextPendingTimedCue.cue.triggerTag}
                 </button>
               )}
               <button
                 type="button"
                 onClick={handleResetClockToRealTime}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#004898] px-3 py-1 text-xs font-bold text-white hover:bg-[#0058B8] cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1 text-xs font-bold text-brand-on cursor-pointer"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Return to Real Clock (1x)
               </button>
             </div>
@@ -2541,50 +2686,24 @@ function ExamTimerConsole() {
 
         {popupNotice && (
           <div
-            className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
-              isDark
-                ? 'border-[#C59436] bg-[#C59436]/20 text-[#FCE28A]'
-                : 'border-[#C59436] bg-[#FEF4D6] text-[#8A5600]'
-            }`}
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs font-semibold text-status-warn-text"
           >
             <span>{popupNotice}</span>
             <button
               type="button"
               onClick={() => setPopupNotice('')}
               aria-label="Dismiss pop-up notice"
-              className="rounded p-0.5 hover:opacity-75 cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-surface-hover cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        {/* Floating Invigilator-Only Room & Exam Slot Pop-Out (auto-hides after selection) */}
-        {venueGroups.length > 0 && venuePopover !== 'closed' && (
-          <VenueSchedulePanel
-            mode={validSelectedVenue ? venuePopover : 'rooms'}
-            exams={appData.exams}
-            venueGroups={venueGroups}
-            selectedVenue={validSelectedVenue}
-            selectedDate={selectedVenueDate}
-            sessions={venueSessions}
-            todayIso={todayIso}
-            nowMs={virtualNowMs}
-            activeExamId={activeExam?.id ?? null}
-            dualMode={dualMode}
-            secondaryExamId={secondaryExam?.id ?? null}
-            theme={appData.preferences.theme}
-            clockFormat={appData.preferences.clockFormat}
-            onSelectVenue={handleSelectVenue}
-            onSelectDate={handleSelectVenueDate}
-            onSwitchMode={setVenuePopover}
-            onClose={() => setVenuePopover('closed')}
-            onLoadSession={handleLoadVenueSession}
-          />
-        )}
-
-        {/* Two-Column Zero-Scroll Invigilator Cockpit */}
-        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_336px] xl:grid-cols-[minmax(0,1fr)_372px] 2xl:grid-cols-[minmax(0,1fr)_400px] gap-4 lg:items-stretch">
+        {/* Two-Column Zero-Scroll Invigilator Cockpit (rem-scaled sidebar tracks for clean 200% text scaling) */}
+        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,23.5rem)] xl:grid-cols-[minmax(0,1fr)_minmax(23rem,25rem)] gap-4 lg:items-stretch">
           <div className="min-w-0 flex flex-col gap-3">
             {/* Primary Display Stage (Real Time + Remaining Time + 1 or 2 Exam Boards) */}
             <ExamDisplayStage
@@ -2603,14 +2722,11 @@ function ExamTimerConsole() {
               showAnnouncementCaptions={appData.preferences.showAnnouncementCaptions}
               projectorMode={false}
               studentOnly={false}
-              onSkipPause={() => announcementController.skipCurrentPause()}
-              onPauseResumeSpeech={() => {
-                if (announcement.isPaused) announcementController.resumeSpeech();
-                else announcementController.pauseSpeech();
-              }}
-              onStopCurrentSpeaking={() => announcementController.stopCurrent()}
-              onStopSpeaking={() => announcementController.stopAll()}
-              onQuickEditExam={handleSaveExam}
+              onSkipPause={stableHandlers.skipPause}
+              onPauseResumeSpeech={stableHandlers.pauseResumeSpeech}
+              onStopCurrentSpeaking={stableHandlers.stopCurrentSpeaking}
+              onStopSpeaking={stableHandlers.stopSpeaking}
+              onQuickEditExam={stableHandlers.saveExam}
             />
 
             {/* Invigilator Controls */}
@@ -2627,14 +2743,14 @@ function ExamTimerConsole() {
               hasPreCues={hasPreCues}
               isPopupOpen={isPopupOpen}
               onSetAdjustTarget={setAdjustTarget}
-              onStartNow={handleStartNow}
-              onStartFromPreExam={handleStartFromPreExam}
-              onArmPreExam={handleArmPreExam}
-              onPauseResume={handlePauseResume}
-              onAdjustMinutes={handleAdjustMinutes}
-              onRequestReset={() => setShowResetConfirm(true)}
-              onEnterFullscreen={handleEnterFullscreen}
-              onOpenProjectorWindow={handleOpenProjectorWindow}
+              onStartNow={stableHandlers.startNow}
+              onStartFromPreExam={stableHandlers.startFromPreExam}
+              onArmPreExam={stableHandlers.armPreExam}
+              onPauseResume={stableHandlers.pauseResume}
+              onAdjustMinutes={stableHandlers.adjustMinutes}
+              onRequestReset={stableHandlers.requestReset}
+              onEnterFullscreen={stableHandlers.enterFullscreen}
+              onOpenProjectorWindow={stableHandlers.openProjectorWindow}
             />
 
             {appData.preferences.showInvigilatorReminders && (
@@ -2644,15 +2760,15 @@ function ExamTimerConsole() {
                 dualMode={dualMode}
                 secondaryExam={secondaryExam}
                 secondarySession={dualMode ? session2 : null}
-                nowMs={virtualNowMs}
+                nowMs={minuteNowMs}
                 theme={appData.preferences.theme}
                 emergencyContact={appData.preferences.emergencyContact}
               />
             )}
           </div>
 
-          {/* Right-Hand Compact Announcements Sidebar (Zero-scroll 1-click Play/Pause/Stop) */}
-          <aside className="min-w-0 flex flex-col">
+          {/* Right-Hand Compact Announcements Sidebar */}
+          <aside aria-label="Announcement Cues" className="min-w-0 flex flex-col">
             <CueTimelinePanel
               exam={activeExam}
               cues={parsedScript.cues}
@@ -2667,29 +2783,41 @@ function ExamTimerConsole() {
               clockFormat={appData.preferences.clockFormat}
               theme={appData.preferences.theme}
               isMuted={appData.voiceSettings.muted}
-              onUnmute={() =>
-                handleUpdateVoiceSettings({
-                  ...appData.voiceSettings,
-                  muted: false,
-                })
-              }
-              onSpeakCueNow={handleSpeakCueNow}
-              onPauseResumeSpeech={() => {
-                if (announcement.isPaused) announcementController.resumeSpeech();
-                else announcementController.pauseSpeech();
-              }}
-              onSkipPause={() => announcementController.skipCurrentPause()}
-              onStopSpeech={() => announcementController.stopAll()}
-              onOpenScriptsSettings={() => {
-                setSetupInitialTab('scripts');
-                setSetupModalOpen(true);
-              }}
+              onUnmute={stableHandlers.unmute}
+              onSpeakCueNow={stableHandlers.speakCueNow}
+              onPauseResumeSpeech={stableHandlers.pauseResumeSpeech}
+              onSkipPause={stableHandlers.skipPause}
+              onStopSpeech={stableHandlers.stopSpeaking}
+              onOpenScriptsSettings={stableHandlers.openScriptsSettings}
             />
           </aside>
         </div>
       </main>
 
-      {/* Setup & Configuration Modal */}
+      {/* Native Top-Layer Invigilator-Only Room & Exam Slot Picker (zero mobile header overlap) */}
+      <VenueSchedulePanel
+        isOpen={venueGroups.length > 0 && venuePopover !== 'closed'}
+        mode={validSelectedVenue ? venuePopover === 'closed' ? 'rooms' : venuePopover : 'rooms'}
+        exams={appData.exams}
+        venueGroups={venueGroups}
+        selectedVenue={validSelectedVenue}
+        selectedDate={selectedVenueDate}
+        sessions={venueSessions}
+        todayIso={todayIso}
+        nowMs={minuteNowMs}
+        activeExamId={activeExam?.id ?? null}
+        dualMode={dualMode}
+        secondaryExamId={secondaryExam?.id ?? null}
+        theme={appData.preferences.theme}
+        clockFormat={appData.preferences.clockFormat}
+        onSelectVenue={stableHandlers.selectVenue}
+        onSelectDate={stableHandlers.selectVenueDate}
+        onSwitchMode={setVenuePopover}
+        onClose={stableHandlers.closeVenue}
+        onLoadSession={stableHandlers.loadVenueSession}
+      />
+
+      {/* Setup & Configuration Modal (memoized with stable props — zero re-renders during timer ticks!) */}
       <SetupModal
         isOpen={setupModalOpen}
         initialTab={setupInitialTab}
@@ -2700,30 +2828,27 @@ function ExamTimerConsole() {
         speedMultiplier={speedMultiplier}
         nextPendingCue={nextPendingTimedCue}
         canTestNextAnnouncement={Boolean(nextPendingAnyCue)}
-        onClose={() => setSetupModalOpen(false)}
-        onUpdateConfigMeta={handleUpdateConfigMeta}
-        onSaveExam={handleSaveExam}
-        onBulkUpdateExams={handleBulkUpdateExams}
-        onDeleteExam={handleDeleteExam}
-        onDeleteExams={handleDeleteExams}
-        onSelectExam={(id) => {
-          handleSelectExam(id);
-          setSetupModalOpen(false);
-        }}
-        onBulkImportExams={handleBulkImportExams}
-        onUpdateScript={handleUpdateScript}
-        onAddScript={handleAddScript}
-        onDeleteScript={handleDeleteScript}
-        onUpdateVoiceSettings={handleUpdateVoiceSettings}
-        onTestLanguageVoice={handleTestLanguageVoice}
-        onTestActiveExamVoice={handleTestActiveExamVoice}
-        onSetSpeedMultiplier={handleSetSpeedMultiplier}
-        onJumpToNextCue={handleJumpToNextCue}
-        onTestNextAnnouncement={handleTestNextAnnouncement}
-        onResetClockToRealTime={handleResetClockToRealTime}
-        onUpdatePreferences={handleUpdatePreferences}
-        onImportBackup={handleImportBackup}
-        onRequestFactoryReset={() => setShowFactoryResetConfirm(true)}
+        onClose={stableHandlers.closeSetup}
+        onUpdateConfigMeta={stableHandlers.updateConfigMeta}
+        onSaveExam={stableHandlers.saveExam}
+        onBulkUpdateExams={stableHandlers.bulkUpdateExams}
+        onDeleteExam={stableHandlers.deleteExam}
+        onDeleteExams={stableHandlers.deleteExams}
+        onSelectExam={stableHandlers.selectExamFromSetup}
+        onBulkImportExams={stableHandlers.bulkImportExams}
+        onUpdateScript={stableHandlers.updateScript}
+        onAddScript={stableHandlers.addScript}
+        onDeleteScript={stableHandlers.deleteScript}
+        onUpdateVoiceSettings={stableHandlers.updateVoiceSettings}
+        onTestLanguageVoice={stableHandlers.testLanguageVoice}
+        onTestActiveExamVoice={stableHandlers.testActiveExamVoice}
+        onSetSpeedMultiplier={stableHandlers.setSpeedMultiplier}
+        onJumpToNextCue={stableHandlers.jumpToNextCue}
+        onTestNextAnnouncement={stableHandlers.testNextAnnouncement}
+        onResetClockToRealTime={stableHandlers.resetClockToRealTime}
+        onUpdatePreferences={stableHandlers.updatePreferences}
+        onImportBackup={stableHandlers.importBackup}
+        onRequestFactoryReset={stableHandlers.requestFactoryReset}
       />
 
       {/* Confirm Reset Exam Timer Modal */}
@@ -2733,8 +2858,8 @@ function ExamTimerConsole() {
         message="This will stop the active countdown, cancel any current voice announcement, return the clock to real time (1x), and clear all completed announcement statuses for this session."
         confirmLabel="Reset Timer"
         theme={appData.preferences.theme}
-        onConfirm={handleConfirmReset}
-        onCancel={() => setShowResetConfirm(false)}
+        onConfirm={stableHandlers.confirmReset}
+        onCancel={stableHandlers.cancelReset}
       />
 
       {/* Generic Safety Guard Confirmation Modal */}
@@ -2747,7 +2872,7 @@ function ExamTimerConsole() {
         secondaryAction={pendingConfirm?.secondaryAction}
         theme={appData.preferences.theme}
         onConfirm={() => pendingConfirm?.onConfirm()}
-        onCancel={() => setPendingConfirm(null)}
+        onCancel={stableHandlers.cancelPendingConfirm}
       />
 
       {/* Confirm Factory Reset Modal */}
@@ -2757,8 +2882,8 @@ function ExamTimerConsole() {
         message="This replaces your current timetable, scripts, and voice settings with the built-in WYHK 2026–27 Mid-Year Examination configuration (91 papers). Consider exporting exam-config.json first."
         confirmLabel="Restore Defaults"
         theme={appData.preferences.theme}
-        onConfirm={handleConfirmFactoryReset}
-        onCancel={() => setShowFactoryResetConfirm(false)}
+        onConfirm={stableHandlers.confirmFactoryReset}
+        onCancel={stableHandlers.cancelFactoryReset}
       />
     </div>
   );

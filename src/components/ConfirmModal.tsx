@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { memo, useId } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useModalDialog } from '../hooks/useModalDialog';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -16,7 +17,7 @@ interface ConfirmModalProps {
   onCancel: () => void;
 }
 
-export function ConfirmModal({
+export const ConfirmModal = memo(function ConfirmModal({
   isOpen,
   title,
   message,
@@ -27,110 +28,94 @@ export function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isOpen, onCancel]);
-
-  if (!isOpen) return null;
-  const isDark = theme === 'dark';
+  const titleId = useId();
+  const descId = useId();
+  const dialogRef = useModalDialog({
+    isOpen,
+    onClose: onCancel,
+    allowBackdropDismiss: false,
+    allowEscape: true,
+  });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
+    <dialog
+      ref={dialogRef}
+      data-theme={theme}
+      aria-labelledby={titleId}
+      aria-describedby={descId}
+      className="wyhk-modal w-[calc(100vw-1.5rem)] max-w-md"
+      {...({ closedby: 'closerequest' } as Record<string, string>)}
     >
-      <div
-        className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
-          isDark
-            ? 'bg-[#001D44] border-[#2868B5] text-white'
-            : 'bg-white border-[#B8CDE6] text-black'
-        }`}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`rounded-xl p-2 ${
-                destructive
-                  ? isDark
-                    ? 'bg-[#D7000F]/30 text-[#FF7A82]'
-                    : 'bg-[#FDF0F1] text-[#D7000F]'
-                  : isDark
-                    ? 'bg-[#C59436]/25 text-[#EFBD2D]'
-                    : 'bg-[#FEF4D6] text-[#8A5600]'
-              }`}
-            >
-              <AlertTriangle className="h-5 w-5" />
+      {isOpen && (
+        <div className="w-full rounded-2xl border border-edge-strong bg-surface p-6 text-ink shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div
+                aria-hidden="true"
+                className={`rounded-xl border p-2 ${
+                  destructive
+                    ? 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
+                    : 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
+                }`}
+              >
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <h2 id={titleId} className="text-lg font-bold leading-snug text-ink">
+                {title}
+              </h2>
             </div>
-            <h3 id="confirm-modal-title" className="text-lg font-bold">
-              {title}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close"
-            className={`rounded-lg p-1 cursor-pointer ${
-              isDark ? 'hover:bg-[#002D63] text-[#9EC4F0]' : 'hover:bg-[#F0F5FB] text-slate-500'
-            }`}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <p className={`mt-3 text-sm leading-relaxed whitespace-pre-line ${isDark ? 'text-[#D0E3FA]' : 'text-slate-700'}`}>
-          {message}
-        </p>
-
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            data-testid="confirm-modal-cancel"
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer ${
-              isDark
-                ? 'bg-[#002D63] hover:bg-[#003C82] text-white'
-                : 'bg-[#F0F5FB] hover:bg-[#E1ECF8] text-[#004898]'
-            }`}
-          >
-            Cancel
-          </button>
-          {secondaryAction && (
             <button
               type="button"
-              onClick={secondaryAction.onClick}
-              data-testid="confirm-modal-secondary"
-              className={`rounded-xl px-4 py-2 text-sm font-bold transition cursor-pointer ${
-                isDark
-                  ? 'bg-[#C59436]/25 hover:bg-[#C59436]/40 text-[#FCE28A] border border-[#C59436]/70'
-                  : 'bg-[#FEF4D6] hover:bg-[#FDE9B0] text-[#8A5600] border border-[#C59436]'
+              onClick={onCancel}
+              aria-label="Close confirmation dialog"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface-hover hover:text-ink cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <p
+            id={descId}
+            className="mt-3 text-sm leading-relaxed whitespace-pre-line text-ink-secondary"
+          >
+            {message}
+          </p>
+
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              autoFocus
+              onClick={onCancel}
+              data-testid="confirm-modal-cancel"
+              className="rounded-xl border border-secondary-btn-border bg-secondary-btn px-4 py-2.5 text-sm font-semibold text-secondary-btn-text transition hover:bg-secondary-btn-hover cursor-pointer"
+            >
+              Cancel
+            </button>
+            {secondaryAction && (
+              <button
+                type="button"
+                onClick={secondaryAction.onClick}
+                data-testid="confirm-modal-secondary"
+                className="rounded-xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-sm font-bold text-status-warn-text transition hover:opacity-90 cursor-pointer"
+              >
+                {secondaryAction.label}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onConfirm}
+              data-testid="confirm-modal-confirm"
+              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
+                destructive
+                  ? 'bg-danger text-danger-on hover:bg-danger-hover'
+                  : 'bg-brand text-brand-on hover:bg-brand-hover'
               }`}
             >
-              {secondaryAction.label}
+              {confirmLabel}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onConfirm}
-            data-testid="confirm-modal-confirm"
-            className={`rounded-xl px-4 py-2 text-sm font-bold text-white transition cursor-pointer ${
-              destructive ? 'bg-[#D7000F] hover:bg-[#B8000D]' : 'bg-[#004898] hover:bg-[#0058B8]'
-            }`}
-          >
-            {confirmLabel}
-          </button>
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </dialog>
   );
-}
+});

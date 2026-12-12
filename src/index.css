@@ -1,27 +1,407 @@
 @import "tailwindcss";
 
-:root {
-  /* Wah Yan College, Hong Kong — Official Visual Identity Palette (StyleGuide_WYHK_2024) */
+/* ==========================================================================
+   Wah Yan College, Hong Kong — Official Visual Identity Primitives &
+   Semantic Dark / Light Design Tokens (StyleGuide_WYHK_2024)
+   ========================================================================== */
+:root,
+[data-theme='dark'] {
+  /* WYHK Official Primitives */
   --wyhk-blue: #004898; /* PMS 287 — RGB(0, 72, 152) */
+  --wyhk-blue-hover: #0058b8;
   --wyhk-blue-deep: #00234d;
   --wyhk-blue-navy: #001836;
   --wyhk-blue-surface: #00316b;
   --wyhk-blue-border: #1a5ca8;
   --wyhk-red: #d7000f; /* PMS 1797 — RGB(215, 0, 15) */
-  --wyhk-red-bright: #ff4752;
+  --wyhk-red-hover: #b8000d;
+  --wyhk-red-bright: #ff5a65;
   --wyhk-gold: #c59436; /* PMS 873C / Coat of Arms Gold */
   --wyhk-gold-bright: #efbd2d;
-  --wyhk-ink: #000000; /* PMS Black — RGB(0, 0, 0) */
+  --wyhk-gold-soft: #fce28a;
+  --wyhk-amber-aa: #8a5600; /* Light Mode WCAG AA+ Amber */
+  --wyhk-ink: #000000; /* PMS Black */
   --wyhk-paper: #f4f7fb;
+
+  /* Native browser chrome */
+  color-scheme: dark;
+  --target-size: 24px;
+
+  /* Semantic Surfaces (Dark — WYHK Royal Blue Projector & Cockpit) */
+  --ui-canvas: #00122a;
+  --ui-surface: #001b3e;
+  --ui-surface-elevated: #00234d;
+  --ui-surface-muted: #00142e;
+  --ui-surface-active: #002f66;
+  --ui-surface-hover: #002657;
+  --ui-input: #001028;
+  --ui-header: var(--wyhk-blue);
+  --ui-header-text: #ffffff;
+  --ui-stage-bg: #001c42;
+  --ui-stage-glow: #00285c;
+
+  /* Semantic Borders */
+  --ui-edge: #1d5396;
+  --ui-edge-subtle: #154078;
+  --ui-edge-strong: #3874bd;
+  --ui-header-edge: rgba(255, 255, 255, 0.28);
+
+  /* Semantic Typography (All pairs verified >= 4.5:1 WCAG AA) */
+  --ui-ink: #ffffff;
+  --ui-ink-secondary: #d4e6fc;
+  --ui-ink-muted: #96b8e2;
+  --ui-brand-text: #8ec0ff;
+  --ui-clock-text: #cfe4ff;
+  --ui-gold-text: var(--wyhk-gold-bright);
+  --ui-danger-text: #ff8088;
+  --ui-success-text: #6ee7b7;
+  --ui-warning-text: var(--wyhk-gold-soft);
+
+  /* Primary Brand & Action Controls */
+  --ui-brand: var(--wyhk-blue);
+  --ui-brand-hover: var(--wyhk-blue-hover);
+  --ui-brand-on: #ffffff;
+  --ui-danger: var(--wyhk-red);
+  --ui-danger-hover: var(--wyhk-red-hover);
+  --ui-danger-on: #ffffff;
+  --ui-success: #047857;
+  --ui-success-hover: #059669;
+  --ui-success-on: #ffffff;
+
+  /* Accessible Gold / Pause Controls (10.1:1 Dark / 6.1:1 Light) */
+  --ui-gold-btn: var(--wyhk-gold-bright);
+  --ui-gold-btn-hover: #f6d365;
+  --ui-gold-btn-text: var(--wyhk-blue-navy);
+  --ui-pause-btn: var(--wyhk-gold-bright);
+  --ui-pause-btn-hover: #f6d365;
+  --ui-pause-btn-text: var(--wyhk-blue-navy);
+
+  /* Secondary Controls */
+  --ui-secondary-btn: #002b5e;
+  --ui-secondary-btn-hover: #003a7d;
+  --ui-secondary-btn-text: #ffffff;
+  --ui-secondary-btn-border: #326eb8;
+
+  /* Header Action Controls (sit on #004898 in Dark, #FFFFFF in Light) */
+  --ui-header-btn: #002b5e;
+  --ui-header-btn-hover: #00397a;
+  --ui-header-btn-text: #ffffff;
+  --ui-header-btn-border: rgba(255, 255, 255, 0.28);
+  --ui-header-cta: #ffffff;
+  --ui-header-cta-hover: #ebf2fa;
+  --ui-header-cta-text: var(--wyhk-blue);
+
+  /* Dual-Board Identity Accents */
+  --ui-board1-accent: #7bb4f8;
+  --ui-board1-border: #3b8ce8;
+  --ui-board1-tint: #00234d;
+  --ui-board2-accent: var(--wyhk-gold-bright);
+  --ui-board2-border: var(--wyhk-gold-bright);
+  --ui-board2-tint: #002047;
+
+  /* Status & Semantic Surfaces */
+  --ui-status-paused-bg: var(--wyhk-gold-bright);
+  --ui-status-paused-text: var(--wyhk-blue-navy);
+  --ui-status-paused-border: var(--wyhk-gold-soft);
+
+  --ui-status-warn-bg: #2e2409;
+  --ui-status-warn-text: var(--wyhk-gold-soft);
+  --ui-status-warn-border: #c59436;
+
+  --ui-status-crit-bg: #4a0a12;
+  --ui-status-crit-text: #ffd6d9;
+  --ui-status-crit-border: #ff5a65;
+
+  --ui-status-info-bg: #002a5c;
+  --ui-status-info-text: #dcebff;
+  --ui-status-info-border: #3b82d6;
+
+  --ui-status-success-bg: #053326;
+  --ui-status-success-text: #c7f9e5;
+  --ui-status-success-border: #34d399;
+
+  --ui-status-neutral-bg: #00142d;
+  --ui-status-neutral-text: #a5c3e8;
+  --ui-status-neutral-border: #1d4e8a;
+
+  --ui-badge-ncs-bg: #2a1848;
+  --ui-badge-ncs-text: #e9d5ff;
+  --ui-badge-ncs-border: #a855f7;
+
+  --ui-badge-reg-bg: #062b4d;
+  --ui-badge-reg-text: #bae6fd;
+  --ui-badge-reg-border: #38bdf8;
+
+  /* Countdown & Progress Tokens */
+  --ui-countdown-normal: #ffffff;
+  --ui-countdown-reading: #7bb4f8;
+  --ui-countdown-warn: var(--wyhk-gold-bright);
+  --ui-countdown-paused: var(--wyhk-gold-soft);
+  --ui-countdown-crit: #ff5a65;
+  --ui-progress-track: #00132c;
+  --ui-progress-fill: #3b8ce8;
+  --ui-progress-reading: #7bb4f8;
+  --ui-progress-warn: var(--wyhk-gold-bright);
+  --ui-progress-paused: var(--wyhk-gold-bright);
+  --ui-progress-crit: var(--wyhk-red);
+
+  /* Focus, Selection, Accent, Scrollbar */
+  --ui-focus-ring: var(--wyhk-gold-bright);
+  --ui-accent-control: #3b8ce8;
+  --ui-selection-bg: rgba(239, 189, 45, 0.32);
+  --ui-selection-text: #ffffff;
+  --ui-scrollbar-track: #00142e;
+  --ui-scrollbar-thumb: #326eb8;
+  --ui-backdrop: rgba(0, 10, 26, 0.76);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Semantic Surfaces (Light — WYHK Classic White) */
+  --ui-canvas: var(--wyhk-paper);
+  --ui-surface: #ffffff;
+  --ui-surface-elevated: #f5f8fc;
+  --ui-surface-muted: #f0f5fb;
+  --ui-surface-active: #e3eefb;
+  --ui-surface-hover: #ebf3fc;
+  --ui-input: #ffffff;
+  --ui-header: #ffffff;
+  --ui-header-text: var(--wyhk-ink);
+  --ui-stage-bg: #ffffff;
+  --ui-stage-glow: #f5f9ff;
+
+  /* Semantic Borders */
+  --ui-edge: #c5d5e8;
+  --ui-edge-subtle: #dbe6f2;
+  --ui-edge-strong: #8cb0d9;
+  --ui-header-edge: #b8cde6;
+
+  /* Semantic Typography (All pairs verified >= 4.5:1 WCAG AA) */
+  --ui-ink: var(--wyhk-ink);
+  --ui-ink-secondary: #1e293b;
+  --ui-ink-muted: #475569;
+  --ui-brand-text: var(--wyhk-blue);
+  --ui-clock-text: var(--wyhk-blue);
+  --ui-gold-text: var(--wyhk-amber-aa);
+  --ui-danger-text: #b8000d;
+  --ui-success-text: #046c4e;
+  --ui-warning-text: var(--wyhk-amber-aa);
+
+  /* Primary Brand & Action Controls */
+  --ui-brand: var(--wyhk-blue);
+  --ui-brand-hover: var(--wyhk-blue-hover);
+  --ui-brand-on: #ffffff;
+  --ui-danger: var(--wyhk-red);
+  --ui-danger-hover: var(--wyhk-red-hover);
+  --ui-danger-on: #ffffff;
+  --ui-success: #047857;
+  --ui-success-hover: #065f46;
+  --ui-success-on: #ffffff;
+
+  /* Accessible Gold / Pause Controls (6.16:1 Light AA+) */
+  --ui-gold-btn: var(--wyhk-amber-aa);
+  --ui-gold-btn-hover: #704500;
+  --ui-gold-btn-text: #ffffff;
+  --ui-pause-btn: var(--wyhk-amber-aa);
+  --ui-pause-btn-hover: #704500;
+  --ui-pause-btn-text: #ffffff;
+
+  /* Secondary Controls */
+  --ui-secondary-btn: #f0f5fb;
+  --ui-secondary-btn-hover: #e1ecf8;
+  --ui-secondary-btn-text: var(--wyhk-blue);
+  --ui-secondary-btn-border: #b8cde6;
+
+  /* Header Action Controls */
+  --ui-header-btn: #f0f5fb;
+  --ui-header-btn-hover: #e1ecf8;
+  --ui-header-btn-text: var(--wyhk-blue);
+  --ui-header-btn-border: #b8cde6;
+  --ui-header-cta: var(--wyhk-blue);
+  --ui-header-cta-hover: var(--wyhk-blue-hover);
+  --ui-header-cta-text: #ffffff;
+
+  /* Dual-Board Identity Accents */
+  --ui-board1-accent: var(--wyhk-blue);
+  --ui-board1-border: var(--wyhk-blue);
+  --ui-board1-tint: #f2f7fd;
+  --ui-board2-accent: var(--wyhk-amber-aa);
+  --ui-board2-border: #b07814;
+  --ui-board2-tint: #fdf9ee;
+
+  /* Status & Semantic Surfaces */
+  --ui-status-paused-bg: var(--wyhk-amber-aa);
+  --ui-status-paused-text: #ffffff;
+  --ui-status-paused-border: #704500;
+
+  --ui-status-warn-bg: #fef4d6;
+  --ui-status-warn-text: var(--wyhk-amber-aa);
+  --ui-status-warn-border: #c59436;
+
+  --ui-status-crit-bg: #fdf0f1;
+  --ui-status-crit-text: #b8000d;
+  --ui-status-crit-border: #d7000f;
+
+  --ui-status-info-bg: #ebf2fa;
+  --ui-status-info-text: #00326e;
+  --ui-status-info-border: #7ca4d4;
+
+  --ui-status-success-bg: #ecfdf5;
+  --ui-status-success-text: #065f46;
+  --ui-status-success-border: #059669;
+
+  --ui-status-neutral-bg: #f1f5f9;
+  --ui-status-neutral-text: #334155;
+  --ui-status-neutral-border: #cbd5e1;
+
+  --ui-badge-ncs-bg: #f5f3ff;
+  --ui-badge-ncs-text: #6b21a8;
+  --ui-badge-ncs-border: #c084fc;
+
+  --ui-badge-reg-bg: #f0f9ff;
+  --ui-badge-reg-text: #0c4a6e;
+  --ui-badge-reg-border: #7dd3fc;
+
+  /* Countdown & Progress Tokens */
+  --ui-countdown-normal: var(--wyhk-ink);
+  --ui-countdown-reading: var(--wyhk-blue);
+  --ui-countdown-warn: var(--wyhk-amber-aa);
+  --ui-countdown-paused: var(--wyhk-amber-aa);
+  --ui-countdown-crit: var(--wyhk-red);
+  --ui-progress-track: #e3ecf6;
+  --ui-progress-fill: var(--wyhk-blue);
+  --ui-progress-reading: var(--wyhk-blue);
+  --ui-progress-warn: var(--wyhk-amber-aa);
+  --ui-progress-paused: var(--wyhk-amber-aa);
+  --ui-progress-crit: var(--wyhk-red);
+
+  /* Focus, Selection, Accent, Scrollbar */
+  --ui-focus-ring: var(--wyhk-blue);
+  --ui-accent-control: var(--wyhk-blue);
+  --ui-selection-bg: rgba(0, 72, 152, 0.2);
+  --ui-selection-text: var(--wyhk-ink);
+  --ui-scrollbar-track: #eef3f9;
+  --ui-scrollbar-thumb: #93b0d3;
+  --ui-backdrop: rgba(0, 18, 42, 0.56);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface: var(--ui-surface);
+  --color-surface-elevated: var(--ui-surface-elevated);
+  --color-surface-muted: var(--ui-surface-muted);
+  --color-surface-active: var(--ui-surface-active);
+  --color-surface-hover: var(--ui-surface-hover);
+  --color-input: var(--ui-input);
+  --color-header: var(--ui-header);
+  --color-header-text: var(--ui-header-text);
+  --color-edge: var(--ui-edge);
+  --color-edge-subtle: var(--ui-edge-subtle);
+  --color-edge-strong: var(--ui-edge-strong);
+  --color-header-edge: var(--ui-header-edge);
+  --color-ink: var(--ui-ink);
+  --color-ink-secondary: var(--ui-ink-secondary);
+  --color-ink-muted: var(--ui-ink-muted);
+  --color-brand-text: var(--ui-brand-text);
+  --color-clock-text: var(--ui-clock-text);
+  --color-gold-text: var(--ui-gold-text);
+  --color-danger-text: var(--ui-danger-text);
+  --color-success-text: var(--ui-success-text);
+  --color-warning-text: var(--ui-warning-text);
+  --color-brand: var(--ui-brand);
+  --color-brand-hover: var(--ui-brand-hover);
+  --color-brand-on: var(--ui-brand-on);
+  --color-danger: var(--ui-danger);
+  --color-danger-hover: var(--ui-danger-hover);
+  --color-danger-on: var(--ui-danger-on);
+  --color-success: var(--ui-success);
+  --color-success-hover: var(--ui-success-hover);
+  --color-success-on: var(--ui-success-on);
+  --color-gold-btn: var(--ui-gold-btn);
+  --color-gold-btn-hover: var(--ui-gold-btn-hover);
+  --color-gold-btn-text: var(--ui-gold-btn-text);
+  --color-pause-btn: var(--ui-pause-btn);
+  --color-pause-btn-hover: var(--ui-pause-btn-hover);
+  --color-pause-btn-text: var(--ui-pause-btn-text);
+  --color-secondary-btn: var(--ui-secondary-btn);
+  --color-secondary-btn-hover: var(--ui-secondary-btn-hover);
+  --color-secondary-btn-text: var(--ui-secondary-btn-text);
+  --color-secondary-btn-border: var(--ui-secondary-btn-border);
+  --color-header-btn: var(--ui-header-btn);
+  --color-header-btn-hover: var(--ui-header-btn-hover);
+  --color-header-btn-text: var(--ui-header-btn-text);
+  --color-header-btn-border: var(--ui-header-btn-border);
+  --color-header-cta: var(--ui-header-cta);
+  --color-header-cta-hover: var(--ui-header-cta-hover);
+  --color-header-cta-text: var(--ui-header-cta-text);
+  --color-board1-accent: var(--ui-board1-accent);
+  --color-board1-border: var(--ui-board1-border);
+  --color-board1-tint: var(--ui-board1-tint);
+  --color-board2-accent: var(--ui-board2-accent);
+  --color-board2-border: var(--ui-board2-border);
+  --color-board2-tint: var(--ui-board2-tint);
+  --color-status-paused-bg: var(--ui-status-paused-bg);
+  --color-status-paused-text: var(--ui-status-paused-text);
+  --color-status-paused-border: var(--ui-status-paused-border);
+  --color-status-warn-bg: var(--ui-status-warn-bg);
+  --color-status-warn-text: var(--ui-status-warn-text);
+  --color-status-warn-border: var(--ui-status-warn-border);
+  --color-status-crit-bg: var(--ui-status-crit-bg);
+  --color-status-crit-text: var(--ui-status-crit-text);
+  --color-status-crit-border: var(--ui-status-crit-border);
+  --color-status-info-bg: var(--ui-status-info-bg);
+  --color-status-info-text: var(--ui-status-info-text);
+  --color-status-info-border: var(--ui-status-info-border);
+  --color-status-success-bg: var(--ui-status-success-bg);
+  --color-status-success-text: var(--ui-status-success-text);
+  --color-status-success-border: var(--ui-status-success-border);
+  --color-status-neutral-bg: var(--ui-status-neutral-bg);
+  --color-status-neutral-text: var(--ui-status-neutral-text);
+  --color-status-neutral-border: var(--ui-status-neutral-border);
+  --color-badge-ncs-bg: var(--ui-badge-ncs-bg);
+  --color-badge-ncs-text: var(--ui-badge-ncs-text);
+  --color-badge-ncs-border: var(--ui-badge-ncs-border);
+  --color-badge-reg-bg: var(--ui-badge-reg-bg);
+  --color-badge-reg-text: var(--ui-badge-reg-text);
+  --color-badge-reg-border: var(--ui-badge-reg-border);
+  --color-countdown-normal: var(--ui-countdown-normal);
+  --color-countdown-reading: var(--ui-countdown-reading);
+  --color-countdown-warn: var(--ui-countdown-warn);
+  --color-countdown-paused: var(--ui-countdown-paused);
+  --color-countdown-crit: var(--ui-countdown-crit);
+  --color-progress-track: var(--ui-progress-track);
+  --color-progress-fill: var(--ui-progress-fill);
+  --color-progress-reading: var(--ui-progress-reading);
+  --color-progress-warn: var(--ui-progress-warn);
+  --color-progress-paused: var(--ui-progress-paused);
+  --color-progress-crit: var(--ui-progress-crit);
+  --color-wyhk-blue: var(--wyhk-blue);
+  --color-wyhk-red: var(--wyhk-red);
+  --color-wyhk-gold: var(--wyhk-gold-bright);
+  --color-focus-ring: var(--ui-focus-ring);
 }
 
 @layer base {
+  html {
+    accent-color: var(--ui-accent-control);
+    scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track);
+  }
+
   html,
   body,
   #root {
     height: 100%;
     margin: 0;
     padding: 0;
+    background-color: var(--ui-canvas);
+    color: var(--ui-ink);
     font-family:
       'Segoe UI',
       -apple-system,
@@ -33,15 +413,103 @@
       'Noto Sans CJK TC',
       sans-serif;
   }
+
+  ::selection {
+    background-color: var(--ui-selection-bg);
+    color: var(--ui-selection-text);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Accessible target sizing on coarse/touch pointers */
+  :where(button, select, input:not([type='checkbox'], [type='radio'], [type='range'])) {
+    min-block-size: var(--target-size);
+  }
+
+  :where(
+    button,
+    a,
+    select,
+    input,
+    textarea,
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
+    outline: 2px solid var(--ui-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* Native <dialog> modal backdrop & scroll containment */
+  dialog.wyhk-modal {
+    padding: 0;
+    margin: auto;
+    background: transparent;
+    color: var(--ui-ink);
+    border: none;
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 1.5rem);
+    overflow: visible;
+  }
+
+  dialog.wyhk-modal:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.wyhk-modal::backdrop {
+    background-color: var(--ui-backdrop);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
 }
 
-/* Official WYHK Signature Typefaces (Section 2.7) */
-.font-wyhk-en {
-  font-family: 'Garamond', 'EB Garamond', 'Palatino Linotype', 'Georgia', 'Times New Roman', serif;
+/* Legacy scrollbar styling fallback for browsers without scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--ui-scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ui-scrollbar-thumb);
+    border-radius: 9999px;
+  }
 }
 
-.font-wyhk-zh {
-  font-family: 'DFKai-SB', 'BiauKai', 'Kaiti TC', 'STKaiti', 'KaiTi', serif;
+/* Skip link for keyboard navigation */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 60;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background-color: var(--ui-brand);
+  color: var(--ui-brand-on);
+  font-size: 0.875rem;
+  font-weight: 700;
+  border: 2px solid var(--ui-focus-ring);
+  text-decoration: none;
+}
+
+.skip-link:where(:not(:focus, :focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 /* Appendix B Presentation Headline / Display Font Stack (Oswald recommended) */
@@ -60,6 +528,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.stage-surface {
+  background-color: var(--ui-stage-bg);
+  background-image: radial-gradient(
+    ellipse 85% 60% at 50% 0%,
+    var(--ui-stage-glow) 0%,
+    var(--ui-stage-bg) 75%
+  );
+}
+
+/* Console & Projector Responsive Display Typography */
 .clock-hero {
   font-size: clamp(2.4rem, min(4.6vw, 8.2vh), 5.6rem);
   line-height: 1;
@@ -118,7 +596,7 @@
   line-height: 1.15;
 }
 
-/* Console Bottom Exam Info Board Typography (scales cleanly to fill 1080p cockpit) */
+/* Console Bottom Exam Info Board Typography */
 .board-form-console-single {
   font-size: clamp(1.25rem, min(2.2vw, 3.8vh), 2.5rem);
   line-height: 1.1;
@@ -224,43 +702,8 @@
   animation: gentlePulse 2s ease-in-out infinite;
 }
 
-button:focus-visible,
-select:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid #efbd2d;
-  outline-offset: 2px;
-}
-
-.stage-surface-dark {
-  background-color: #001c42;
-  background-image: radial-gradient(ellipse 85% 60% at 50% 0%, #00285c 0%, #001c42 75%);
-}
-
-.stage-surface-light {
-  background-color: #ffffff;
-  background-image: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-}
-
-@keyframes audioBarBounce {
-  0%,
-  100% {
-    transform: scaleY(0.38);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-.animate-audio-bar {
-  transform-origin: bottom;
-  animation: audioBarBounce 0.9s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-gentle-pulse,
-  .animate-audio-bar {
+  .animate-gentle-pulse {
     animation: none;
   }
 }
-

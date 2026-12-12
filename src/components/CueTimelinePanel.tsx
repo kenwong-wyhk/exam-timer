@@ -165,19 +165,19 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
   ].filter((g) => g.items.length > 0);
 
   return (
-    <div className="h-full flex flex-col rounded-2xl border border-edge bg-surface shadow-xs overflow-hidden">
-      {/* Compact Header */}
+    <div className="instrument-frame h-full flex flex-col overflow-hidden">
+      {/* Compact Precision Header */}
       <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-edge-subtle">
         <div className="flex items-center gap-2 min-w-0">
           <Volume2 className="h-4 w-4 shrink-0 text-gold-text" aria-hidden="true" />
-          <h2 className="text-xs font-bold tracking-wider uppercase truncate text-ink">
+          <h2 className="text-xs font-bold tracking-[0.12em] uppercase truncate text-ink">
             Announcements
           </h2>
-          <span className="rounded-full bg-status-info-bg px-2 py-0.5 text-[11px] font-bold tabular-nums shrink-0 text-status-info-text">
+          <span className="rounded-[4px] border border-edge-subtle bg-surface-muted px-2 py-0.5 text-[11px] font-bold tabular-nums shrink-0 text-ink-secondary">
             {doneCount}/{viewCues.length}
           </span>
           {announcement.queuedCueIds.length > 0 && (
-            <span className="rounded-full bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold shrink-0 text-status-warn-text">
+            <span className="rounded-[4px] border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold shrink-0 text-status-warn-text">
               +{announcement.queuedCueIds.length} queued
             </span>
           )}
@@ -186,7 +186,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
         {isMuted && (
           <span
             data-testid="cue-panel-muted-chip"
-            className="inline-flex items-center gap-1 rounded-lg border border-status-crit-border bg-status-crit-bg px-2 py-0.5 text-[11px] font-bold shrink-0 text-status-crit-text"
+            className="inline-flex items-center gap-1 rounded-[4px] border border-status-crit-border bg-status-crit-bg px-2 py-0.5 text-[11px] font-bold shrink-0 text-status-crit-text"
           >
             <VolumeX className="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>Muted</span>
@@ -302,25 +302,28 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                     <div
                       key={`${activeBoard}-${cue.id}`}
                       data-testid={`cue-row-${cue.id}`}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 xl:px-3.5 transition ${
+                      className={`flex items-center justify-between gap-2 px-3 py-2 xl:px-3.5 transition-colors border-l-2 ${
                         isThisCueActive
-                          ? 'bg-surface-active'
+                          ? 'border-l-brand bg-surface-active'
                           : isUpNext
-                            ? 'bg-surface-hover'
+                            ? 'border-l-gold-text bg-surface-hover'
                             : status === 'done'
-                              ? 'bg-surface-muted/60'
-                              : 'hover:bg-surface-hover/60'
+                              ? 'border-l-transparent bg-surface-muted/50'
+                              : 'border-l-transparent hover:bg-surface-hover/60'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
                           {isThisCueActive ? (
-                            <Volume2
+                            <span
                               aria-hidden="true"
-                              className={`h-4 w-4 shrink-0 text-gold-text ${
-                                isThisCuePaused ? '' : 'animate-gentle-pulse'
-                              }`}
-                            />
+                              className="voice-meter text-gold-text"
+                              data-paused={isThisCuePaused ? 'true' : 'false'}
+                            >
+                              <span />
+                              <span />
+                              <span />
+                            </span>
                           ) : status === 'done' ? (
                             <CheckCircle2
                               aria-label="Done"
@@ -334,7 +337,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                           ) : isUpNext ? (
                             <span
                               aria-hidden="true"
-                              className="h-2 w-2 rounded-full shrink-0 bg-gold-text"
+                              className="h-2 w-2 rounded-[2px] shrink-0 bg-gold-text"
                             />
                           ) : null}
 
@@ -355,7 +358,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
 
                           {activeBadgeLabel ? (
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[11px] font-bold shrink-0 ${
+                              className={`rounded-[4px] px-1.5 py-0.5 text-[11px] font-bold shrink-0 ${
                                 isThisCuePaused
                                   ? 'bg-gold-btn text-gold-btn-text'
                                   : 'bg-status-warn-bg text-status-warn-text'
@@ -379,7 +382,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                         {dualHint && (
                           <span
                             data-testid={`dual-hint-${cue.id}`}
-                            className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[11px] font-bold ${
+                            className={`mt-1 inline-block rounded-[4px] border px-1.5 py-0.5 text-[11px] font-bold ${
                               dualHint.includes('Only')
                                 ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                                 : 'border-status-success-border bg-status-success-bg text-status-success-text'
@@ -400,7 +403,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                                 onClick={onSkipPause}
                                 title="Skip compliance pause"
                                 aria-label={`Skip ${Math.ceil(announcement.pauseRemainingSec)} second compliance pause`}
-                                className="inline-flex min-h-9 items-center gap-0.5 rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-2 py-1 text-xs font-bold text-gold-btn-text tabular-nums transition cursor-pointer"
+                                className="btn-instrument inline-flex min-h-9 items-center gap-0.5 bg-gold-btn hover:bg-gold-btn-hover px-2 py-1 text-xs font-bold text-gold-btn-text tabular-nums cursor-pointer"
                               >
                                 <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                                 {Math.ceil(announcement.pauseRemainingSec)}s
@@ -414,7 +417,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                               aria-label={
                                 isThisCuePaused ? 'Resume announcement' : 'Pause announcement'
                               }
-                              className={`inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center rounded-lg transition cursor-pointer ${
+                              className={`btn-instrument inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center cursor-pointer ${
                                 isThisCuePaused
                                   ? 'bg-success hover:bg-success-hover text-success-on'
                                   : 'bg-pause-btn hover:bg-pause-btn-hover text-pause-btn-text'
@@ -432,7 +435,7 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                               data-testid={`cue-stop-${cue.id}`}
                               title="Stop announcement"
                               aria-label="Stop announcement"
-                              className="inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center rounded-lg bg-danger hover:bg-danger-hover text-danger-on transition cursor-pointer"
+                              className="btn-instrument inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center bg-danger hover:bg-danger-hover text-danger-on cursor-pointer"
                             >
                               <Square className="h-4 w-4 fill-current" aria-hidden="true" />
                             </button>
@@ -444,12 +447,12 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                             data-testid={`speak-now-${cue.id}`}
                             aria-label={`Play ${cleanLabel}`}
                             title={status === 'done' ? 'Replay announcement' : 'Play announcement'}
-                            className={`inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center rounded-lg transition cursor-pointer ${
+                            className={`btn-instrument inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center cursor-pointer ${
                               status === 'done'
-                                ? 'border border-secondary-btn-border bg-secondary-btn hover:bg-brand text-secondary-btn-text hover:text-brand-on'
+                                ? 'border border-secondary-btn-border bg-secondary-btn hover:bg-brand text-ink-muted hover:text-brand-on'
                                 : isUpNext
-                                  ? 'bg-brand hover:bg-brand-hover text-brand-on ring-2 ring-gold-text/75'
-                                  : 'bg-brand hover:bg-brand-hover text-brand-on'
+                                  ? 'bg-brand hover:bg-brand-hover text-brand-on ring-2 ring-gold-text'
+                                  : 'border border-secondary-btn-border bg-secondary-btn hover:bg-brand text-secondary-btn-text hover:text-brand-on'
                             }`}
                           >
                             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
@@ -516,7 +519,7 @@ export const InvigilatorRemindersStrip = memo(function InvigilatorRemindersStrip
     <section
       aria-label="Invigilator-only handbook reminders"
       data-testid="invigilator-reminders"
-      className="rounded-2xl border border-status-warn-border bg-surface-elevated px-4 py-3 text-xs text-ink-secondary"
+      className="instrument-frame border-l-2 border-l-status-warn-border px-4 py-3 text-xs text-ink-secondary"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-ink">

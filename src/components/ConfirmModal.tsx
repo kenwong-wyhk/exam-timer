@@ -47,12 +47,12 @@ export const ConfirmModal = memo(function ConfirmModal({
       {...({ closedby: 'closerequest' } as Record<string, string>)}
     >
       {isOpen && (
-        <div className="w-full rounded-2xl border border-edge-strong bg-surface p-6 text-ink shadow-2xl">
+        <div className="instrument-frame w-full border-edge-strong! p-6 text-ink">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div
                 aria-hidden="true"
-                className={`rounded-xl border p-2 ${
+                className={`rounded-[6px] border p-2 ${
                   destructive
                     ? 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
                     : 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
@@ -68,7 +68,7 @@ export const ConfirmModal = memo(function ConfirmModal({
               type="button"
               onClick={onCancel}
               aria-label="Close confirmation dialog"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-surface-hover hover:text-ink cursor-pointer"
+              className="btn-instrument inline-flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -87,7 +87,7 @@ export const ConfirmModal = memo(function ConfirmModal({
               autoFocus
               onClick={onCancel}
               data-testid="confirm-modal-cancel"
-              className="rounded-xl border border-secondary-btn-border bg-secondary-btn px-4 py-2.5 text-sm font-semibold text-secondary-btn-text transition hover:bg-secondary-btn-hover cursor-pointer"
+              className="btn-instrument border border-secondary-btn-border bg-secondary-btn px-4 py-2.5 text-sm font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
             >
               Cancel
             </button>
@@ -96,7 +96,7 @@ export const ConfirmModal = memo(function ConfirmModal({
                 type="button"
                 onClick={secondaryAction.onClick}
                 data-testid="confirm-modal-secondary"
-                className="rounded-xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-sm font-bold text-status-warn-text transition hover:opacity-90 cursor-pointer"
+                className="btn-instrument border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-sm font-bold text-status-warn-text hover:opacity-90 cursor-pointer"
               >
                 {secondaryAction.label}
               </button>
@@ -105,7 +105,7 @@ export const ConfirmModal = memo(function ConfirmModal({
               type="button"
               onClick={onConfirm}
               data-testid="confirm-modal-confirm"
-              className={`rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
+              className={`btn-instrument px-4 py-2.5 text-sm font-bold cursor-pointer ${
                 destructive
                   ? 'bg-danger text-danger-on hover:bg-danger-hover'
                   : 'bg-brand text-brand-on hover:bg-brand-hover'

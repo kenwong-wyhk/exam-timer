@@ -41,9 +41,9 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
     Math.abs(voiceSettings.chimeVolume - 0.7) > 0.001;
 
   const selectCls =
-    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink transition';
+    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink transition';
 
-  const cardCls = 'rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-4';
+  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-4';
 
   const renderVoiceDropdown = (
     fieldId: string,
@@ -61,13 +61,13 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
               {label}
             </label>
             {availability && !availability.hasAny && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
+              <span className="inline-flex items-center gap-1 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Voice Pack Missing
               </span>
             )}
             {availability && availability.hasAny && !availability.hasLocal && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-status-info-border bg-status-info-bg px-2 py-0.5 text-[11px] font-bold text-status-info-text">
+              <span className="inline-flex items-center gap-1 rounded-[4px] border border-status-info-border bg-status-info-bg px-2 py-0.5 text-[11px] font-bold text-status-info-text">
                 Online Only
               </span>
             )}
@@ -77,7 +77,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
               type="button"
               onClick={() => onTestLanguageVoice(testLang)}
               aria-label={`Test ${label}`}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
             >
               <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
               Test
@@ -109,7 +109,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
     <div className="space-y-5">
       {/* Speech Support & Offline Voice Inventory Status */}
       <div
-        className={`flex items-start gap-3 rounded-xl border p-3.5 text-xs ${
+        className={`flex items-start gap-3 rounded-[10px] border p-3.5 text-xs ${
           isSpeechSupported
             ? 'border-status-info-border bg-status-info-bg text-status-info-text'
             : 'border-status-crit-border bg-status-crit-bg text-status-crit-text'

@@ -139,7 +139,7 @@ export const SetupModal = memo(function SetupModal({
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       {isOpen && (
-        <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl border border-edge-strong bg-surface text-ink shadow-2xl">
+        <div className="instrument-frame flex max-h-[92dvh] w-full flex-col overflow-hidden border-edge-strong! text-ink">
           {/* Modal Header — WYHK Royal Blue / White with Crimson Accent */}
           <div className="flex items-center justify-between gap-3 border-b-2 border-wyhk-red bg-header px-5 py-3.5 text-header-text">
             <div className="min-w-0">
@@ -156,17 +156,17 @@ export const SetupModal = memo(function SetupModal({
               onClick={onClose}
               data-testid="close-setup-modal-btn"
               aria-label="Close settings"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-header-btn-border bg-header-btn text-header-btn-text transition hover:bg-header-btn-hover cursor-pointer"
+              className="btn-instrument inline-flex h-10 w-10 shrink-0 items-center justify-center border border-header-btn-border bg-header-btn text-header-btn-text hover:bg-header-btn-hover cursor-pointer"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
-          {/* WAI-ARIA Tablist */}
+          {/* WAI-ARIA Tablist — Clean Architectural Tabs */}
           <div
             role="tablist"
             aria-label="Settings sections"
-            className="flex flex-wrap gap-1.5 border-b border-edge-subtle bg-canvas px-4 py-2.5 sm:px-5"
+            className="flex flex-wrap gap-1 border-b border-edge-subtle bg-canvas px-4 py-2 sm:px-5"
           >
             {tabs.map((tab, idx) => {
               const Icon = tab.icon;
@@ -186,10 +186,10 @@ export const SetupModal = memo(function SetupModal({
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
                   data-testid={`setup-tab-${tab.id}`}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition cursor-pointer ${
+                  className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer ${
                     active
-                      ? 'bg-brand text-brand-on shadow-xs'
-                      : 'text-brand-text hover:bg-surface-hover'
+                      ? 'bg-brand text-brand-on'
+                      : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

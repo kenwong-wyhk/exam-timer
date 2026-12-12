@@ -493,11 +493,15 @@ function ExamTimerConsole() {
     saveAppData(appData);
   }, [appData]);
 
-  // Sync root document theme & native browser color-scheme (scrollbars, date/time pickers, selection)
+  // Sync root document theme, native browser color-scheme, and theme-color meta
   useEffect(() => {
     const theme = appData.preferences.theme;
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#060e1b' : '#f3f5f8');
+    }
   }, [appData.preferences.theme]);
 
   // Subscribe to AnnouncementController updates
@@ -2174,7 +2178,7 @@ function ExamTimerConsole() {
             setFsControlsVisible(true);
           }}
           onMouseLeave={revealFsControls}
-          className={`fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-xl border border-edge-strong bg-surface/95 px-3 py-2 text-ink shadow-lg transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto ${
+          className={`instrument-frame fixed bottom-4 right-4 z-30 flex items-center gap-2 px-3 py-2 text-ink transition-opacity duration-300 hover:opacity-100 hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto ${
             fsControlsVisible
               ? 'opacity-95 pointer-events-auto'
               : 'opacity-0 pointer-events-none'
@@ -2184,7 +2188,7 @@ function ExamTimerConsole() {
             <button
               type="button"
               onClick={handlePauseResume}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
             >
               {isAnyPaused ? (
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2203,7 +2207,7 @@ function ExamTimerConsole() {
               })
             }
             aria-label={`Switch to ${isDark ? 'Light' : 'Dark'} theme`}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1 px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-hover cursor-pointer"
           >
             {isDark ? (
               <Sun className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2216,7 +2220,7 @@ function ExamTimerConsole() {
             type="button"
             onClick={handleExitFullscreen}
             data-testid="exit-fullscreen-btn"
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-2.5 py-1 text-xs font-bold text-brand-on cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-brand hover:bg-brand-hover px-2.5 py-1 text-xs font-bold text-brand-on cursor-pointer"
           >
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
             Exit Projector (Esc)
@@ -2238,9 +2242,9 @@ function ExamTimerConsole() {
       </a>
 
       {/* Top Invigilator Navigation Bar — Clean, Minimal WYHK Header */}
-      <header className="sticky top-0 z-30 shrink-0 border-b-2 border-wyhk-red bg-header text-header-text shadow-sm">
-        <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
-          {/* Minimal Brand Title + Active Language Pill */}
+      <header className="sticky top-0 z-30 shrink-0 border-b-2 border-wyhk-red bg-header text-header-text">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
+          {/* Minimal Brand Title + Active Language Indicator */}
           <div className="flex items-center gap-2.5">
             <h1 className="text-base sm:text-lg font-extrabold tracking-tight whitespace-nowrap text-header-text">
               Exam Timer
@@ -2254,7 +2258,7 @@ function ExamTimerConsole() {
                     ? `No exact ${resolvedLanguage} voice pack installed`
                     : 'TTS Unavailable'
               }
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+              className={`rounded-[4px] border px-2 py-0.5 text-[11px] font-bold ${
                 resolvedLanguage === 'zh-CN'
                   ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                   : resolvedLanguage === 'zh-HK'
@@ -2277,6 +2281,8 @@ function ExamTimerConsole() {
             )}
           </div>
 
+          <span className="hidden lg:block h-5 w-px bg-header-edge" aria-hidden="true" />
+
           {/* Single Clean Venue + Date + Exam Slots Controls */}
           <div className="flex flex-1 flex-wrap items-center gap-1.5 min-w-[220px] max-w-2xl">
             {venueGroups.length > 0 ? (
@@ -2293,7 +2299,7 @@ function ExamTimerConsole() {
                       : 'Select this room or venue'
                   }
                   aria-expanded={venuePopover === 'rooms'}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs sm:text-sm font-extrabold transition cursor-pointer whitespace-nowrap ${
+                  className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 border px-3 py-2 text-xs sm:text-sm font-extrabold cursor-pointer whitespace-nowrap ${
                     venuePopover === 'rooms'
                       ? 'border-status-paused-border bg-gold-btn text-gold-btn-text'
                       : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
@@ -2327,7 +2333,7 @@ function ExamTimerConsole() {
                     data-testid="venue-date-selector"
                     value={selectedVenueDate}
                     onChange={(e) => handleSelectVenueDate(e.target.value)}
-                    className="min-h-10 rounded-xl border border-header-btn-border bg-header-btn px-2.5 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
+                    className="min-h-10 rounded-[6px] border border-header-btn-border bg-header-btn px-2.5 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                   >
                     {selectedVenueDate &&
                       !availableDates.some(([iso]) => iso === selectedVenueDate) && (
@@ -2350,7 +2356,7 @@ function ExamTimerConsole() {
                     onClick={() => handleSelectVenueDate(todayIso)}
                     data-testid="venue-header-today-btn"
                     title="Jump to today's examinations"
-                    className="inline-flex min-h-10 items-center rounded-xl border border-status-paused-border bg-gold-btn hover:bg-gold-btn-hover px-3 py-2 text-xs font-bold text-gold-btn-text transition cursor-pointer whitespace-nowrap"
+                    className="btn-instrument inline-flex min-h-10 items-center border border-status-paused-border bg-gold-btn hover:bg-gold-btn-hover px-3 py-2 text-xs font-bold text-gold-btn-text cursor-pointer whitespace-nowrap"
                   >
                     Today
                   </button>
@@ -2365,7 +2371,7 @@ function ExamTimerConsole() {
                     }
                     title="View or switch exam slots in this venue"
                     aria-expanded={venuePopover === 'slots'}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 border px-3 py-2 text-xs font-bold cursor-pointer whitespace-nowrap ${
                       venuePopover === 'slots'
                         ? 'border-status-paused-border bg-gold-btn text-gold-btn-text'
                         : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
@@ -2396,7 +2402,7 @@ function ExamTimerConsole() {
                   data-testid="exam-selector"
                   value={activeExam?.id ?? ''}
                   onChange={(e) => handleSelectExam(e.target.value)}
-                  className="min-h-10 min-w-[170px] flex-1 rounded-xl border border-header-btn-border bg-header-btn px-3 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
+                  className="min-h-10 min-w-[170px] flex-1 rounded-[6px] border border-header-btn-border bg-header-btn px-3 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                 >
                   {appData.exams.map((exam) => {
                     const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
@@ -2416,6 +2422,8 @@ function ExamTimerConsole() {
               </>
             )}
           </div>
+
+          <span className="hidden lg:block h-5 w-px bg-header-edge" aria-hidden="true" />
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-2">
@@ -2442,7 +2450,7 @@ function ExamTimerConsole() {
                   ? 'Audio is muted (Silent Mode ON). Click to unmute voice announcements & chime.'
                   : 'Mute all voice announcements & chimes (useful for Listening/Dictation exams or live microphone)'
               }
-              className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+              className={`btn-instrument inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 border px-3 py-2 text-xs font-bold cursor-pointer ${
                 appData.voiceSettings.muted
                   ? 'border-status-crit-border bg-danger text-danger-on hover:bg-danger-hover'
                   : 'border-header-btn-border bg-header-btn hover:bg-header-btn-hover text-header-btn-text'
@@ -2472,7 +2480,7 @@ function ExamTimerConsole() {
                   ? 'Exam active — click requires confirmation before playing test audio'
                   : 'Test chime & announcement voice for active exam'
               }
-              className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-header-btn-border bg-header-btn hover:bg-header-btn-hover px-3 py-2 text-xs font-bold text-header-btn-text transition cursor-pointer ${
+              className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 border border-header-btn-border bg-header-btn hover:bg-header-btn-hover px-3 py-2 text-xs font-bold text-header-btn-text cursor-pointer ${
                 isAnyBoardActive ? 'opacity-70' : ''
               }`}
             >
@@ -2491,7 +2499,7 @@ function ExamTimerConsole() {
               data-testid="theme-toggle-btn"
               aria-label={`Switch to ${isDark ? 'WYHK Classic White (Light)' : 'WYHK Royal Blue (Dark)'} mode`}
               title={`Switch to ${isDark ? 'WYHK Classic White' : 'WYHK Royal Blue'} Mode`}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-header-btn-border bg-header-btn hover:bg-header-btn-hover transition cursor-pointer ${
+              className={`btn-instrument inline-flex h-10 w-10 items-center justify-center border border-header-btn-border bg-header-btn hover:bg-header-btn-hover cursor-pointer ${
                 isDark ? 'text-wyhk-gold' : 'text-brand-text'
               }`}
             >
@@ -2510,7 +2518,7 @@ function ExamTimerConsole() {
                 setSetupModalOpen(true);
               }}
               data-testid="open-setup-btn"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-header-cta hover:bg-header-cta-hover px-3.5 py-2 text-xs sm:text-sm font-bold text-header-cta-text transition cursor-pointer"
+              className="btn-instrument inline-flex min-h-10 items-center gap-1.5 bg-header-cta hover:bg-header-cta-hover px-3.5 py-2 text-xs sm:text-sm font-bold text-header-cta-text cursor-pointer"
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
               Settings
@@ -2519,11 +2527,11 @@ function ExamTimerConsole() {
         </div>
       </header>
 
-      {/* Main Content Container */}
+      {/* Main Content Container — Equal left/right edges locked to header */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[1680px] flex-1 flex flex-col gap-3 px-4 py-3 sm:px-6 sm:py-3.5 focus:outline-none"
+        className="mx-auto w-full max-w-[1600px] flex-1 flex flex-col gap-3 px-4 py-3.5 sm:px-6 sm:py-4 focus:outline-none"
       >
         {/* Recovered Live Session Notice (Invigilator-only) */}
         {recoveredNotice && (
@@ -2531,7 +2539,7 @@ function ExamTimerConsole() {
             role="status"
             aria-live="polite"
             data-testid="recovered-session-banner"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-status-success-border bg-status-success-bg px-4 py-2.5 text-xs sm:text-sm text-status-success-text"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-2.5 text-xs sm:text-sm text-status-success-text"
           >
             <div className="font-semibold">
               Recovered active exam session automatically after page reload. Click any button to
@@ -2543,7 +2551,7 @@ function ExamTimerConsole() {
                 announcementController.unlockAudio();
                 setRecoveredNotice(false);
               }}
-              className="inline-flex min-h-9 items-center rounded-lg bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
             >
               Unlock Audio &amp; Dismiss
             </button>
@@ -2555,7 +2563,7 @@ function ExamTimerConsole() {
           <div
             role="alert"
             data-testid="tts-error-banner"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-status-crit-border bg-danger px-4 py-3 text-xs sm:text-sm text-danger-on shadow-lg"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-status-crit-border bg-danger px-4 py-3 text-xs sm:text-sm text-danger-on"
           >
             <div className="flex items-center gap-2 font-bold">
               <AlertTriangle className="h-5 w-5 shrink-0 text-wyhk-gold" aria-hidden="true" />
@@ -2564,7 +2572,7 @@ function ExamTimerConsole() {
             <button
               type="button"
               onClick={() => announcementController.dismissError()}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-danger-hover border border-white/30 px-3 py-1 text-xs font-bold text-danger-on hover:opacity-90 cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-danger-hover border border-white/30 px-3 py-1 text-xs font-bold text-danger-on hover:opacity-90 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               Dismiss
@@ -2576,7 +2584,7 @@ function ExamTimerConsole() {
         {missingVoiceLabels.length > 0 && (
           <div
             data-testid="missing-voice-pack-banner"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs text-status-warn-text"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs text-status-warn-text"
           >
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -2592,7 +2600,7 @@ function ExamTimerConsole() {
                 setSetupInitialTab('voice');
                 setSetupModalOpen(true);
               }}
-              className="inline-flex min-h-9 items-center rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-3 py-1.5 text-xs font-bold text-gold-btn-text cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center bg-gold-btn hover:bg-gold-btn-hover px-3 py-1.5 text-xs font-bold text-gold-btn-text cursor-pointer"
             >
               Check Voices
             </button>
@@ -2603,7 +2611,7 @@ function ExamTimerConsole() {
         {activeExamNotes.length > 0 && (
           <div
             data-testid="exam-notes-banner"
-            className="flex flex-wrap items-center gap-2 rounded-2xl border border-status-info-border bg-status-info-bg px-4 py-2.5 text-xs text-status-info-text"
+            className="flex flex-wrap items-center gap-2 rounded-[6px] border border-status-info-border bg-status-info-bg px-4 py-2.5 text-xs text-status-info-text"
           >
             <Info className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -2621,7 +2629,7 @@ function ExamTimerConsole() {
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-success-border bg-status-success-bg px-4 py-3 text-xs sm:text-sm text-status-success-text"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-3 text-xs sm:text-sm text-status-success-text"
           >
             <div className="font-semibold">
               Updated timetable available on server:{' '}
@@ -2632,7 +2640,7 @@ function ExamTimerConsole() {
               <button
                 type="button"
                 onClick={handleLoadHostedUpdate}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-success hover:bg-success-hover px-3 py-1.5 text-xs font-bold text-success-on cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Load Update
@@ -2640,7 +2648,7 @@ function ExamTimerConsole() {
               <button
                 type="button"
                 onClick={() => setHostedUpdate(null)}
-                className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:underline cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-semibold hover:underline cursor-pointer"
               >
                 Dismiss
               </button>
@@ -2652,7 +2660,7 @@ function ExamTimerConsole() {
         {isRehearsalActive && (
           <div
             data-testid="rehearsal-active-banner"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-warn-border bg-status-warn-bg px-4 py-3 text-xs sm:text-sm text-status-warn-text"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-status-warn-border bg-status-warn-bg px-4 py-3 text-xs sm:text-sm text-status-warn-text"
           >
             <div className="flex items-center gap-2 font-bold">
               <FastForward className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -2666,7 +2674,7 @@ function ExamTimerConsole() {
                 <button
                   type="button"
                   onClick={handleJumpToNextCue}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-3 py-1 text-xs font-bold text-gold-btn-text cursor-pointer"
+                  className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-gold-btn hover:bg-gold-btn-hover px-3 py-1 text-xs font-bold text-gold-btn-text cursor-pointer"
                 >
                   <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                   Jump to {nextPendingTimedCue.cue.triggerTag}
@@ -2675,7 +2683,7 @@ function ExamTimerConsole() {
               <button
                 type="button"
                 onClick={handleResetClockToRealTime}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3 py-1 text-xs font-bold text-brand-on cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-brand hover:bg-brand-hover px-3 py-1 text-xs font-bold text-brand-on cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Return to Real Clock (1x)
@@ -2688,14 +2696,14 @@ function ExamTimerConsole() {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center justify-between gap-2 rounded-xl border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs font-semibold text-status-warn-text"
+            className="flex items-center justify-between gap-2 rounded-[6px] border border-status-warn-border bg-status-warn-bg px-4 py-2.5 text-xs font-semibold text-status-warn-text"
           >
             <span>{popupNotice}</span>
             <button
               type="button"
               onClick={() => setPopupNotice('')}
               aria-label="Dismiss pop-up notice"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-surface-hover cursor-pointer"
+              className="btn-instrument inline-flex h-8 w-8 items-center justify-center hover:bg-surface-hover cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -2703,8 +2711,8 @@ function ExamTimerConsole() {
         )}
 
         {/* Two-Column Zero-Scroll Invigilator Cockpit (rem-scaled sidebar tracks for clean 200% text scaling) */}
-        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,23.5rem)] xl:grid-cols-[minmax(0,1fr)_minmax(23rem,25rem)] gap-4 lg:items-stretch">
-          <div className="min-w-0 flex flex-col gap-3">
+        <div className="stage-enter grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(21rem,23.5rem)] xl:grid-cols-[minmax(0,1fr)_minmax(23rem,25rem)] gap-4 lg:items-stretch">
+          <div className="min-w-0 flex flex-col gap-4">
             {/* Primary Display Stage (Real Time + Remaining Time + 1 or 2 Exam Boards) */}
             <ExamDisplayStage
               exam={activeExam}

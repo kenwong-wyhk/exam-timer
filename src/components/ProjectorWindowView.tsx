@@ -27,10 +27,14 @@ export function ProjectorWindowView() {
 
   const theme = payload?.theme ?? 'dark';
 
-  // Sync root document theme & native color-scheme
+  // Sync root document theme, native color-scheme, and theme-color meta
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#060e1b' : '#f3f5f8');
+    }
   }, [theme]);
 
   const revealControls = useCallback(() => {
@@ -160,7 +164,7 @@ export function ProjectorWindowView() {
           role="status"
           aria-live="polite"
           data-testid="projector-stale-indicator"
-          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-lg border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-bold text-status-warn-text shadow-lg"
+          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-bold text-status-warn-text"
         >
           <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           Console Disconnected
@@ -184,7 +188,7 @@ export function ProjectorWindowView() {
         }}
         onMouseLeave={isFullscreen ? revealControls : undefined}
         title={isFullscreen ? 'Exit Full Screen (Esc / F)' : 'Enter Full Screen on Projector (F)'}
-        className={`fixed bottom-4 right-4 z-30 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-edge-strong bg-brand hover:bg-brand-hover px-3 py-1.5 text-xs font-semibold text-brand-on transition-opacity duration-300 cursor-pointer focus-visible:opacity-100 focus-visible:pointer-events-auto ${
+        className={`btn-instrument fixed bottom-4 right-4 z-30 inline-flex min-h-9 items-center gap-1.5 border border-edge-strong bg-brand hover:bg-brand-hover px-3 py-1.5 text-xs font-semibold text-brand-on cursor-pointer focus-visible:opacity-100 focus-visible:pointer-events-auto ${
           isFullscreen
             ? controlsVisible
               ? 'opacity-95 pointer-events-auto'

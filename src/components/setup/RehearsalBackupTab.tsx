@@ -52,9 +52,9 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canExportHtml = isRunningStandaloneBundle();
 
-  const cardCls = 'rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-3.5';
+  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-3.5';
   const inputCls =
-    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink';
+    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink';
 
   const triggerDownload = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });
@@ -152,7 +152,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
               type="button"
               onClick={handleExportPublishedJson}
               data-testid="export-backup-btn"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export exam-config.json
@@ -173,7 +173,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
               type="button"
               onClick={handleExportPreconfiguredHtml}
               data-testid="export-offline-html-btn"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-success px-3.5 py-2 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-success px-3.5 py-2 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
             >
               <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
               Download Pre-Configured Offline HTML
@@ -195,7 +195,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             data-testid="import-backup-btn"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-4 py-2 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-4 py-2 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Import exam-config.json / Backup
@@ -204,7 +204,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
           <button
             type="button"
             onClick={onRequestFactoryReset}
-            className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
+            className="btn-instrument ml-auto inline-flex min-h-9 items-center gap-1.5 px-3 py-2 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
           >
             Restore Built-In WYHK 2026–27 Defaults
           </button>
@@ -255,7 +255,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
                 }
               }}
               data-testid={`speed-${speed}x-btn`}
-              className={`inline-flex min-h-9 items-center rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+              className={`btn-instrument inline-flex min-h-9 items-center px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                 speedMultiplier === speed
                   ? speed > 1
                     ? 'bg-gold-btn text-gold-btn-text'
@@ -274,7 +274,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
             disabled={!nextPendingCue}
             onClick={onJumpToNextCue}
             data-testid="jump-next-cue-btn"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold-btn px-3.5 py-2 text-xs font-bold text-gold-btn-text hover:bg-gold-btn-hover disabled:opacity-40 cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-gold-btn px-3.5 py-2 text-xs font-bold text-gold-btn-text hover:bg-gold-btn-hover disabled:opacity-40 cursor-pointer"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             {nextPendingCue
@@ -287,7 +287,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
             disabled={!canTestNextAnnouncement}
             onClick={onTestNextAnnouncement}
             data-testid="test-next-announcement-btn"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs font-bold text-brand-on disabled:opacity-40 cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs font-bold text-brand-on disabled:opacity-40 cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             Test Next Announcement
@@ -296,7 +296,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
           <button
             type="button"
             onClick={onResetClockToRealTime}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Sync Real Clock (1x)

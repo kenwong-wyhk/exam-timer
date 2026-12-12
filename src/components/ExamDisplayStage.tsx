@@ -152,17 +152,19 @@ function ExamProgressBar({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped)}
-      className={`relative w-full overflow-hidden rounded-full bg-progress-track ${heightClass}`}
+      className={`relative w-full rounded-[2px] border border-edge-subtle bg-progress-track ${heightClass}`}
     >
-      <div
-        className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${fillClass}`}
-        style={{ transform: `scaleX(${clamped / 100})` }}
-      />
+      <div className="h-full w-full overflow-hidden rounded-[2px]">
+        <div
+          className={`h-full w-full origin-left transition-transform duration-300 ${fillClass}`}
+          style={{ transform: `scaleX(${clamped / 100})` }}
+        />
+      </div>
       {marker15Pct !== null && (
         <div
           aria-hidden="true"
           title="15 minutes remaining"
-          className="absolute top-0 bottom-0 w-1.5 bg-wyhk-gold ring-1 ring-canvas/70"
+          className="absolute -top-1 -bottom-1 w-[2.5px] rounded-[1px] bg-wyhk-gold"
           style={{ left: `${marker15Pct}%` }}
         />
       )}
@@ -170,7 +172,7 @@ function ExamProgressBar({
         <div
           aria-hidden="true"
           title="5 minutes remaining"
-          className="absolute top-0 bottom-0 w-1.5 bg-wyhk-red ring-1 ring-canvas/70"
+          className="absolute -top-1 -bottom-1 w-[2.5px] rounded-[1px] bg-wyhk-red"
           style={{ left: `${marker5Pct}%` }}
         />
       )}
@@ -220,23 +222,23 @@ function IndependentCountdownTile({
     <div
       className={`flex flex-col items-center justify-center ${
         projectorMode
-          ? `rounded-2xl border px-4 py-[1.6vh] sm:px-6 ${
+          ? `rounded-[10px] border px-4 py-[1.6vh] sm:px-6 ${
               boardIndex === 1
                 ? 'border-board1-border bg-board1-tint'
                 : 'border-board2-border bg-board2-tint'
             }`
-          : 'px-3 py-2'
+          : 'px-4 py-2.5'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-center gap-2 mb-1 w-full">
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-1.5 w-full">
         <span
-          className={`inline-flex items-center gap-1.5 font-bold truncate max-w-full leading-normal py-0.5 ${
+          className={`inline-flex items-center gap-2 font-semibold truncate max-w-full leading-normal py-0.5 ${
             projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
           } ${boardIndex === 1 ? 'text-board1-accent' : 'text-board2-accent'}`}
         >
           <span
             aria-hidden="true"
-            className={`inline-block h-2 w-2 rounded-full shrink-0 ${
+            className={`inline-block h-2 w-2 rounded-[2px] shrink-0 ${
               boardIndex === 1 ? 'bg-board1-accent' : 'bg-board2-accent'
             }`}
           />
@@ -246,10 +248,10 @@ function IndependentCountdownTile({
           <span
             role="status"
             aria-live="polite"
-            className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 ${
+            className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 ${
               projectorMode
-                ? 'px-3.5 py-0.5 text-sm sm:text-base lg:text-lg'
-                : 'px-2.5 py-0.5 text-[11px]'
+                ? 'px-3 py-0.5 text-sm sm:text-base lg:text-lg'
+                : 'px-2 py-0.5 text-[11px]'
             } ${statusPill.className}`}
           >
             {statusPill.label}
@@ -266,13 +268,13 @@ function IndependentCountdownTile({
         {formatCountdown(metrics.phaseRemainingMs)}
       </div>
 
-      <div className="mt-1.5 w-full">
+      <div className="mt-2.5 w-full">
         <ExamProgressBar
           percent={metrics.progressPercent}
           fillClass={progressFill}
           marker15Pct={marker15Pct}
           marker5Pct={marker5Pct}
-          heightClass={projectorMode ? 'h-3 sm:h-3.5' : 'h-2'}
+          heightClass={projectorMode ? 'h-2.5 sm:h-3' : 'h-1.5'}
           label={`${boardTitle} progress`}
         />
       </div>
@@ -340,7 +342,7 @@ function ExamBoardCard({
     return (
       <div
         className={`flex items-center justify-center p-6 text-sm h-full text-ink-muted ${
-          projectorMode ? 'rounded-2xl border border-dashed border-edge bg-surface-muted/60' : ''
+          projectorMode ? 'rounded-[10px] border border-dashed border-edge bg-surface-muted/60' : ''
         }`}
       >
         {studentOnly
@@ -435,17 +437,17 @@ function ExamBoardCard({
         : 'text-ink';
 
   const editInputCls =
-    'w-full min-h-9 rounded-lg border border-edge-strong bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
+    'w-full min-h-9 rounded-[6px] border border-edge-strong bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
 
   const containerCls = projectorMode
-    ? `rounded-2xl border ${
+    ? `rounded-[10px] border ${
         isDual
           ? boardIndex === 1
             ? 'border-board1-border bg-board1-tint px-[2vw] py-[1.8vh]'
             : 'border-board2-border bg-board2-tint px-[2vw] py-[1.8vh]'
           : 'border-edge bg-surface-muted px-[3vw] py-[2vh]'
       }`
-    : 'px-3 py-4 sm:px-6 sm:py-5';
+    : 'px-4 py-4 sm:px-6 sm:py-5';
 
   return (
     <div
@@ -570,7 +572,7 @@ function ExamBoardCard({
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn px-3 py-1 text-xs font-semibold text-secondary-btn-text transition hover:bg-secondary-btn-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-3 py-1 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               Cancel
@@ -578,7 +580,7 @@ function ExamBoardCard({
             <button
               type="submit"
               data-testid={`quick-save-board-${boardIndex}`}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-brand hover:bg-brand-hover px-3.5 py-1 text-xs font-bold text-brand-on transition cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-brand hover:bg-brand-hover px-3.5 py-1 text-xs font-bold text-brand-on cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               Save
@@ -623,7 +625,7 @@ function ExamBoardCard({
                 data-testid={`quick-edit-board-${boardIndex}`}
                 aria-label={`Edit Board ${boardIndex} exam info`}
                 title="Edit exam info"
-                className="inline-flex min-h-7 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-ink cursor-pointer self-center"
+                className="btn-instrument inline-flex min-h-7 items-center gap-1 border border-transparent px-2 py-0.5 text-xs font-semibold text-ink-muted hover:border-edge hover:bg-surface-hover hover:text-ink cursor-pointer self-center"
               >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Edit</span>
@@ -763,26 +765,26 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
       className={`stage-surface relative overflow-hidden flex flex-col text-ink ${
         projectorMode
           ? 'h-screen h-dvh w-full px-[3vw] py-[2vh] gap-[2vh]'
-          : `flex-1 justify-between gap-4 rounded-2xl border px-5 py-4 sm:px-8 sm:py-6 shadow-xs ${
-              anyFinished ? 'border-wyhk-red' : 'border-edge'
+          : `instrument-frame flex-1 justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6 ${
+              anyFinished ? 'border-wyhk-red!' : ''
             }`
       }`}
     >
-      {/* Subtle WYHK Top Hairline Accent — phase-responsive */}
+      {/* Precision Phase Telemetry Accent Bar — flush top edge */}
       {anyFinished ? (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-wyhk-red transition-colors duration-300"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-wyhk-red transition-colors duration-300"
           aria-hidden="true"
         />
       ) : anyPaused ? (
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-status-paused-bg transition-colors duration-300"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-status-paused-bg transition-colors duration-300"
           aria-hidden="true"
         />
       ) : (
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex h-1" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[3px]" aria-hidden="true">
           <div className="h-full flex-1 bg-wyhk-blue" />
-          <div className="h-full w-24 sm:w-40 bg-wyhk-red" />
+          <div className="h-full w-20 sm:w-32 bg-wyhk-red" />
         </div>
       )}
 
@@ -799,7 +801,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           <>
             {/* ROW 1: REAL TIME */}
             <div className="text-center">
-              <div className="font-semibold uppercase tracking-[0.22em] projector-label mb-0.5 text-ink-muted">
+              <div className="font-semibold uppercase tracking-[0.2em] projector-label mb-0.5 text-ink-muted">
                 {isChinese ? '現時時間' : 'Current Time'}
               </div>
               <div
@@ -814,7 +816,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
             {!hasIndependentCountdowns && (
               <div className="flex flex-col items-center w-full mt-[1.2vh] max-w-6xl">
                 <div className="flex flex-wrap items-center justify-center gap-3 mb-0.5">
-                  <span className="font-semibold uppercase tracking-[0.22em] projector-label text-ink-muted">
+                  <span className="font-semibold uppercase tracking-[0.2em] projector-label text-ink-muted">
                     {countdownHeading}
                   </span>
                   {statusPill && (
@@ -822,7 +824,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                       role="status"
                       aria-live="polite"
                       data-testid="status-pill"
-                      className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-4 py-0.5 projector-label ${statusPill.className}`}
+                      className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 px-3.5 py-0.5 projector-label ${statusPill.className}`}
                     >
                       {statusPill.label}
                     </span>
@@ -836,13 +838,13 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                   {countdownText}
                 </div>
 
-                <div className="mt-[1.4vh] w-full">
+                <div className="mt-[1.8vh] w-full">
                   <ExamProgressBar
                     percent={metrics.progressPercent}
                     fillClass={progressFillClass}
                     marker15Pct={marker15Pct}
                     marker5Pct={marker5Pct}
-                    heightClass="h-3.5 sm:h-4"
+                    heightClass="h-2.5 sm:h-3"
                     label="Examination time progress"
                   />
                 </div>
@@ -873,12 +875,12 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           </>
         ) : (
           <>
-            {/* Compact Invigilator Console Top */}
+            {/* Precision Invigilator Chronometer Stage */}
             {!hasIndependentCountdowns ? (
               <div className="w-full">
-                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-3 sm:gap-6 w-full">
-                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge-subtle sm:pr-6">
-                    <div className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] mb-1 text-ink-muted">
+                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 sm:gap-8 w-full">
+                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge-subtle sm:pr-8">
+                    <div className="text-xs font-semibold uppercase tracking-[0.18em] mb-1.5 text-ink-muted">
                       {isChinese ? '現時時間' : 'Current Time'}
                     </div>
                     <div
@@ -890,8 +892,8 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                   </div>
 
                   <div className="flex flex-col items-center justify-center text-center">
-                    <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
-                      <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                    <div className="flex flex-wrap items-center justify-center gap-2 mb-1.5">
+                      <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
                         {countdownHeading}
                       </span>
                       {statusPill && (
@@ -899,7 +901,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                           role="status"
                           aria-live="polite"
                           data-testid="status-pill"
-                          className={`rounded-full border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
+                          className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
                         >
                           {statusPill.label}
                         </span>
@@ -915,21 +917,21 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                   </div>
                 </div>
 
-                <div className="mt-4 w-full">
+                <div className="mt-5 w-full">
                   <ExamProgressBar
                     percent={metrics.progressPercent}
                     fillClass={progressFillClass}
                     marker15Pct={marker15Pct}
                     marker5Pct={marker5Pct}
-                    heightClass="h-2.5 sm:h-3"
+                    heightClass="h-1.5 sm:h-2"
                     label="Examination time progress"
                   />
                 </div>
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 mb-3">
-                  <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-ink-muted">
+                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 pb-3 mb-3 w-full border-b border-edge-subtle">
+                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
                     {isChinese ? '現時時間' : 'Current Time'}
                   </span>
                   <div
@@ -1016,7 +1018,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           role="status"
           aria-live="polite"
           data-testid="extension-notice-banner"
-          className={`pointer-events-none mx-auto max-w-4xl rounded-xl border-2 border-status-success-border bg-status-success-bg px-5 py-2 text-center font-bold text-status-success-text shadow-lg ${
+          className={`pointer-events-none mx-auto max-w-4xl rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-2 text-center font-bold text-status-success-text ${
             projectorMode
               ? `absolute inset-x-[3vw] ${isAnnouncing ? 'bottom-[15vh]' : 'bottom-[2.5vh]'} z-20 text-base sm:text-xl lg:text-2xl`
               : 'w-full text-xs sm:text-sm'
@@ -1034,9 +1036,9 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           data-testid="announcement-banner"
           className={`${
             projectorMode
-              ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-2xl border-2 px-6 py-4 sm:px-8 sm:py-5'
-              : 'rounded-xl border-2 px-5 py-4 sm:px-7 sm:py-5'
-          } border-status-info-border bg-status-info-bg text-ink shadow-xl`}
+              ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-[10px] border-2 px-6 py-4 sm:px-8 sm:py-5'
+              : 'rounded-[6px] border px-5 py-3.5 sm:px-6 sm:py-4'
+          } border-status-info-border bg-status-info-bg text-ink`}
         >
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1050,7 +1052,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                 {announcement.targetSubject && (
                   <span
                     data-testid="announcement-target-badge"
-                    className={`rounded-full bg-gold-btn px-3 py-0.5 font-extrabold uppercase tracking-wide text-gold-btn-text ${
+                    className={`rounded-[4px] bg-gold-btn px-2.5 py-0.5 font-extrabold uppercase tracking-wide text-gold-btn-text ${
                       projectorMode ? 'text-sm sm:text-base lg:text-lg' : 'text-xs'
                     }`}
                   >

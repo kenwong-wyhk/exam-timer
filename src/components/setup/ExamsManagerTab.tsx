@@ -174,12 +174,12 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
   }, [exams, formFilter, dateFilter, searchQuery]);
 
   const inputCls =
-    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted transition';
+    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted transition';
 
   const inlineSelectCls =
-    'min-h-8 rounded-lg border border-edge bg-input px-2 py-1 text-xs text-ink';
+    'min-h-8 rounded-[6px] border border-edge bg-input px-2 py-1 text-xs text-ink';
 
-  const cardCls = 'rounded-2xl border border-edge-subtle bg-surface-elevated p-4';
+  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4';
 
   const scrollEditorIntoView = () => {
     window.requestAnimationFrame(() => {
@@ -400,7 +400,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             type="button"
             aria-pressed={formFilter === 'ALL'}
             onClick={() => setFormFilter('ALL')}
-            className={`inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition ${
+            className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
               formFilter === 'ALL'
                 ? 'bg-brand text-brand-on'
                 : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
@@ -416,7 +416,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                 type="button"
                 aria-pressed={formFilter === f}
                 onClick={() => setFormFilter(f)}
-                className={`inline-flex min-h-9 items-center rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition ${
+                className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
                   formFilter === f
                     ? 'bg-brand text-brand-on'
                     : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
@@ -441,7 +441,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               scrollEditorIntoView();
             }}
             data-testid="toggle-add-exam-btn"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add Exam
@@ -452,7 +452,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             aria-expanded={showCsvPanel}
             onClick={() => setShowCsvPanel((v) => !v)}
             data-testid="toggle-csv-panel-btn"
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
+            className={`btn-instrument inline-flex min-h-9 items-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer ${
               showCsvPanel
                 ? 'bg-success text-success-on'
                 : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
@@ -465,7 +465,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Export Excel CSV
@@ -529,7 +529,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           <span
             role="status"
             aria-live="polite"
-            className="inline-flex items-center rounded-full bg-status-info-bg px-2.5 py-0.5 font-semibold tabular-nums text-status-info-text"
+            className="inline-flex items-center rounded-[4px] border border-edge-subtle bg-surface-muted px-2.5 py-0.5 font-semibold tabular-nums text-ink-secondary"
           >
             Showing {filteredExams.length} of {exams.length} exams
           </span>
@@ -1096,7 +1096,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
       )}
 
       {/* Spreadsheet-Style Timetable Table */}
-      <div className="overflow-x-auto rounded-2xl border border-edge bg-surface">
+      <div className="overflow-x-auto rounded-[10px] border border-edge bg-surface">
         <table className="w-full text-left border-collapse text-xs">
           <caption className="sr-only">Examination timetable entries</caption>
           <thead>

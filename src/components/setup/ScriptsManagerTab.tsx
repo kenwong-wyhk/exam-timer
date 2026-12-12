@@ -87,7 +87,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
   const voiceGroups = useMemo(() => groupVoicesByLanguage(voices), [voices]);
 
   const inputCls =
-    'w-full min-h-9 rounded-xl border border-edge bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition';
+    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition';
 
   const handleCreateScript = () => {
     const trimmed = newTypeName.trim();
@@ -163,7 +163,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
   return (
     <div className="space-y-5">
       {/* Exam Type selector & creation */}
-      <div className="rounded-2xl border border-edge-subtle bg-surface-elevated p-4 space-y-3">
+      <div className="rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
             className="flex flex-wrap items-center gap-2"
@@ -180,9 +180,9 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
                   setUploadStatus('');
                   setUploadError('');
                 }}
-                className={`inline-flex min-h-9 items-center rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                className={`btn-instrument inline-flex min-h-9 items-center px-3.5 py-2 text-xs font-bold cursor-pointer ${
                   activeScript?.examType === s.examType
-                    ? 'bg-brand text-brand-on shadow-xs'
+                    ? 'bg-brand text-brand-on'
                     : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
                 }`}
               >

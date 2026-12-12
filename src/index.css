@@ -1,63 +1,73 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Wah Yan College, Hong Kong — Official Visual Identity Primitives &
-   Semantic Dark / Light Design Tokens (StyleGuide_WYHK_2024)
+   Wah Yan College, Hong Kong — Precision Instrument Design System
+   Official WYHK Primitives + Architectural Dark / Light Semantic Tokens
    ========================================================================== */
 :root,
 [data-theme='dark'] {
-  /* WYHK Official Primitives */
+  /* WYHK Official Visual Identity Primitives (StyleGuide_WYHK_2024) */
   --wyhk-blue: #004898; /* PMS 287 — RGB(0, 72, 152) */
-  --wyhk-blue-hover: #0058b8;
-  --wyhk-blue-deep: #00234d;
-  --wyhk-blue-navy: #001836;
-  --wyhk-blue-surface: #00316b;
-  --wyhk-blue-border: #1a5ca8;
+  --wyhk-blue-hover: #0a58b3;
+  --wyhk-blue-deep: #0b1628;
+  --wyhk-blue-navy: #060e1b;
   --wyhk-red: #d7000f; /* PMS 1797 — RGB(215, 0, 15) */
   --wyhk-red-hover: #b8000d;
-  --wyhk-red-bright: #ff5a65;
+  --wyhk-red-bright: #ff626d;
   --wyhk-gold: #c59436; /* PMS 873C / Coat of Arms Gold */
   --wyhk-gold-bright: #efbd2d;
   --wyhk-gold-soft: #fce28a;
   --wyhk-amber-aa: #8a5600; /* Light Mode WCAG AA+ Amber */
-  --wyhk-ink: #000000; /* PMS Black */
-  --wyhk-paper: #f4f7fb;
+  --wyhk-ink: #0c1322;
+  --wyhk-paper: #f3f5f8;
 
-  /* Native browser chrome */
+  /* Native Browser Chrome & Precision Geometry Tokens */
   color-scheme: dark;
   --target-size: 24px;
+  --r-frame: 10px;
+  --r-control: 6px;
+  --r-tag: 4px;
 
-  /* Semantic Surfaces (Dark — WYHK Royal Blue Projector & Cockpit) */
-  --ui-canvas: #00122a;
-  --ui-surface: #001b3e;
-  --ui-surface-elevated: #00234d;
-  --ui-surface-muted: #00142e;
-  --ui-surface-active: #002f66;
-  --ui-surface-hover: #002657;
-  --ui-input: #001028;
+  /* Tactile Motion Tokens (design-taste-frontend motion.md) */
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-slide: 240ms;
+  --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Architectural Surfaces (Dark — Calm Obsidian-Royal Instrument) */
+  --ui-canvas: #060e1b;
+  --ui-surface: #0b1628;
+  --ui-surface-elevated: #112038;
+  --ui-surface-muted: #081120;
+  --ui-surface-active: #132847;
+  --ui-surface-hover: #10203a;
+  --ui-input: #07101e;
   --ui-header: var(--wyhk-blue);
   --ui-header-text: #ffffff;
-  --ui-stage-bg: #001c42;
-  --ui-stage-glow: #00285c;
+  --ui-stage-bg: #0b1628;
+  --ui-top-highlight: rgba(255, 255, 255, 0.06);
+  --ui-hover-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.45);
 
-  /* Semantic Borders */
-  --ui-edge: #1d5396;
-  --ui-edge-subtle: #154078;
-  --ui-edge-strong: #3874bd;
-  --ui-header-edge: rgba(255, 255, 255, 0.28);
+  /* Architectural 1px Hairlines */
+  --ui-edge: rgba(206, 224, 248, 0.16);
+  --ui-edge-subtle: rgba(206, 224, 248, 0.09);
+  --ui-edge-strong: rgba(206, 224, 248, 0.3);
+  --ui-header-edge: rgba(255, 255, 255, 0.22);
 
-  /* Semantic Typography (All pairs verified >= 4.5:1 WCAG AA) */
-  --ui-ink: #ffffff;
-  --ui-ink-secondary: #d4e6fc;
-  --ui-ink-muted: #96b8e2;
-  --ui-brand-text: #8ec0ff;
-  --ui-clock-text: #cfe4ff;
+  /* Precision Typography (Verified >= 4.5:1 AA / >= 7:1 AAA primary) */
+  --ui-ink: #f5f8fc;
+  --ui-ink-secondary: #cdddf2;
+  --ui-ink-muted: #8ea8cb;
+  --ui-brand-text: #7db6ff;
+  --ui-clock-text: #dbeafe;
   --ui-gold-text: var(--wyhk-gold-bright);
-  --ui-danger-text: #ff8088;
+  --ui-danger-text: #ff858d;
   --ui-success-text: #6ee7b7;
   --ui-warning-text: var(--wyhk-gold-soft);
 
-  /* Primary Brand & Action Controls */
+  /* Disciplined Action Controls */
   --ui-brand: var(--wyhk-blue);
   --ui-brand-hover: var(--wyhk-blue-hover);
   --ui-brand-on: #ffffff;
@@ -68,7 +78,7 @@
   --ui-success-hover: #059669;
   --ui-success-on: #ffffff;
 
-  /* Accessible Gold / Pause Controls (10.1:1 Dark / 6.1:1 Light) */
+  /* Accessible Gold / Pause Controls (10.1:1 Dark / 6.16:1 Light) */
   --ui-gold-btn: var(--wyhk-gold-bright);
   --ui-gold-btn-hover: #f6d365;
   --ui-gold-btn-text: var(--wyhk-blue-navy);
@@ -76,71 +86,72 @@
   --ui-pause-btn-hover: #f6d365;
   --ui-pause-btn-text: var(--wyhk-blue-navy);
 
-  /* Secondary Controls */
-  --ui-secondary-btn: #002b5e;
-  --ui-secondary-btn-hover: #003a7d;
-  --ui-secondary-btn-text: #ffffff;
-  --ui-secondary-btn-border: #326eb8;
+  /* Unified Secondary Instrument Controls */
+  --ui-secondary-btn: #112038;
+  --ui-secondary-btn-hover: #182d4f;
+  --ui-secondary-btn-text: #eef4fc;
+  --ui-secondary-btn-border: rgba(206, 224, 248, 0.22);
 
-  /* Header Action Controls (sit on #004898 in Dark, #FFFFFF in Light) */
-  --ui-header-btn: #002b5e;
-  --ui-header-btn-hover: #00397a;
+  /* Header Controls (on #004898 Dark, #FFFFFF Light) */
+  --ui-header-btn: #003470;
+  --ui-header-btn-hover: #003e85;
   --ui-header-btn-text: #ffffff;
-  --ui-header-btn-border: rgba(255, 255, 255, 0.28);
+  --ui-header-btn-border: rgba(255, 255, 255, 0.22);
   --ui-header-cta: #ffffff;
   --ui-header-cta-hover: #ebf2fa;
   --ui-header-cta-text: var(--wyhk-blue);
 
   /* Dual-Board Identity Accents */
-  --ui-board1-accent: #7bb4f8;
-  --ui-board1-border: #3b8ce8;
-  --ui-board1-tint: #00234d;
+  --ui-board1-accent: #7db6ff;
+  --ui-board1-border: rgba(125, 182, 255, 0.42);
+  --ui-board1-tint: #0d1c34;
   --ui-board2-accent: var(--wyhk-gold-bright);
-  --ui-board2-border: var(--wyhk-gold-bright);
-  --ui-board2-tint: #002047;
+  --ui-board2-border: rgba(239, 189, 45, 0.48);
+  --ui-board2-tint: #131b2b;
 
-  /* Status & Semantic Surfaces */
+  /* Semantic Status Surfaces (Zero Violet / Lavender) */
   --ui-status-paused-bg: var(--wyhk-gold-bright);
   --ui-status-paused-text: var(--wyhk-blue-navy);
   --ui-status-paused-border: var(--wyhk-gold-soft);
 
-  --ui-status-warn-bg: #2e2409;
+  --ui-status-warn-bg: #241b07;
   --ui-status-warn-text: var(--wyhk-gold-soft);
-  --ui-status-warn-border: #c59436;
+  --ui-status-warn-border: rgba(239, 189, 45, 0.48);
 
-  --ui-status-crit-bg: #4a0a12;
+  --ui-status-crit-bg: #3b0910;
   --ui-status-crit-text: #ffd6d9;
-  --ui-status-crit-border: #ff5a65;
+  --ui-status-crit-border: rgba(255, 98, 109, 0.56);
 
-  --ui-status-info-bg: #002a5c;
-  --ui-status-info-text: #dcebff;
-  --ui-status-info-border: #3b82d6;
+  --ui-status-info-bg: #0c2242;
+  --ui-status-info-text: #d7e8ff;
+  --ui-status-info-border: rgba(125, 182, 255, 0.4);
 
-  --ui-status-success-bg: #053326;
+  --ui-status-success-bg: #062b20;
   --ui-status-success-text: #c7f9e5;
-  --ui-status-success-border: #34d399;
+  --ui-status-success-border: rgba(52, 211, 153, 0.48);
 
-  --ui-status-neutral-bg: #00142d;
-  --ui-status-neutral-text: #a5c3e8;
-  --ui-status-neutral-border: #1d4e8a;
+  --ui-status-neutral-bg: #0d182b;
+  --ui-status-neutral-text: #9eb7d8;
+  --ui-status-neutral-border: rgba(206, 224, 248, 0.18);
 
-  --ui-badge-ncs-bg: #2a1848;
-  --ui-badge-ncs-text: #e9d5ff;
-  --ui-badge-ncs-border: #a855f7;
+  /* Stream Distinction Badges — Strictly WYHK Gold (NCS) & Royal Blue (Regular) */
+  --ui-badge-ncs-bg: #241b07;
+  --ui-badge-ncs-text: var(--wyhk-gold-soft);
+  --ui-badge-ncs-border: rgba(239, 189, 45, 0.48);
 
-  --ui-badge-reg-bg: #062b4d;
-  --ui-badge-reg-text: #bae6fd;
-  --ui-badge-reg-border: #38bdf8;
+  --ui-badge-reg-bg: #0c2242;
+  --ui-badge-reg-text: #b3d6ff;
+  --ui-badge-reg-border: rgba(125, 182, 255, 0.4);
 
-  /* Countdown & Progress Tokens */
+  /* Chronometer Countdown & Scale Tokens */
   --ui-countdown-normal: #ffffff;
-  --ui-countdown-reading: #7bb4f8;
+  --ui-countdown-reading: #7db6ff;
   --ui-countdown-warn: var(--wyhk-gold-bright);
   --ui-countdown-paused: var(--wyhk-gold-soft);
-  --ui-countdown-crit: #ff5a65;
-  --ui-progress-track: #00132c;
+  --ui-countdown-crit: var(--wyhk-red-bright);
+  --ui-progress-track: #060e1b;
   --ui-progress-fill: #3b8ce8;
-  --ui-progress-reading: #7bb4f8;
+  --ui-progress-reading: #7db6ff;
   --ui-progress-warn: var(--wyhk-gold-bright);
   --ui-progress-paused: var(--wyhk-gold-bright);
   --ui-progress-crit: var(--wyhk-red);
@@ -148,39 +159,40 @@
   /* Focus, Selection, Accent, Scrollbar */
   --ui-focus-ring: var(--wyhk-gold-bright);
   --ui-accent-control: #3b8ce8;
-  --ui-selection-bg: rgba(239, 189, 45, 0.32);
+  --ui-selection-bg: rgba(239, 189, 45, 0.28);
   --ui-selection-text: #ffffff;
-  --ui-scrollbar-track: #00142e;
-  --ui-scrollbar-thumb: #326eb8;
-  --ui-backdrop: rgba(0, 10, 26, 0.76);
+  --ui-scrollbar-track: #081120;
+  --ui-scrollbar-thumb: #2b4a78;
+  --ui-backdrop: rgba(3, 8, 17, 0.78);
 }
 
 [data-theme='light'] {
   color-scheme: light;
 
-  /* Semantic Surfaces (Light — WYHK Classic White) */
+  /* Architectural Surfaces (Light — WYHK Studio Paper Instrument) */
   --ui-canvas: var(--wyhk-paper);
   --ui-surface: #ffffff;
-  --ui-surface-elevated: #f5f8fc;
-  --ui-surface-muted: #f0f5fb;
-  --ui-surface-active: #e3eefb;
-  --ui-surface-hover: #ebf3fc;
+  --ui-surface-elevated: #f7f9fc;
+  --ui-surface-muted: #f0f3f7;
+  --ui-surface-active: #e6effa;
+  --ui-surface-hover: #eef3f9;
   --ui-input: #ffffff;
   --ui-header: #ffffff;
   --ui-header-text: var(--wyhk-ink);
   --ui-stage-bg: #ffffff;
-  --ui-stage-glow: #f5f9ff;
+  --ui-top-highlight: transparent;
+  --ui-hover-shadow: 0 12px 24px -10px rgba(12, 19, 34, 0.12);
 
-  /* Semantic Borders */
-  --ui-edge: #c5d5e8;
-  --ui-edge-subtle: #dbe6f2;
-  --ui-edge-strong: #8cb0d9;
-  --ui-header-edge: #b8cde6;
+  /* Architectural 1px Hairlines */
+  --ui-edge: rgba(12, 19, 34, 0.13);
+  --ui-edge-subtle: rgba(12, 19, 34, 0.08);
+  --ui-edge-strong: rgba(12, 19, 34, 0.24);
+  --ui-header-edge: rgba(12, 19, 34, 0.14);
 
-  /* Semantic Typography (All pairs verified >= 4.5:1 WCAG AA) */
+  /* Precision Typography (Verified >= 4.5:1 AA / >= 7:1 AAA primary) */
   --ui-ink: var(--wyhk-ink);
-  --ui-ink-secondary: #1e293b;
-  --ui-ink-muted: #475569;
+  --ui-ink-secondary: #263348;
+  --ui-ink-muted: #516178;
   --ui-brand-text: var(--wyhk-blue);
   --ui-clock-text: var(--wyhk-blue);
   --ui-gold-text: var(--wyhk-amber-aa);
@@ -188,7 +200,7 @@
   --ui-success-text: #046c4e;
   --ui-warning-text: var(--wyhk-amber-aa);
 
-  /* Primary Brand & Action Controls */
+  /* Disciplined Action Controls */
   --ui-brand: var(--wyhk-blue);
   --ui-brand-hover: var(--wyhk-blue-hover);
   --ui-brand-on: #ffffff;
@@ -207,69 +219,70 @@
   --ui-pause-btn-hover: #704500;
   --ui-pause-btn-text: #ffffff;
 
-  /* Secondary Controls */
-  --ui-secondary-btn: #f0f5fb;
-  --ui-secondary-btn-hover: #e1ecf8;
-  --ui-secondary-btn-text: var(--wyhk-blue);
-  --ui-secondary-btn-border: #b8cde6;
+  /* Unified Secondary Instrument Controls */
+  --ui-secondary-btn: #ffffff;
+  --ui-secondary-btn-hover: #eef3f9;
+  --ui-secondary-btn-text: var(--wyhk-ink);
+  --ui-secondary-btn-border: rgba(12, 19, 34, 0.18);
 
-  /* Header Action Controls */
-  --ui-header-btn: #f0f5fb;
-  --ui-header-btn-hover: #e1ecf8;
-  --ui-header-btn-text: var(--wyhk-blue);
-  --ui-header-btn-border: #b8cde6;
+  /* Header Controls */
+  --ui-header-btn: #f7f9fc;
+  --ui-header-btn-hover: #e9f0f8;
+  --ui-header-btn-text: var(--wyhk-ink);
+  --ui-header-btn-border: rgba(12, 19, 34, 0.16);
   --ui-header-cta: var(--wyhk-blue);
   --ui-header-cta-hover: var(--wyhk-blue-hover);
   --ui-header-cta-text: #ffffff;
 
   /* Dual-Board Identity Accents */
   --ui-board1-accent: var(--wyhk-blue);
-  --ui-board1-border: var(--wyhk-blue);
-  --ui-board1-tint: #f2f7fd;
+  --ui-board1-border: rgba(0, 72, 152, 0.36);
+  --ui-board1-tint: #f5f8fd;
   --ui-board2-accent: var(--wyhk-amber-aa);
-  --ui-board2-border: #b07814;
-  --ui-board2-tint: #fdf9ee;
+  --ui-board2-border: rgba(138, 86, 0, 0.38);
+  --ui-board2-tint: #fcfaf3;
 
-  /* Status & Semantic Surfaces */
+  /* Semantic Status Surfaces (Zero Violet / Lavender) */
   --ui-status-paused-bg: var(--wyhk-amber-aa);
   --ui-status-paused-text: #ffffff;
   --ui-status-paused-border: #704500;
 
-  --ui-status-warn-bg: #fef4d6;
+  --ui-status-warn-bg: #fef6dc;
   --ui-status-warn-text: var(--wyhk-amber-aa);
-  --ui-status-warn-border: #c59436;
+  --ui-status-warn-border: #cfa042;
 
-  --ui-status-crit-bg: #fdf0f1;
+  --ui-status-crit-bg: #fdf1f2;
   --ui-status-crit-text: #b8000d;
   --ui-status-crit-border: #d7000f;
 
-  --ui-status-info-bg: #ebf2fa;
-  --ui-status-info-text: #00326e;
-  --ui-status-info-border: #7ca4d4;
+  --ui-status-info-bg: #edf4fc;
+  --ui-status-info-text: #003575;
+  --ui-status-info-border: #8eb6e3;
 
   --ui-status-success-bg: #ecfdf5;
   --ui-status-success-text: #065f46;
   --ui-status-success-border: #059669;
 
-  --ui-status-neutral-bg: #f1f5f9;
-  --ui-status-neutral-text: #334155;
-  --ui-status-neutral-border: #cbd5e1;
+  --ui-status-neutral-bg: #f1f4f8;
+  --ui-status-neutral-text: #38465c;
+  --ui-status-neutral-border: rgba(12, 19, 34, 0.14);
 
-  --ui-badge-ncs-bg: #f5f3ff;
-  --ui-badge-ncs-text: #6b21a8;
-  --ui-badge-ncs-border: #c084fc;
+  /* Stream Distinction Badges — Strictly WYHK Gold (NCS) & Royal Blue (Regular) */
+  --ui-badge-ncs-bg: #fef6dc;
+  --ui-badge-ncs-text: #7a4b00;
+  --ui-badge-ncs-border: #cfa042;
 
-  --ui-badge-reg-bg: #f0f9ff;
-  --ui-badge-reg-text: #0c4a6e;
-  --ui-badge-reg-border: #7dd3fc;
+  --ui-badge-reg-bg: #edf4fc;
+  --ui-badge-reg-text: #003575;
+  --ui-badge-reg-border: #8eb6e3;
 
-  /* Countdown & Progress Tokens */
-  --ui-countdown-normal: var(--wyhk-ink);
+  /* Chronometer Countdown & Scale Tokens */
+  --ui-countdown-normal: #090f1a;
   --ui-countdown-reading: var(--wyhk-blue);
   --ui-countdown-warn: var(--wyhk-amber-aa);
   --ui-countdown-paused: var(--wyhk-amber-aa);
   --ui-countdown-crit: var(--wyhk-red);
-  --ui-progress-track: #e3ecf6;
+  --ui-progress-track: #e6ecf4;
   --ui-progress-fill: var(--wyhk-blue);
   --ui-progress-reading: var(--wyhk-blue);
   --ui-progress-warn: var(--wyhk-amber-aa);
@@ -279,11 +292,11 @@
   /* Focus, Selection, Accent, Scrollbar */
   --ui-focus-ring: var(--wyhk-blue);
   --ui-accent-control: var(--wyhk-blue);
-  --ui-selection-bg: rgba(0, 72, 152, 0.2);
+  --ui-selection-bg: rgba(0, 72, 152, 0.18);
   --ui-selection-text: var(--wyhk-ink);
-  --ui-scrollbar-track: #eef3f9;
-  --ui-scrollbar-thumb: #93b0d3;
-  --ui-backdrop: rgba(0, 18, 42, 0.56);
+  --ui-scrollbar-track: #edf1f7;
+  --ui-scrollbar-thumb: #9eb2cb;
+  --ui-backdrop: rgba(12, 19, 34, 0.52);
 }
 
 @media (pointer: coarse) {
@@ -392,6 +405,8 @@
   html {
     accent-color: var(--ui-accent-control);
     scrollbar-color: var(--ui-scrollbar-thumb) var(--ui-scrollbar-track);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   html,
@@ -434,6 +449,7 @@
     min-block-size: var(--target-size);
   }
 
+  /* Immediate focus ring — zero transition delay (motion.md) */
   :where(
     button,
     a,
@@ -469,6 +485,112 @@
   }
 }
 
+/* ==========================================================================
+   Precision Instrument Architectural Surfaces & Tactile Motion Layer
+   ========================================================================== */
+.instrument-frame {
+  border-radius: var(--r-frame);
+  border: 1px solid var(--ui-edge);
+  background-color: var(--ui-surface);
+  box-shadow: inset 0 1px 0 var(--ui-top-highlight);
+}
+
+.stage-surface {
+  background-color: var(--ui-stage-bg);
+}
+
+.btn-instrument {
+  border-radius: var(--r-control);
+  transition-property: background-color, border-color, color, opacity, transform;
+  transition-duration: var(--m-out);
+  transition-timing-function: var(--m-ease);
+}
+
+.card-interactive {
+  border-radius: var(--r-frame);
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: var(--m-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-instrument:not(:disabled):hover {
+    transform: translateY(-1px);
+    transition-duration: var(--m-in);
+  }
+
+  .btn-instrument:not(:disabled):active {
+    transform: translateY(1px) scale(0.985);
+    transition-duration: var(--m-press);
+  }
+
+  .card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ui-hover-shadow);
+  }
+}
+
+/* Calm one-time workspace entrance (motion.md — settles once, never hides on script failure) */
+@keyframes instrumentSettle {
+  from {
+    opacity: 0.01;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stage-enter {
+  animation: instrumentSettle 460ms var(--m-ease-enter) both;
+}
+
+/* Calibrated GPU-composited 3-bar speech equalizer (active speaking cue only) */
+@keyframes meterBar {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.voice-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.voice-meter span {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 1px;
+  background-color: currentColor;
+  transform-origin: bottom;
+  animation: meterBar 680ms linear infinite;
+}
+
+.voice-meter span:nth-child(2) {
+  animation-delay: -220ms;
+  animation-duration: 560ms;
+}
+
+.voice-meter span:nth-child(3) {
+  animation-delay: -410ms;
+  animation-duration: 640ms;
+}
+
+.voice-meter[data-paused='true'] span {
+  animation: none;
+  transform: scaleY(0.42);
+}
+
 /* Legacy scrollbar styling fallback for browsers without scrollbar-color */
 @supports not (scrollbar-color: auto) {
   ::-webkit-scrollbar {
@@ -480,7 +602,7 @@
   }
   ::-webkit-scrollbar-thumb {
     background: var(--ui-scrollbar-thumb);
-    border-radius: 9999px;
+    border-radius: 4px;
   }
 }
 
@@ -491,7 +613,7 @@
   left: 0.75rem;
   z-index: 60;
   padding: 0.5rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--r-control);
   background-color: var(--ui-brand);
   color: var(--ui-brand-on);
   font-size: 0.875rem;
@@ -528,24 +650,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.stage-surface {
-  background-color: var(--ui-stage-bg);
-  background-image: radial-gradient(
-    ellipse 85% 60% at 50% 0%,
-    var(--ui-stage-glow) 0%,
-    var(--ui-stage-bg) 75%
-  );
-}
-
 /* Console & Projector Responsive Display Typography */
 .clock-hero {
-  font-size: clamp(2.4rem, min(4.6vw, 8.2vh), 5.6rem);
+  font-size: clamp(2.1rem, min(3.8vw, 6.8vh), 4.4rem);
   line-height: 1;
   letter-spacing: -0.015em;
 }
 
 .clock-hero-dual-split {
-  font-size: clamp(1.9rem, min(3.4vw, 5.8vh), 3.8rem);
+  font-size: clamp(1.85rem, min(3.2vw, 5.4vh), 3.4rem);
   line-height: 1.02;
   letter-spacing: -0.015em;
 }
@@ -563,9 +676,9 @@
 }
 
 .countdown-hero {
-  font-size: clamp(2.8rem, min(5.8vw, 10.5vh), 7.2rem);
-  line-height: 0.98;
-  letter-spacing: -0.015em;
+  font-size: clamp(3rem, min(6.2vw, 11.4vh), 7.6rem);
+  line-height: 0.96;
+  letter-spacing: -0.02em;
 }
 
 .countdown-projector {
@@ -575,9 +688,9 @@
 }
 
 .countdown-dual-col {
-  font-size: clamp(2.1rem, min(3.8vw, 6.8vh), 4.5rem);
-  line-height: 1;
-  letter-spacing: -0.015em;
+  font-size: clamp(2.2rem, min(4vw, 7.2vh), 4.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
 }
 
 .countdown-dual-col-projector {
@@ -703,7 +816,20 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-gentle-pulse {
+  .stage-enter,
+  .animate-gentle-pulse,
+  .voice-meter span {
     animation: none;
+  }
+
+  .btn-instrument,
+  .card-interactive {
+    transition-property: background-color, border-color, color, opacity;
+  }
+
+  .btn-instrument:hover,
+  .btn-instrument:active,
+  .card-interactive:hover {
+    transform: none;
   }
 }

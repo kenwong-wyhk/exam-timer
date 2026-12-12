@@ -228,8 +228,8 @@ export const InvigilatorControls = memo(function InvigilatorControls({
     'border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover text-secondary-btn-text';
 
   return (
-    <div className="rounded-2xl border border-edge bg-surface p-3 sm:p-3.5 shadow-xs space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="instrument-frame p-3 sm:p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Left: Primary Timer Actions */}
         <div className="flex flex-wrap items-center gap-2">
           {isIdle ? (
@@ -239,7 +239,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 disabled={!exam}
                 onClick={onStartNow}
                 data-testid="start-now-btn"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-success hover:bg-success-hover px-5 py-2.5 text-sm font-bold text-success-on shadow-xs transition disabled:opacity-40 cursor-pointer"
+                className="btn-instrument inline-flex min-h-11 items-center gap-2 bg-success hover:bg-success-hover px-5 py-2.5 text-sm font-bold text-success-on disabled:opacity-40 cursor-pointer"
               >
                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 {exam && exam.readingTime > 0 ? 'Start Reading Now' : 'Start Exam Now'}
@@ -258,7 +258,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 }}
                 data-testid="arm-pre-exam-toggle"
                 title="Schedule an automatic start time (announces Check Pages 1 min before start)"
-                className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:opacity-40 ${
+                className={`btn-instrument inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm font-bold cursor-pointer disabled:opacity-40 ${
                   showPreExamPanel ? 'bg-brand text-brand-on' : secondaryBtn
                 }`}
               >
@@ -273,7 +273,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   type="button"
                   onClick={onPauseResume}
                   data-testid="pause-resume-btn"
-                  className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-xs transition cursor-pointer ${
+                  className={`btn-instrument inline-flex min-h-11 items-center gap-2 px-5 py-2.5 text-sm font-bold cursor-pointer ${
                     isAnyPaused
                       ? 'bg-success hover:bg-success-hover text-success-on'
                       : 'bg-pause-btn hover:bg-pause-btn-hover text-pause-btn-text'
@@ -296,7 +296,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
               {pausedBadgeText && (
                 <span
                   data-testid="paused-duration-badge"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs font-bold tabular-nums text-status-warn-text"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs font-bold tabular-nums text-status-warn-text"
                 >
                   <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {pausedBadgeText}
@@ -309,7 +309,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   onClick={onStartFromPreExam}
                   data-testid="start-from-pre-exam-btn"
                   title="Skip remaining pre-exam wait and start the examination immediately"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs sm:text-sm font-bold text-status-success-text transition hover:opacity-90 cursor-pointer"
+                  className="btn-instrument inline-flex min-h-11 items-center gap-1.5 border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs sm:text-sm font-bold text-status-success-text hover:opacity-90 cursor-pointer"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                   Start Now
@@ -318,12 +318,12 @@ export const InvigilatorControls = memo(function InvigilatorControls({
 
               {/* Live Time Adjustments (+ Dual Target Switcher when Dual Mode active) */}
               {isAnyActive && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {dualMode && (
                     <div
                       role="group"
                       aria-label="Time adjustment target board"
-                      className="inline-flex items-center rounded-xl border border-edge bg-surface-muted p-1 text-xs font-bold"
+                      className="inline-flex items-center overflow-hidden rounded-[6px] border border-edge bg-surface-muted divide-x divide-edge-subtle text-xs font-bold"
                     >
                       {(
                         [
@@ -342,10 +342,10 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                             type="button"
                             aria-pressed={adjustTarget === val}
                             onClick={() => onSetAdjustTarget(val)}
-                            className={`inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                            className={`inline-flex min-h-10 items-center px-3 py-1.5 transition-colors cursor-pointer ${
                               adjustTarget === val
                                 ? activeCls
-                                : 'text-brand-text hover:bg-surface-hover'
+                                : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
                             }`}
                           >
                             {label}
@@ -358,7 +358,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   <div
                     role="group"
                     aria-label="Live time adjustment"
-                    className="inline-flex items-center rounded-xl border border-edge bg-surface-muted p-1 gap-1"
+                    className="inline-flex items-center overflow-hidden rounded-[6px] border border-edge bg-surface-muted divide-x divide-edge-subtle"
                   >
                     {[-5, -1, 1, 5].map((delta) => (
                       <button
@@ -368,7 +368,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                         data-testid={`adjust-${delta > 0 ? `plus-${delta}` : `minus-${Math.abs(delta)}`}`}
                         aria-label={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
                         title={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
-                        className={`inline-flex min-h-9 items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-xs font-bold tabular-nums transition cursor-pointer ${
+                        className={`inline-flex min-h-10 items-center gap-0.5 px-2.5 py-1.5 text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                           delta < 0
                             ? 'text-danger-text hover:bg-status-crit-bg'
                             : 'text-success-text hover:bg-status-success-bg'
@@ -390,7 +390,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 type="button"
                 onClick={onRequestReset}
                 data-testid="reset-btn"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-status-crit-border bg-status-crit-bg px-3.5 py-2.5 text-sm font-bold text-status-crit-text transition hover:opacity-90 cursor-pointer"
+                className="btn-instrument inline-flex min-h-11 items-center gap-1.5 border border-status-crit-border bg-status-crit-bg px-3.5 py-2.5 text-sm font-bold text-status-crit-text hover:opacity-90 cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Reset
@@ -410,11 +410,11 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 ? 'Student Display window is open — click to bring it to the front'
                 : 'Opens a student-only display window you can drag onto an extended projector screen'
             }
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${secondaryBtn}`}
+            className={`btn-instrument inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${secondaryBtn}`}
           >
             {isPopupOpen ? (
               <span
-                className="h-2 w-2 rounded-full bg-success shrink-0"
+                className="h-2 w-2 rounded-[2px] bg-success shrink-0"
                 aria-hidden="true"
               />
             ) : (
@@ -428,7 +428,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
             onClick={onEnterFullscreen}
             data-testid="fullscreen-btn"
             title="Full-Screen Projector Mode hides all invigilator controls and reminders"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand hover:bg-brand-hover px-4 py-2 text-xs sm:text-sm font-bold text-brand-on shadow-xs transition cursor-pointer"
+            className="btn-instrument inline-flex min-h-11 items-center gap-1.5 bg-brand hover:bg-brand-hover px-4 py-2 text-xs sm:text-sm font-bold text-brand-on cursor-pointer"
           >
             <Maximize2 className="h-4 w-4" aria-hidden="true" />
             Full-Screen Projector
@@ -436,14 +436,14 @@ export const InvigilatorControls = memo(function InvigilatorControls({
         </div>
       </div>
 
-      {/* Expandable Scheduled Start Configurator */}
+      {/* Expandable Scheduled Start Configurator — flat hairline shelf (zero nested cards) */}
       {isIdle && showPreExamPanel && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleArmSubmit();
           }}
-          className="rounded-xl border border-edge bg-surface-muted p-3.5"
+          className="border-t border-edge-subtle pt-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -464,7 +464,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   setScheduleError('');
                   setScheduledTime(e.target.value);
                 }}
-                className="min-h-9 rounded-lg border border-edge-strong bg-input px-2.5 py-1 text-xs font-semibold tabular-nums text-ink"
+                className="min-h-9 rounded-[6px] border border-edge-strong bg-input px-2.5 py-1 text-xs font-semibold tabular-nums text-ink"
               />
               {exam?.scheduledStart && timetableStartIsFuture && (
                 <button
@@ -476,7 +476,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                       `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`,
                     );
                   }}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-gold-text cursor-pointer"
+                  className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-gold-text cursor-pointer"
                 >
                   Timetable ({formatScheduleTime(exam.scheduledStart, clockFormat)})
                 </button>
@@ -486,7 +486,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 data-testid="next-ready-preset-btn"
                 onClick={applyNextReadyPreset}
                 title="Announce Check Pages at the next :00 and start the exam at the next-next :00"
-                className="inline-flex min-h-9 items-center rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-gold-text cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-gold-text cursor-pointer"
               >
                 Next Ready ({formatClockTime(soonestStartMs, clockFormat, false)})
               </button>
@@ -494,7 +494,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 type="button"
                 onClick={() => nudgeScheduledTime(1)}
                 title="Push start time forward by 1 minute"
-                className="inline-flex min-h-9 items-center rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-btn-text cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-btn-text cursor-pointer"
               >
                 +1m
               </button>
@@ -502,7 +502,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 type="button"
                 onClick={() => nudgeScheduledTime(5)}
                 title="Push start time forward by 5 minutes"
-                className="inline-flex min-h-9 items-center rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-btn-text cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-btn-text cursor-pointer"
               >
                 +5m
               </button>
@@ -512,7 +512,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
               <button
                 type="submit"
                 data-testid="confirm-arm-pre-exam-btn"
-                className="inline-flex min-h-9 items-center rounded-lg bg-brand hover:bg-brand-hover px-4 py-1.5 text-xs font-bold text-brand-on cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center bg-brand hover:bg-brand-hover px-4 py-1.5 text-xs font-bold text-brand-on cursor-pointer"
               >
                 Start Countdown
               </button>
@@ -520,7 +520,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 type="button"
                 onClick={() => setShowPreExamPanel(false)}
                 aria-label="Close schedule drawer"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
+                className="btn-instrument inline-flex h-9 w-9 items-center justify-center text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -532,7 +532,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
               role="status"
               aria-live="polite"
               data-testid="schedule-preview-strip"
-              className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-1.5 text-xs ${
+              className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[6px] border px-3 py-1.5 text-xs ${
                 schedulePreview.passed || (hasPreCues && schedulePreview.diffMs < 60_000)
                   ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                   : 'border-status-info-border bg-status-info-bg text-status-info-text'

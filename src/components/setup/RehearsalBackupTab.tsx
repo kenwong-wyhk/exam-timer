@@ -52,9 +52,9 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canExportHtml = isRunningStandaloneBundle();
 
-  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-3.5';
+  const cardCls = 'rounded-frame border border-edge bg-surface-elevated p-4 space-y-3.5';
   const inputCls =
-    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink';
+    'w-full min-h-9 rounded-control border border-input-border bg-input px-3 py-2 text-sm text-ink';
 
   const triggerDownload = (content: string, filename: string, mime: string) => {
     const blob = new Blob([content], { type: mime });

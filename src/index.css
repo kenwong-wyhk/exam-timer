@@ -54,7 +54,9 @@
   --ui-edge: rgba(206, 224, 248, 0.16);
   --ui-edge-subtle: rgba(206, 224, 248, 0.09);
   --ui-edge-strong: rgba(206, 224, 248, 0.3);
+  --ui-input-border: #5c799e; /* WCAG 1.4.11 >= 3.5:1 on input / surface / elevated / info */
   --ui-header-edge: rgba(255, 255, 255, 0.22);
+  --ui-danger-btn-border: rgba(255, 255, 255, 0.78); /* >= 3.5:1 on WYHK Cross Red */
 
   /* Precision Typography (Verified >= 4.5:1 AA / >= 7:1 AAA primary) */
   --ui-ink: #f5f8fc;
@@ -90,13 +92,13 @@
   --ui-secondary-btn: #112038;
   --ui-secondary-btn-hover: #182d4f;
   --ui-secondary-btn-text: #eef4fc;
-  --ui-secondary-btn-border: rgba(206, 224, 248, 0.22);
+  --ui-secondary-btn-border: #567398;
 
   /* Header Controls (on #004898 Dark, #FFFFFF Light) */
   --ui-header-btn: #003470;
   --ui-header-btn-hover: #003e85;
   --ui-header-btn-text: #ffffff;
-  --ui-header-btn-border: rgba(255, 255, 255, 0.22);
+  --ui-header-btn-border: rgba(255, 255, 255, 0.52);
   --ui-header-cta: #ffffff;
   --ui-header-cta-hover: #ebf2fa;
   --ui-header-cta-text: var(--wyhk-blue);
@@ -187,7 +189,9 @@
   --ui-edge: rgba(12, 19, 34, 0.13);
   --ui-edge-subtle: rgba(12, 19, 34, 0.08);
   --ui-edge-strong: rgba(12, 19, 34, 0.24);
+  --ui-input-border: #6f8096; /* WCAG 1.4.11 >= 3.6:1 on white / paper / info */
   --ui-header-edge: rgba(12, 19, 34, 0.14);
+  --ui-danger-btn-border: rgba(255, 255, 255, 0.78);
 
   /* Precision Typography (Verified >= 4.5:1 AA / >= 7:1 AAA primary) */
   --ui-ink: var(--wyhk-ink);
@@ -223,13 +227,13 @@
   --ui-secondary-btn: #ffffff;
   --ui-secondary-btn-hover: #eef3f9;
   --ui-secondary-btn-text: var(--wyhk-ink);
-  --ui-secondary-btn-border: rgba(12, 19, 34, 0.18);
+  --ui-secondary-btn-border: #75869c;
 
   /* Header Controls */
   --ui-header-btn: #f7f9fc;
   --ui-header-btn-hover: #e9f0f8;
   --ui-header-btn-text: var(--wyhk-ink);
-  --ui-header-btn-border: rgba(12, 19, 34, 0.16);
+  --ui-header-btn-border: #75869c;
   --ui-header-cta: var(--wyhk-blue);
   --ui-header-cta-hover: var(--wyhk-blue-hover);
   --ui-header-cta-text: #ffffff;
@@ -306,6 +310,9 @@
 }
 
 @theme inline {
+  --radius-frame: var(--r-frame);
+  --radius-control: var(--r-control);
+  --radius-tag: var(--r-tag);
   --color-canvas: var(--ui-canvas);
   --color-surface: var(--ui-surface);
   --color-surface-elevated: var(--ui-surface-elevated);
@@ -318,7 +325,9 @@
   --color-edge: var(--ui-edge);
   --color-edge-subtle: var(--ui-edge-subtle);
   --color-edge-strong: var(--ui-edge-strong);
+  --color-input-border: var(--ui-input-border);
   --color-header-edge: var(--ui-header-edge);
+  --color-danger-btn-border: var(--ui-danger-btn-border);
   --color-ink: var(--ui-ink);
   --color-ink-secondary: var(--ui-ink-secondary);
   --color-ink-muted: var(--ui-ink-muted);
@@ -483,6 +492,30 @@
     overflow: hidden;
     overscroll-behavior: contain;
   }
+}
+
+/* Unlayered coarse-pointer touch floor so Tailwind @layer utilities (min-h-8/9/10)
+   cannot shrink interactive targets below 44px on tablets/touchscreens (WCAG 2.5.5) */
+@media (pointer: coarse) {
+  button:not([data-inline-link]),
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  [role='button'],
+  [role='tab'] {
+    min-block-size: var(--target-size);
+  }
+
+  button:not([data-inline-link]):where(.h-7, .h-8, .h-9, .h-10),
+  label:has(> input[type='checkbox'], > input[type='radio']) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
+}
+
+/* Deferred paint/layout for strictly below-the-fold timetable rows in "Show All" mode */
+.table-row-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }
 
 /* ==========================================================================

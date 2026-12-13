@@ -536,7 +536,7 @@ export const InvigilatorRemindersStrip = memo(function InvigilatorRemindersStrip
 
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-edge-subtle">
         <div
-          className={`px-2.5 py-2 rounded-lg ${
+          className={`px-2.5 py-2 rounded-control ${
             anyBoardWriting && writingElapsedMin >= 14 && !f1Acknowledged
               ? 'bg-status-warn-bg text-status-warn-text font-semibold'
               : ''
@@ -559,7 +559,7 @@ export const InvigilatorRemindersStrip = memo(function InvigilatorRemindersStrip
           </div>
         </div>
         <div
-          className={`px-2.5 py-2 rounded-lg ${
+          className={`px-2.5 py-2 rounded-control ${
             anyBoardWriting && writingElapsedMin >= 30
               ? 'bg-status-info-bg text-status-info-text font-semibold'
               : ''
@@ -569,7 +569,7 @@ export const InvigilatorRemindersStrip = memo(function InvigilatorRemindersStrip
           script may not be accepted. 1 toilet pass (C.5).
         </div>
         <div
-          className={`px-2.5 py-2 rounded-lg ${
+          className={`px-2.5 py-2 rounded-control ${
             anyBoardFinished ? 'bg-status-success-bg text-status-success-text font-semibold' : ''
           }`}
         >

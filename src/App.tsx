@@ -34,6 +34,7 @@ import type {
   VoiceSettings,
 } from './types';
 import { createStarterAppData } from './data/starterData';
+import { syncDocumentTheme } from './lib/themeUtils';
 import {
   findConcurrentExam,
   formatClockTime,
@@ -493,15 +494,9 @@ function ExamTimerConsole() {
     saveAppData(appData);
   }, [appData]);
 
-  // Sync root document theme, native browser color-scheme, and theme-color meta
+  // Sync root document theme, native browser color-scheme, and theme-color meta from --ui-canvas
   useEffect(() => {
-    const theme = appData.preferences.theme;
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#060e1b' : '#f3f5f8');
-    }
+    syncDocumentTheme(appData.preferences.theme);
   }, [appData.preferences.theme]);
 
   // Subscribe to AnnouncementController updates
@@ -2333,7 +2328,7 @@ function ExamTimerConsole() {
                     data-testid="venue-date-selector"
                     value={selectedVenueDate}
                     onChange={(e) => handleSelectVenueDate(e.target.value)}
-                    className="min-h-10 rounded-[6px] border border-header-btn-border bg-header-btn px-2.5 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
+                    className="min-h-10 rounded-control border border-header-btn-border bg-header-btn px-2.5 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                   >
                     {selectedVenueDate &&
                       !availableDates.some(([iso]) => iso === selectedVenueDate) && (
@@ -2402,7 +2397,7 @@ function ExamTimerConsole() {
                   data-testid="exam-selector"
                   value={activeExam?.id ?? ''}
                   onChange={(e) => handleSelectExam(e.target.value)}
-                  className="min-h-10 min-w-[170px] flex-1 rounded-[6px] border border-header-btn-border bg-header-btn px-3 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
+                  className="min-h-10 min-w-[170px] flex-1 rounded-control border border-header-btn-border bg-header-btn px-3 py-2 text-xs sm:text-sm font-semibold text-header-btn-text cursor-pointer"
                 >
                   {appData.exams.map((exam) => {
                     const datePrefix = exam.examDate ? formatWyhkDate(exam.examDate, true) : '';
@@ -2572,7 +2567,7 @@ function ExamTimerConsole() {
             <button
               type="button"
               onClick={() => announcementController.dismissError()}
-              className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-danger-hover border border-white/30 px-3 py-1 text-xs font-bold text-danger-on hover:opacity-90 cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-danger-hover border border-danger-btn-border px-3 py-1 text-xs font-bold text-danger-on hover:opacity-90 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               Dismiss

@@ -41,9 +41,9 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
     Math.abs(voiceSettings.chimeVolume - 0.7) > 0.001;
 
   const selectCls =
-    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink transition';
+    'w-full min-h-9 rounded-control border border-input-border bg-input px-3 py-2 text-sm text-ink transition';
 
-  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-4';
+  const cardCls = 'rounded-frame border border-edge bg-surface-elevated p-4 space-y-4';
 
   const renderVoiceDropdown = (
     fieldId: string,
@@ -109,7 +109,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
     <div className="space-y-5">
       {/* Speech Support & Offline Voice Inventory Status */}
       <div
-        className={`flex items-start gap-3 rounded-[10px] border p-3.5 text-xs ${
+        className={`flex items-start gap-3 rounded-frame border p-3.5 text-xs ${
           isSpeechSupported
             ? 'border-status-info-border bg-status-info-bg text-status-info-text'
             : 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
@@ -169,7 +169,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
             onClick={() =>
               onUpdateVoiceSettings({ ...voiceSettings, muted: !voiceSettings.muted })
             }
-            className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold cursor-pointer ${
+            className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer ${
               voiceSettings.muted
                 ? 'bg-danger text-danger-on hover:bg-danger-hover'
                 : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
@@ -265,7 +265,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
                     chimeVolume: 0.7,
                   })
                 }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-bold text-gold-text hover:bg-secondary-btn-hover transition cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-bold text-gold-text hover:bg-secondary-btn-hover cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset Defaults
@@ -275,7 +275,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
               type="button"
               onClick={onTestActiveExamVoice}
               data-testid="test-audio-btn"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-4 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
             >
               <Volume2 className="h-4 w-4" aria-hidden="true" />
               Test Audio (Active Exam)

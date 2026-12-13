@@ -464,7 +464,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   setScheduleError('');
                   setScheduledTime(e.target.value);
                 }}
-                className="min-h-9 rounded-[6px] border border-edge-strong bg-input px-2.5 py-1 text-xs font-semibold tabular-nums text-ink"
+                className="min-h-9 rounded-control border border-input-border bg-input px-2.5 py-1 text-xs font-semibold tabular-nums text-ink"
               />
               {exam?.scheduledStart && timetableStartIsFuture && (
                 <button

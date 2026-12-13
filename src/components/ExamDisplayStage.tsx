@@ -437,7 +437,7 @@ function ExamBoardCard({
         : 'text-ink';
 
   const editInputCls =
-    'w-full min-h-9 rounded-[6px] border border-edge-strong bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
+    'w-full min-h-9 rounded-control border border-input-border bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
 
   const containerCls = projectorMode
     ? `rounded-[10px] border ${
@@ -526,7 +526,7 @@ function ExamBoardCard({
                     setEditError('');
                     setStartDraft(e.target.value);
                   }}
-                  className="min-h-9 rounded-lg border border-edge-strong bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
+                  className="min-h-9 rounded-control border border-input-border bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
                 />
               </div>
               <div className="flex items-center gap-1.5">
@@ -544,11 +544,11 @@ function ExamBoardCard({
                     setEditError('');
                     setEndDraft(e.target.value);
                   }}
-                  className="min-h-9 rounded-lg border border-edge-strong bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
+                  className="min-h-9 rounded-control border border-input-border bg-input px-2 py-1 text-xs font-semibold tabular-nums text-ink"
                 />
               </div>
               {liveDuration !== null && liveDuration > 0 && (
-                <span className="rounded-full bg-status-info-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-info-text">
+                <span className="rounded-tag bg-status-info-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-info-text">
                   {liveDuration} min
                 </span>
               )}
@@ -1077,17 +1077,17 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                       : announcement.activeLabel || 'Announcement'}
                 </span>
                 {!studentOnly && announcement.isPaused && (
-                  <span className="inline-flex items-center rounded-full bg-gold-btn px-2.5 py-0.5 text-xs font-bold text-gold-btn-text">
+                  <span className="inline-flex items-center rounded-tag bg-gold-btn px-2.5 py-0.5 text-xs font-bold text-gold-btn-text">
                     Speech Paused
                   </span>
                 )}
                 {!studentOnly && announcement.pauseRemainingSec > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-status-warn-border bg-status-warn-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-warn-text">
+                  <span className="inline-flex items-center rounded-tag border border-status-warn-border bg-status-warn-bg px-2.5 py-0.5 text-xs font-bold tabular-nums text-status-warn-text">
                     Pause: {Math.ceil(announcement.pauseRemainingSec)}s
                   </span>
                 )}
                 {!studentOnly && announcement.queuedCueIds.length > 0 && (
-                  <span className="inline-flex items-center rounded-full border border-edge bg-surface px-2.5 py-0.5 text-xs font-bold text-ink-secondary">
+                  <span className="inline-flex items-center rounded-tag border border-edge bg-surface px-2.5 py-0.5 text-xs font-bold text-ink-secondary">
                     +{announcement.queuedCueIds.length} queued
                   </span>
                 )}
@@ -1099,7 +1099,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onSkipPause}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-gold-btn hover:bg-gold-btn-hover px-2.5 py-1 text-xs font-bold text-gold-btn-text transition cursor-pointer"
+                      className="btn-instrument inline-flex min-h-8 items-center gap-1 bg-gold-btn hover:bg-gold-btn-hover px-2.5 py-1 text-xs font-bold text-gold-btn-text cursor-pointer"
                     >
                       <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
                       Skip Pause
@@ -1109,7 +1109,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onPauseResumeSpeech}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text transition cursor-pointer"
+                      className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text cursor-pointer"
                     >
                       {announcement.isPaused ? (
                         <>
@@ -1129,7 +1129,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                       type="button"
                       onClick={onStopCurrentSpeaking}
                       title="Skip only this announcement and play the next queued announcement"
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text transition cursor-pointer"
+                      className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold text-secondary-btn-text cursor-pointer"
                     >
                       <SkipForward className="h-3 w-3" aria-hidden="true" />
                       Skip Current
@@ -1139,7 +1139,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                     <button
                       type="button"
                       onClick={onStopSpeaking}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-danger hover:bg-danger-hover px-2.5 py-1 text-xs font-bold text-danger-on transition cursor-pointer"
+                      className="btn-instrument inline-flex min-h-8 items-center gap-1 bg-danger hover:bg-danger-hover px-2.5 py-1 text-xs font-bold text-danger-on cursor-pointer"
                     >
                       <Square className="h-3 w-3" aria-hidden="true" />
                       Stop Audio

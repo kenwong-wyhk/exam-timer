@@ -390,7 +390,7 @@ export const VenueSchedulePanel = memo(function VenueSchedulePanel({
                           type="button"
                           data-testid={`active-venue-jump-${v}`}
                           onClick={() => onSelectVenue(v)}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-bold text-secondary-btn-text transition hover:bg-secondary-btn-hover cursor-pointer"
+                          className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-bold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
                         >
                           {v}
                         </button>

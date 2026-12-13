@@ -1,7 +1,9 @@
-import { memo, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Edit3,
@@ -84,16 +86,18 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
   const idPrefix = useId();
   const defaultType = scripts[0]?.examType ?? 'English Written (Calculator)';
 
-  // Filter state
+  // Filter & pagination state (default 25 rows/page to avoid mounting ~637 inputs at once)
   const [formFilter, setFormFilter] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [pageSize, setPageSize] = useState<25 | 50 | 'all'>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Add / Edit Drawer form state
-  const [showEditorForm, setShowEditorForm] = useState(false);
+  // Add (top drawer) / Inline Row Edit (expanded under clicked row) state
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [inlineEditId, setInlineEditId] = useState<string | null>(null);
   const [editing, setEditing] = useState<ExamItem>(() => createBlankExam(defaultType));
   const [isCustomTypeMode, setIsCustomTypeMode] = useState(false);
-  const [isEditingExisting, setIsEditingExisting] = useState(false);
   const [formError, setFormError] = useState('');
   const editorFormRef = useRef<HTMLFormElement | null>(null);
 
@@ -173,13 +177,26 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
     });
   }, [exams, formFilter, dateFilter, searchQuery]);
 
+  const totalPages =
+    pageSize === 'all' ? 1 : Math.max(1, Math.ceil(filteredExams.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = pageSize === 'all' ? 0 : (safePage - 1) * pageSize;
+  const visibleExams = useMemo(
+    () =>
+      pageSize === 'all'
+        ? filteredExams
+        : filteredExams.slice(pageStartIdx, pageStartIdx + pageSize),
+    [filteredExams, pageSize, pageStartIdx],
+  );
+  const pageRangeEnd = Math.min(filteredExams.length, pageStartIdx + visibleExams.length);
+
   const inputCls =
-    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted transition';
+    'w-full min-h-9 rounded-control border border-input-border bg-input px-3 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted transition';
 
   const inlineSelectCls =
-    'min-h-8 rounded-[6px] border border-edge bg-input px-2 py-1 text-xs text-ink';
+    'min-h-8 rounded-control border border-input-border bg-input px-2 py-1 text-xs text-ink';
 
-  const cardCls = 'rounded-[10px] border border-edge bg-surface-elevated p-4';
+  const cardCls = 'rounded-frame border border-edge bg-surface-elevated p-4';
 
   const scrollEditorIntoView = () => {
     window.requestAnimationFrame(() => {
@@ -243,8 +260,15 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
     });
     setEditing(createBlankExam(defaultType, formFilter !== 'ALL' ? formFilter : 'F1'));
     setIsCustomTypeMode(false);
-    setIsEditingExisting(false);
-    setShowEditorForm(false);
+    setShowAddForm(false);
+    setInlineEditId(null);
+  };
+
+  const closeEditor = () => {
+    setShowAddForm(false);
+    setInlineEditId(null);
+    setIsCustomTypeMode(false);
+    setFormError('');
   };
 
   const handleDuplicate = (exam: ExamItem) => {
@@ -317,6 +341,9 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
       for (const id of pendingDelete.ids) next.delete(id);
       return next;
     });
+    if (inlineEditId && pendingDelete.ids.includes(inlineEditId)) {
+      setInlineEditId(null);
+    }
     setPendingDelete(null);
   };
 
@@ -353,6 +380,357 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
   };
 
   const formErrorId = `${idPrefix}-form-error`;
+
+  const renderExamEditorForm = (isExisting: boolean) => (
+    <form
+      ref={editorFormRef}
+      onSubmit={handleSubmit}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          closeEditor();
+        }
+      }}
+      className={isExisting ? 'space-y-3 p-4' : cardCls}
+      noValidate
+    >
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
+          {isExisting ? `Edit Exam: ${editing.subject}` : 'Add New Exam Entry'}
+        </h2>
+        <button
+          type="button"
+          onClick={closeEditor}
+          className="btn-instrument inline-flex min-h-8 items-center gap-1 px-2 py-1 text-xs font-semibold text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          Close
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-form`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Form / Level
+          </label>
+          <input
+            id={`${idPrefix}-edit-form`}
+            type="text"
+            value={editing.form}
+            onChange={(e) => setEditing({ ...editing, form: e.target.value })}
+            placeholder="F1, F2, F3, F4, F5"
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-date`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Exam Date
+          </label>
+          <input
+            id={`${idPrefix}-edit-date`}
+            type="date"
+            value={editing.examDate}
+            onChange={(e) => setEditing({ ...editing, examDate: e.target.value })}
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-day`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Exam Day Label
+          </label>
+          <input
+            id={`${idPrefix}-edit-day`}
+            type="text"
+            value={editing.examDay}
+            onChange={(e) => setEditing({ ...editing, examDay: e.target.value })}
+            placeholder="Day 1"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label
+              htmlFor={`${idPrefix}-edit-start`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              Start
+            </label>
+            <input
+              id={`${idPrefix}-edit-start`}
+              type="time"
+              value={editing.scheduledStart}
+              onChange={(e) => handleStartEndChange('scheduledStart', e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`${idPrefix}-edit-end`}
+              className="block text-xs font-semibold mb-1 text-ink-secondary"
+            >
+              End
+            </label>
+            <input
+              id={`${idPrefix}-edit-end`}
+              type="time"
+              value={editing.scheduledEnd}
+              onChange={(e) => handleStartEndChange('scheduledEnd', e.target.value)}
+              className={inputCls}
+            />
+          </div>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-edit-subject`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Subject / Exam Paper *
+          </label>
+          <input
+            id={`${idPrefix}-edit-subject`}
+            type="text"
+            required
+            aria-invalid={Boolean(formError && !editing.subject.trim())}
+            aria-describedby={formError ? formErrorId : undefined}
+            value={editing.subject}
+            onChange={(e) => setEditing({ ...editing, subject: e.target.value })}
+            placeholder="e.g., F1 Maths. 1 (Conventional)"
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-type`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Exam Type (Script) *
+          </label>
+          {isCustomTypeMode ? (
+            <div className="flex items-center gap-1.5">
+              <input
+                id={`${idPrefix}-edit-type`}
+                type="text"
+                required
+                value={editing.examType}
+                onChange={(e) => setEditing({ ...editing, examType: e.target.value })}
+                placeholder="New script name..."
+                className={inputCls}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCustomTypeMode(false);
+                  setEditing({ ...editing, examType: defaultType });
+                }}
+                aria-label="Choose from existing scripts"
+                title="Choose from existing scripts"
+                className="btn-instrument inline-flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <select
+              id={`${idPrefix}-edit-type`}
+              value={scriptTypes.includes(editing.examType) ? editing.examType : '__custom__'}
+              onChange={(e) => {
+                if (e.target.value === '__custom__') {
+                  setIsCustomTypeMode(true);
+                  setEditing({ ...editing, examType: '' });
+                } else {
+                  setEditing({ ...editing, examType: e.target.value });
+                }
+              }}
+              className={inputCls}
+            >
+              {scriptTypes.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+              <option value="__custom__">+ Create Custom Exam Type...</option>
+            </select>
+          )}
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-language`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Language
+          </label>
+          <select
+            id={`${idPrefix}-edit-language`}
+            value={editing.language}
+            onChange={(e) => setEditing({ ...editing, language: e.target.value as ExamLanguage })}
+            className={inputCls}
+          >
+            <option value="auto">Auto (Cantonese/English; Putonghua if PTH)</option>
+            <option value="en">English</option>
+            <option value="zh-HK">Cantonese (zh-HK)</option>
+            <option value="zh-CN">Putonghua (zh-CN)</option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-duration`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Duration (min) *
+          </label>
+          <input
+            id={`${idPrefix}-edit-duration`}
+            type="number"
+            required
+            min={1}
+            max={600}
+            value={editing.duration}
+            onChange={(e) => handleEditingDurationChange(Number(e.target.value))}
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-edit-reading`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Reading Time (min)
+          </label>
+          <input
+            id={`${idPrefix}-edit-reading`}
+            type="number"
+            min={0}
+            max={120}
+            value={editing.readingTime}
+            onChange={(e) => setEditing({ ...editing, readingTime: Number(e.target.value) })}
+            className={inputCls}
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-edit-venue`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Venue
+          </label>
+          <input
+            id={`${idPrefix}-edit-venue`}
+            type="text"
+            value={editing.venue}
+            onChange={(e) => setEditing({ ...editing, venue: e.target.value })}
+            placeholder="e.g., Hall, IHC, Rm 3W - Rm 3K"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-edit-materials`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Desk Materials (<code className="font-mono">{'{materials}'}</code> for E.6)
+          </label>
+          <input
+            id={`${idPrefix}-edit-materials`}
+            type="text"
+            value={editing.materials}
+            onChange={(e) => setEditing({ ...editing, materials: e.target.value })}
+            placeholder="e.g., one Question-Answer Book and one Rough Work Sheet"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-edit-notes`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Notes (<code className="font-mono">{'{notes}'}</code> — shown on invigilator console)
+          </label>
+          <input
+            id={`${idPrefix}-edit-notes`}
+            type="text"
+            value={editing.notes}
+            onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
+            placeholder="e.g., Flag Raising Ceremony starts at 8:10"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="sm:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-edit-voice`}
+            className="block text-xs font-semibold mb-1 text-ink-secondary"
+          >
+            Optional Specific Voice Override
+          </label>
+          <select
+            id={`${idPrefix}-edit-voice`}
+            value={editing.voiceURI}
+            onChange={(e) => setEditing({ ...editing, voiceURI: e.target.value })}
+            className={inputCls}
+          >
+            <option value="">Use Exam Language / Script Voice</option>
+            {voiceGroups.map((group) => (
+              <optgroup key={group.groupLabel} label={group.groupLabel}>
+                {group.voices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    [{v.localService ? 'Offline' : 'Online'}] {v.name} ({v.lang})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {formError && (
+        <p id={formErrorId} role="alert" className="mt-2 text-xs font-semibold text-danger-text">
+          {formError}
+        </p>
+      )}
+
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={closeEditor}
+          className="btn-instrument inline-flex min-h-9 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-3.5 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          data-testid="save-exam-btn"
+          className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-4 py-2 text-xs sm:text-sm font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+        >
+          {isExisting ? (
+            <Check className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          )}
+          {isExisting ? 'Update Exam' : 'Add Exam'}
+        </button>
+      </div>
+    </form>
+  );
 
   return (
     <div className="space-y-4">
@@ -399,7 +777,10 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           <button
             type="button"
             aria-pressed={formFilter === 'ALL'}
-            onClick={() => setFormFilter('ALL')}
+            onClick={() => {
+              setFormFilter('ALL');
+              setCurrentPage(1);
+            }}
             className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
               formFilter === 'ALL'
                 ? 'bg-brand text-brand-on'
@@ -415,7 +796,10 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                 key={f}
                 type="button"
                 aria-pressed={formFilter === f}
-                onClick={() => setFormFilter(f)}
+                onClick={() => {
+                  setFormFilter(f);
+                  setCurrentPage(1);
+                }}
                 className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
                   formFilter === f
                     ? 'bg-brand text-brand-on'
@@ -431,13 +815,13 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            aria-expanded={showEditorForm}
+            aria-expanded={showAddForm}
             onClick={() => {
+              setInlineEditId(null);
               setEditing(createBlankExam(defaultType, formFilter !== 'ALL' ? formFilter : 'F1'));
               setIsCustomTypeMode(false);
-              setIsEditingExisting(false);
               setFormError('');
-              setShowEditorForm((v) => !v);
+              setShowAddForm((v) => !v);
               scrollEditorIntoView();
             }}
             data-testid="toggle-add-exam-btn"
@@ -483,7 +867,10 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             <select
               id={`${idPrefix}-date-filter`}
               value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
+              onChange={(e) => {
+                setDateFilter(e.target.value);
+                setCurrentPage(1);
+              }}
               className={inputCls}
             >
               <option value="ALL">All Dates ({availableDates.length} exam days)</option>
@@ -507,17 +894,23 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               id={`${idPrefix}-search-input`}
               type="search"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Filter by subject, venue (e.g. Hall, IHC), or notes..."
-              className={`${inputCls} pl-9 ${searchQuery ? 'pr-9' : ''}`}
+              className={`${inputCls} pl-9 ${searchQuery ? 'pr-11' : ''}`}
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setCurrentPage(1);
+                }}
                 aria-label="Clear search"
                 title="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded text-ink-muted hover:text-ink cursor-pointer"
+                className="btn-instrument absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -529,9 +922,13 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           <span
             role="status"
             aria-live="polite"
-            className="inline-flex items-center rounded-[4px] border border-edge-subtle bg-surface-muted px-2.5 py-0.5 font-semibold tabular-nums text-ink-secondary"
+            className="inline-flex items-center rounded-tag border border-edge-subtle bg-surface-muted px-2.5 py-0.5 font-semibold tabular-nums text-ink-secondary"
           >
-            Showing {filteredExams.length} of {exams.length} exams
+            {filteredExams.length === 0
+              ? `Showing 0 of ${exams.length} exams`
+              : visibleExams.length < filteredExams.length
+                ? `Showing ${pageStartIdx + 1}–${pageRangeEnd} of ${filteredExams.length} matching (${exams.length} total)`
+                : `Showing ${filteredExams.length} of ${exams.length} exams`}
           </span>
           {(formFilter !== 'ALL' || dateFilter !== 'ALL' || searchQuery.trim()) && (
             <button
@@ -540,6 +937,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                 setFormFilter('ALL');
                 setDateFilter('ALL');
                 setSearchQuery('');
+                setCurrentPage(1);
               }}
               className="font-bold underline underline-offset-2 text-gold-text hover:opacity-85 cursor-pointer"
             >
@@ -549,346 +947,8 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
         </div>
       </div>
 
-      {/* Expandable Add / Edit Detailed Exam Form */}
-      {showEditorForm && (
-        <form ref={editorFormRef} onSubmit={handleSubmit} className={cardCls} noValidate>
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-ink">
-              {isEditingExisting ? `Edit Exam: ${editing.subject}` : 'Add New Exam Entry'}
-            </h2>
-            <button
-              type="button"
-              onClick={() => {
-                setShowEditorForm(false);
-                setIsEditingExisting(false);
-                setIsCustomTypeMode(false);
-                setFormError('');
-              }}
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-              Close
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-form`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Form / Level
-              </label>
-              <input
-                id={`${idPrefix}-edit-form`}
-                type="text"
-                value={editing.form}
-                onChange={(e) => setEditing({ ...editing, form: e.target.value })}
-                placeholder="F1, F2, F3, F4, F5"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-date`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Exam Date
-              </label>
-              <input
-                id={`${idPrefix}-edit-date`}
-                type="date"
-                value={editing.examDate}
-                onChange={(e) => setEditing({ ...editing, examDate: e.target.value })}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-day`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Exam Day Label
-              </label>
-              <input
-                id={`${idPrefix}-edit-day`}
-                type="text"
-                value={editing.examDay}
-                onChange={(e) => setEditing({ ...editing, examDay: e.target.value })}
-                placeholder="Day 1"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label
-                  htmlFor={`${idPrefix}-edit-start`}
-                  className="block text-xs font-semibold mb-1 text-ink-secondary"
-                >
-                  Start
-                </label>
-                <input
-                  id={`${idPrefix}-edit-start`}
-                  type="time"
-                  value={editing.scheduledStart}
-                  onChange={(e) => handleStartEndChange('scheduledStart', e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor={`${idPrefix}-edit-end`}
-                  className="block text-xs font-semibold mb-1 text-ink-secondary"
-                >
-                  End
-                </label>
-                <input
-                  id={`${idPrefix}-edit-end`}
-                  type="time"
-                  value={editing.scheduledEnd}
-                  onChange={(e) => handleStartEndChange('scheduledEnd', e.target.value)}
-                  className={inputCls}
-                />
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor={`${idPrefix}-edit-subject`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Subject / Exam Paper *
-              </label>
-              <input
-                id={`${idPrefix}-edit-subject`}
-                type="text"
-                required
-                aria-invalid={Boolean(formError && !editing.subject.trim())}
-                aria-describedby={formError ? formErrorId : undefined}
-                value={editing.subject}
-                onChange={(e) => setEditing({ ...editing, subject: e.target.value })}
-                placeholder="e.g., F1 Maths. 1 (Conventional)"
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-type`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Exam Type (Script) *
-              </label>
-              {isCustomTypeMode ? (
-                <div className="flex items-center gap-1.5">
-                  <input
-                    id={`${idPrefix}-edit-type`}
-                    type="text"
-                    required
-                    value={editing.examType}
-                    onChange={(e) => setEditing({ ...editing, examType: e.target.value })}
-                    placeholder="New script name..."
-                    className={inputCls}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsCustomTypeMode(false);
-                      setEditing({ ...editing, examType: defaultType });
-                    }}
-                    aria-label="Choose from existing scripts"
-                    title="Choose from existing scripts"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <select
-                  id={`${idPrefix}-edit-type`}
-                  value={scriptTypes.includes(editing.examType) ? editing.examType : '__custom__'}
-                  onChange={(e) => {
-                    if (e.target.value === '__custom__') {
-                      setIsCustomTypeMode(true);
-                      setEditing({ ...editing, examType: '' });
-                    } else {
-                      setEditing({ ...editing, examType: e.target.value });
-                    }
-                  }}
-                  className={inputCls}
-                >
-                  {scriptTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                  <option value="__custom__">+ Create Custom Exam Type...</option>
-                </select>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-language`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Language
-              </label>
-              <select
-                id={`${idPrefix}-edit-language`}
-                value={editing.language}
-                onChange={(e) =>
-                  setEditing({ ...editing, language: e.target.value as ExamLanguage })
-                }
-                className={inputCls}
-              >
-                <option value="auto">Auto (Cantonese/English; Putonghua if PTH)</option>
-                <option value="en">English</option>
-                <option value="zh-HK">Cantonese (zh-HK)</option>
-                <option value="zh-CN">Putonghua (zh-CN)</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-duration`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Duration (min) *
-              </label>
-              <input
-                id={`${idPrefix}-edit-duration`}
-                type="number"
-                required
-                min={1}
-                max={600}
-                value={editing.duration}
-                onChange={(e) => handleEditingDurationChange(Number(e.target.value))}
-                className={inputCls}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor={`${idPrefix}-edit-reading`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Reading Time (min)
-              </label>
-              <input
-                id={`${idPrefix}-edit-reading`}
-                type="number"
-                min={0}
-                max={120}
-                value={editing.readingTime}
-                onChange={(e) => setEditing({ ...editing, readingTime: Number(e.target.value) })}
-                className={inputCls}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor={`${idPrefix}-edit-venue`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Venue
-              </label>
-              <input
-                id={`${idPrefix}-edit-venue`}
-                type="text"
-                value={editing.venue}
-                onChange={(e) => setEditing({ ...editing, venue: e.target.value })}
-                placeholder="e.g., Hall, IHC, Rm 3W - Rm 3K"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor={`${idPrefix}-edit-materials`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Desk Materials (<code className="font-mono">{'{materials}'}</code> for E.6)
-              </label>
-              <input
-                id={`${idPrefix}-edit-materials`}
-                type="text"
-                value={editing.materials}
-                onChange={(e) => setEditing({ ...editing, materials: e.target.value })}
-                placeholder="e.g., one Question-Answer Book and one Rough Work Sheet"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor={`${idPrefix}-edit-notes`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Notes (<code className="font-mono">{'{notes}'}</code> — shown on invigilator console)
-              </label>
-              <input
-                id={`${idPrefix}-edit-notes`}
-                type="text"
-                value={editing.notes}
-                onChange={(e) => setEditing({ ...editing, notes: e.target.value })}
-                placeholder="e.g., Flag Raising Ceremony starts at 8:10"
-                className={inputCls}
-              />
-            </div>
-
-            <div className="sm:col-span-4">
-              <label
-                htmlFor={`${idPrefix}-edit-voice`}
-                className="block text-xs font-semibold mb-1 text-ink-secondary"
-              >
-                Optional Specific Voice Override
-              </label>
-              <select
-                id={`${idPrefix}-edit-voice`}
-                value={editing.voiceURI}
-                onChange={(e) => setEditing({ ...editing, voiceURI: e.target.value })}
-                className={inputCls}
-              >
-                <option value="">Use Exam Language / Script Voice</option>
-                {voiceGroups.map((group) => (
-                  <optgroup key={group.groupLabel} label={group.groupLabel}>
-                    {group.voices.map((v) => (
-                      <option key={v.voiceURI} value={v.voiceURI}>
-                        [{v.localService ? 'Offline' : 'Online'}] {v.name} ({v.lang})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {formError && (
-            <p id={formErrorId} role="alert" className="mt-2 text-xs font-semibold text-danger-text">
-              {formError}
-            </p>
-          )}
-
-          <div className="mt-4 flex justify-end">
-            <button
-              type="submit"
-              data-testid="save-exam-btn"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs sm:text-sm font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
-            >
-              {isEditingExisting ? (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              )}
-              {isEditingExisting ? 'Update Exam' : 'Add Exam'}
-            </button>
-          </div>
-        </form>
-      )}
+      {/* Expandable Add New Exam Entry Form (existing rows edit inline right in the table) */}
+      {showAddForm && renderExamEditorForm(false)}
 
       {/* Expandable Bulk Excel / CSV Import Panel */}
       {showCsvPanel && (
@@ -922,7 +982,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Load .csv File into Preview
@@ -959,7 +1019,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             <div
               role="status"
               aria-live="polite"
-              className={`mt-2 rounded-xl border px-3 py-2 text-xs space-y-1 ${
+              className={`mt-2 rounded-control border px-3 py-2 text-xs space-y-1 ${
                 csvPreview.errors.length > 0
                   ? 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
                   : csvPreview.warnings.length > 0
@@ -1008,7 +1068,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               disabled={!csvText.trim()}
               onClick={() => handleCsvProcess(csvText)}
               data-testid="import-csv-btn"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-success px-4 py-2 text-xs font-bold text-success-on hover:bg-success-hover disabled:opacity-40 cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-success px-4 py-2 text-xs font-bold text-success-on hover:bg-success-hover disabled:opacity-40 cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {replaceOnImport ? 'Replace Timetable from CSV' : 'Import Rows'}
@@ -1042,7 +1102,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
         <div
           role="region"
           aria-label="Bulk edit selected exams"
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-status-info-border bg-status-info-bg px-3.5 py-2.5 text-xs text-status-info-text"
+          className="flex flex-wrap items-center gap-2 rounded-control border border-status-info-border bg-status-info-bg px-3.5 py-2.5 text-xs text-status-info-text"
         >
           <span className="font-bold">{checkedIds.size} selected:</span>
           <select
@@ -1081,22 +1141,27 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           <button
             type="button"
             onClick={handleApplyBulkPatch}
-            className="inline-flex min-h-8 items-center rounded-lg bg-brand px-3 py-1 font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+            className="btn-instrument inline-flex min-h-8 items-center bg-brand px-3 py-1 font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
           >
             Apply to Selected
           </button>
           <button
             type="button"
             onClick={handleRequestBulkDelete}
-            className="ml-auto inline-flex min-h-8 items-center rounded-lg bg-danger px-3 py-1 font-bold text-danger-on hover:bg-danger-hover cursor-pointer"
+            className="btn-instrument ml-auto inline-flex min-h-8 items-center bg-danger px-3 py-1 font-bold text-danger-on hover:bg-danger-hover cursor-pointer"
           >
             Delete Selected
           </button>
         </div>
       )}
 
-      {/* Spreadsheet-Style Timetable Table */}
-      <div className="overflow-x-auto rounded-[10px] border border-edge bg-surface">
+      {/* Paginated Read-First Timetable Table (Click Edit on any row to expand editor inline) */}
+      <div
+        role="region"
+        aria-label="Examination timetable table"
+        tabIndex={0}
+        className="overflow-x-auto rounded-frame border border-edge bg-surface"
+      >
         <table className="w-full text-left border-collapse text-xs">
           <caption className="sr-only">Examination timetable entries</caption>
           <thead>
@@ -1121,7 +1186,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               <th scope="col" className="p-2 min-w-[160px]">
                 Exam Paper &amp; Venue
               </th>
-              <th scope="col" className="p-2 w-20">
+              <th scope="col" className="p-2 w-24">
                 Duration
               </th>
               <th scope="col" className="p-2 min-w-[148px]">
@@ -1148,8 +1213,9 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                           setFormFilter('ALL');
                           setDateFilter('ALL');
                           setSearchQuery('');
+                          setCurrentPage(1);
                         }}
-                        className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+                        className="btn-instrument inline-flex min-h-9 items-center bg-brand px-3 py-1.5 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
                       >
                         Clear Filters
                       </button>
@@ -1158,193 +1224,231 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                 </td>
               </tr>
             ) : (
-              filteredExams.map((exam) => {
+              visibleExams.map((exam, rowIdx) => {
                 const script = scriptByType.get(exam.examType) ?? null;
                 const resolvedLang = resolveExamLanguage(exam, script);
                 const isSelected = exam.id === selectedExamId;
+                const isRowEditing = inlineEditId === exam.id;
+                const deferRowPaint = pageSize === 'all' && rowIdx >= 15 && !isRowEditing;
 
                 return (
-                  <tr
-                    key={exam.id}
-                    className={`transition ${
-                      isSelected ? 'bg-surface-active' : 'hover:bg-surface-hover'
-                    }`}
-                  >
-                    <td className="p-2.5 align-top">
-                      <label className="inline-flex min-h-6 min-w-6 items-center justify-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={checkedIds.has(exam.id)}
-                          onChange={() => toggleCheck(exam.id)}
-                          aria-label={`Select ${exam.subject}`}
-                          className="h-4 w-4"
-                        />
-                      </label>
-                    </td>
-                    <td className="p-2.5 align-top whitespace-nowrap">
-                      <div className="font-bold text-ink">{exam.form || '—'}</div>
-                      <div className="text-xs text-ink-muted tabular-nums">
-                        {exam.examDate ? formatWyhkDate(exam.examDate, true) : ''}
-                        {exam.examDay ? ` • ${exam.examDay}` : ''}
-                      </div>
-                    </td>
-                    <td className="p-2.5 align-top whitespace-nowrap tabular-nums">
-                      {exam.scheduledStart ? (
-                        <>
-                          <div className="font-semibold text-ink">
-                            {formatScheduleTime(exam.scheduledStart, clockFormat)}
-                          </div>
-                          <div className="text-xs text-ink-muted">
-                            –{' '}
-                            {exam.scheduledEnd
-                              ? formatScheduleTime(exam.scheduledEnd, clockFormat)
-                              : ''}
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-ink-muted">—</span>
-                      )}
-                    </td>
-                    <td className="p-2.5 align-top">
-                      <div className="font-bold text-xs sm:text-[13px] text-ink">
-                        {exam.subject}
-                      </div>
-                      {exam.venue && (
-                        <div
-                          className="text-xs text-ink-muted truncate max-w-[200px]"
-                          title={exam.venue}
-                        >
-                          {exam.venue}
+                  <Fragment key={exam.id}>
+                    <tr
+                      className={`transition ${
+                        isRowEditing || isSelected
+                          ? 'bg-surface-active'
+                          : 'hover:bg-surface-hover'
+                      } ${deferRowPaint ? 'table-row-deferred' : ''}`}
+                    >
+                      <td className="p-2.5 align-top">
+                        <label className="inline-flex min-h-6 min-w-6 items-center justify-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checkedIds.has(exam.id)}
+                            onChange={() => toggleCheck(exam.id)}
+                            aria-label={`Select ${exam.subject}`}
+                            className="h-4 w-4"
+                          />
+                        </label>
+                      </td>
+                      <td className="p-2.5 align-top whitespace-nowrap">
+                        <div className="font-bold text-ink">{exam.form || '—'}</div>
+                        <div className="text-xs text-ink-muted tabular-nums">
+                          {exam.examDate ? formatWyhkDate(exam.examDate, true) : ''}
+                          {exam.examDay ? ` • ${exam.examDay}` : ''}
                         </div>
-                      )}
-                      {exam.notes && (
-                        <div
-                          className="text-xs mt-0.5 truncate max-w-[200px] text-warning-text"
-                          title={exam.notes}
-                        >
-                          {exam.notes}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-2.5 align-top">
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min={1}
-                          max={600}
-                          value={exam.duration}
-                          onChange={(e) => {
-                            const nextDur = Number(e.target.value);
-                            if (Number.isFinite(nextDur) && nextDur > 0) {
-                              const syncedEnd = exam.scheduledStart
-                                ? addMinutesToScheduleTime(exam.scheduledStart, nextDur) ??
-                                  exam.scheduledEnd
-                                : exam.scheduledEnd;
-                              onSaveExam({ ...exam, duration: nextDur, scheduledEnd: syncedEnd });
-                            }
-                          }}
-                          aria-label={`Duration for ${exam.subject}`}
-                          className={`${inlineSelectCls} w-16 tabular-nums font-semibold`}
-                        />
-                        <span className="text-ink-muted">m</span>
-                      </div>
-                      {exam.readingTime > 0 && (
-                        <div className="text-xs mt-0.5 font-semibold text-brand-text">
-                          +{exam.readingTime}m read
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-2 align-top">
-                      <select
-                        value={exam.examType}
-                        onChange={(e) => onSaveExam({ ...exam, examType: e.target.value })}
-                        aria-label={`Exam type for ${exam.subject}`}
-                        className={`${inlineSelectCls} w-full max-w-[155px]`}
-                      >
-                        {!scriptTypes.includes(exam.examType) && (
-                          <option value={exam.examType}>{exam.examType}</option>
+                      </td>
+                      <td className="p-2.5 align-top whitespace-nowrap tabular-nums">
+                        {exam.scheduledStart ? (
+                          <>
+                            <div className="font-semibold text-ink">
+                              {formatScheduleTime(exam.scheduledStart, clockFormat)}
+                            </div>
+                            <div className="text-xs text-ink-muted">
+                              –{' '}
+                              {exam.scheduledEnd
+                                ? formatScheduleTime(exam.scheduledEnd, clockFormat)
+                                : ''}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-ink-muted">—</span>
                         )}
-                        {scriptTypes.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="p-2 align-top">
-                      <select
-                        value={exam.language}
-                        onChange={(e) =>
-                          onSaveExam({ ...exam, language: e.target.value as ExamLanguage })
-                        }
-                        aria-label={`Language for ${exam.subject}`}
-                        className={`${inlineSelectCls} w-full max-w-[125px]`}
-                      >
-                        <option value="auto">Auto ({getLanguageDisplayName(resolvedLang)})</option>
-                        <option value="en">English</option>
-                        <option value="zh-HK">Cantonese (zh-HK)</option>
-                        <option value="zh-CN">Putonghua (zh-CN)</option>
-                      </select>
-                    </td>
-                    <td className="p-2.5 align-top whitespace-nowrap text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onSelectExam(exam.id)}
-                          aria-label={`${isSelected ? 'Loaded' : 'Load'} ${exam.subject}`}
-                          className={`inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer ${
-                            isSelected
-                              ? 'bg-success text-success-on'
-                              : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-brand hover:text-brand-on'
-                          }`}
-                        >
-                          {isSelected ? 'Loaded' : 'Load'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditing({ ...exam });
-                            setIsCustomTypeMode(!scriptTypes.includes(exam.examType));
-                            setIsEditingExisting(true);
-                            setShowEditorForm(true);
-                            setFormError('');
-                            scrollEditorIntoView();
-                          }}
-                          aria-label={`Edit details for ${exam.subject}`}
-                          title="Edit all details"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text cursor-pointer"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDuplicate(exam)}
-                          aria-label={`Duplicate ${exam.subject}`}
-                          title="Duplicate row"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text cursor-pointer"
-                        >
-                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPendingDelete({ ids: [exam.id], label: `"${exam.subject}"` })
-                          }
-                          aria-label={`Delete ${exam.subject}`}
-                          title="Delete exam"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger-text hover:bg-status-crit-bg cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      </td>
+                      <td className="p-2.5 align-top">
+                        <div className="font-bold text-xs sm:text-[13px] text-ink">
+                          {exam.subject}
+                        </div>
+                        {exam.venue && (
+                          <div
+                            className="text-xs text-ink-muted truncate max-w-[200px]"
+                            title={exam.venue}
+                          >
+                            {exam.venue}
+                          </div>
+                        )}
+                        {exam.notes && (
+                          <div
+                            className="text-xs mt-0.5 truncate max-w-[200px] text-warning-text"
+                            title={exam.notes}
+                          >
+                            {exam.notes}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-2.5 align-top whitespace-nowrap">
+                        <div className="font-semibold tabular-nums text-ink">
+                          {exam.duration} min
+                        </div>
+                        {exam.readingTime > 0 && (
+                          <div className="text-xs mt-0.5 font-semibold tabular-nums text-brand-text">
+                            +{exam.readingTime}m read
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-2.5 align-top">
+                        <span className="text-ink-secondary">{exam.examType}</span>
+                      </td>
+                      <td className="p-2.5 align-top whitespace-nowrap">
+                        <span className="text-ink-secondary">
+                          {exam.language === 'auto'
+                            ? `Auto (${getLanguageDisplayName(resolvedLang)})`
+                            : getLanguageDisplayName(resolvedLang)}
+                        </span>
+                      </td>
+                      <td className="p-2.5 align-top whitespace-nowrap text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onSelectExam(exam.id)}
+                            aria-label={`${isSelected ? 'Loaded' : 'Load'} ${exam.subject}`}
+                            className={`btn-instrument inline-flex min-h-8 items-center px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                              isSelected
+                                ? 'bg-success text-success-on'
+                                : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-brand hover:text-brand-on'
+                            }`}
+                          >
+                            {isSelected ? 'Loaded' : 'Load'}
+                          </button>
+                          <button
+                            type="button"
+                            aria-expanded={isRowEditing}
+                            onClick={() => {
+                              if (isRowEditing) {
+                                closeEditor();
+                              } else {
+                                setShowAddForm(false);
+                                setEditing({ ...exam });
+                                setIsCustomTypeMode(!scriptTypes.includes(exam.examType));
+                                setInlineEditId(exam.id);
+                                setFormError('');
+                                scrollEditorIntoView();
+                              }
+                            }}
+                            aria-label={`Edit details for ${exam.subject}`}
+                            title={isRowEditing ? 'Close inline editor' : 'Edit all details inline'}
+                            className={`btn-instrument inline-flex h-8 w-8 items-center justify-center cursor-pointer ${
+                              isRowEditing
+                                ? 'bg-brand text-brand-on'
+                                : 'text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text'
+                            }`}
+                          >
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDuplicate(exam)}
+                            aria-label={`Duplicate ${exam.subject}`}
+                            title="Duplicate row"
+                            className="btn-instrument inline-flex h-8 w-8 items-center justify-center text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text cursor-pointer"
+                          >
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingDelete({ ids: [exam.id], label: `"${exam.subject}"` })
+                            }
+                            aria-label={`Delete ${exam.subject}`}
+                            title="Delete exam"
+                            className="btn-instrument inline-flex h-8 w-8 items-center justify-center text-danger-text hover:bg-status-crit-bg cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isRowEditing && (
+                      <tr className="bg-surface-elevated">
+                        <td colSpan={8} className="p-0">
+                          {renderExamEditorForm(true)}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })
             )}
           </tbody>
         </table>
       </div>
+
+      {/* Pagination & Page-Size Bar (keeps initial DOM crisp on 90+ exam timetables) */}
+      {(filteredExams.length > 25 || pageSize !== 25) && (
+        <nav
+          aria-label="Timetable pagination"
+          className="flex flex-wrap items-center justify-between gap-2.5 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Rows per page">
+            <span className="font-semibold text-ink-muted mr-1">Rows per page:</span>
+            {([25, 50, 'all'] as const).map((size) => (
+              <button
+                key={String(size)}
+                type="button"
+                aria-pressed={pageSize === size}
+                onClick={() => {
+                  setPageSize(size);
+                  setCurrentPage(1);
+                }}
+                data-testid={`exams-page-size-${size}`}
+                className={`btn-instrument inline-flex min-h-8 items-center px-2.5 py-1 font-bold cursor-pointer ${
+                  pageSize === size
+                    ? 'bg-brand text-brand-on'
+                    : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
+                }`}
+              >
+                {size === 'all' ? `All (${filteredExams.length})` : size}
+              </button>
+            ))}
+          </div>
+
+          {pageSize !== 'all' && totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 font-bold text-secondary-btn-text hover:bg-secondary-btn-hover disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Previous
+              </button>
+              <span className="font-semibold tabular-nums text-ink-secondary">
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 font-bold text-secondary-btn-text hover:bg-secondary-btn-hover disabled:opacity-40 cursor-pointer"
+              >
+                Next
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </nav>
+      )}
 
       <ConfirmModal
         isOpen={pendingDelete !== null}

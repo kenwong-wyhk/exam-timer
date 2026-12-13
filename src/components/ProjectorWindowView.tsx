@@ -3,6 +3,7 @@ import { Maximize2, Minimize2, WifiOff } from 'lucide-react';
 import type { ProjectorSyncPayload } from '../types';
 import { subscribeProjectorReceiver } from '../lib/projectorSync';
 import { INITIAL_ANNOUNCEMENT_STATE } from '../lib/speechEngine';
+import { syncDocumentTheme } from '../lib/themeUtils';
 import { createIdleSession } from '../lib/timerEngine';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { ExamDisplayStage } from './ExamDisplayStage';
@@ -27,14 +28,9 @@ export function ProjectorWindowView() {
 
   const theme = payload?.theme ?? 'dark';
 
-  // Sync root document theme, native color-scheme, and theme-color meta
+  // Sync root document theme, native color-scheme, and theme-color meta from --ui-canvas
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#060e1b' : '#f3f5f8');
-    }
+    syncDocumentTheme(theme);
   }, [theme]);
 
   const revealControls = useCallback(() => {

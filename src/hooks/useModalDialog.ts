@@ -30,7 +30,8 @@ export function useModalDialog({
     if (!el) return;
 
     if (isOpen) {
-      if (!el.open) {
+      const justOpened = !el.open;
+      if (justOpened) {
         invokerRef.current =
           document.activeElement instanceof HTMLElement ? document.activeElement : null;
         if (typeof el.showModal === 'function') {
@@ -43,11 +44,19 @@ export function useModalDialog({
           el.setAttribute('open', '');
         }
       }
-      // Guarantee focus moves inside the dialog even if no child has autoFocus
-      if (!el.contains(document.activeElement)) {
-        const focusable = el.querySelector<HTMLElement>(
-          '[autofocus], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        );
+      // Explicitly honor `[data-autofocus]` / `[autofocus]` right after `showModal()`
+      // (React's `autoFocus` prop does not emit an HTML `autofocus` attribute for native dialogs)
+      const preferredFocus = el.querySelector<HTMLElement>(
+        '[data-autofocus]:not([disabled]), [autofocus]:not([disabled])',
+      );
+      if (justOpened && preferredFocus) {
+        preferredFocus.focus();
+      } else if (!el.contains(document.activeElement)) {
+        const focusable =
+          preferredFocus ??
+          el.querySelector<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          );
         if (focusable) {
           focusable.focus();
         } else {

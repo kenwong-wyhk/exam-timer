@@ -52,7 +52,7 @@ export const ConfirmModal = memo(function ConfirmModal({
             <div className="flex items-center gap-2.5">
               <div
                 aria-hidden="true"
-                className={`rounded-[6px] border p-2 ${
+                className={`rounded-control border p-2 ${
                   destructive
                     ? 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
                     : 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
@@ -84,7 +84,7 @@ export const ConfirmModal = memo(function ConfirmModal({
           <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
-              autoFocus
+              data-autofocus=""
               onClick={onCancel}
               data-testid="confirm-modal-cancel"
               className="btn-instrument border border-secondary-btn-border bg-secondary-btn px-4 py-2.5 text-sm font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"

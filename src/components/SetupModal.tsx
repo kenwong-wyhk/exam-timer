@@ -152,7 +152,7 @@ export const SetupModal = memo(function SetupModal({
             </div>
             <button
               type="button"
-              autoFocus
+              data-autofocus=""
               onClick={onClose}
               data-testid="close-setup-modal-btn"
               aria-label="Close settings"

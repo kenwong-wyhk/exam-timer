@@ -87,7 +87,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
   const voiceGroups = useMemo(() => groupVoicesByLanguage(voices), [voices]);
 
   const inputCls =
-    'w-full min-h-9 rounded-[6px] border border-edge bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition';
+    'w-full min-h-9 rounded-control border border-input-border bg-input px-3 py-2 text-sm text-ink placeholder:text-ink-muted transition';
 
   const handleCreateScript = () => {
     const trimmed = newTypeName.trim();
@@ -163,7 +163,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
   return (
     <div className="space-y-5">
       {/* Exam Type selector & creation */}
-      <div className="rounded-[10px] border border-edge bg-surface-elevated p-4 space-y-3">
+      <div className="rounded-frame border border-edge bg-surface-elevated p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div
             className="flex flex-wrap items-center gap-2"
@@ -191,7 +191,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label htmlFor={`${idPrefix}-new-type`} className="sr-only">
               New exam script type name
             </label>
@@ -200,13 +200,13 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
               type="text"
               value={newTypeName}
               onChange={(e) => setNewTypeName(e.target.value)}
-              placeholder="New Exam Type (e.g. Listening)"
-              className="min-h-9 rounded-xl border border-edge bg-input px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted"
+              placeholder="New type (e.g. Listening)"
+              className="w-52 sm:w-56 min-h-9 rounded-control border border-input-border bg-input px-3 py-1.5 text-xs text-ink placeholder:text-ink-muted"
             />
             <button
               type="button"
               onClick={handleCreateScript}
-              className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-success px-3 py-1.5 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1 bg-success px-3 py-1.5 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add Type
@@ -294,7 +294,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Upload .txt / .json Script
@@ -309,7 +309,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
                     'text/plain;charset=utf-8',
                   )
                 }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Export .txt
@@ -324,7 +324,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
                     'application/json;charset=utf-8',
                   )
                 }
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-1.5 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
               >
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 Export .json
@@ -335,7 +335,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
               <button
                 type="button"
                 onClick={() => setPendingDeleteType(activeScript.examType)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
+                className="btn-instrument inline-flex min-h-9 items-center gap-1 px-3 py-1.5 text-xs font-semibold text-danger-text hover:bg-status-crit-bg cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Delete Exam Type
@@ -365,7 +365,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
                   key={chip}
                   type="button"
                   onClick={() => handleInsertChip(chip)}
-                  className="inline-flex min-h-8 items-center rounded-md border border-secondary-btn-border bg-secondary-btn px-2 py-1 font-mono text-xs font-semibold text-secondary-btn-text transition hover:bg-brand hover:text-brand-on cursor-pointer"
+                  className="btn-instrument inline-flex min-h-8 items-center border border-secondary-btn-border bg-secondary-btn px-2 py-1 font-mono text-xs font-semibold text-secondary-btn-text hover:bg-brand hover:text-brand-on cursor-pointer"
                 >
                   {chip.trim()}
                 </button>
@@ -397,7 +397,7 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
           <div
             role="status"
             aria-live="polite"
-            className={`rounded-xl border p-3.5 text-xs ${
+            className={`rounded-control border p-3.5 text-xs ${
               parsed.warnings.length > 0
                 ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                 : 'border-status-success-border bg-status-success-bg text-status-success-text'

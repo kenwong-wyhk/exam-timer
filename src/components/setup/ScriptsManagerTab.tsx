@@ -46,6 +46,10 @@ const INSERT_CHIPS = [
   '{start_time}',
   '{end_time}',
   '{materials}',
+  '{paper}',
+  '{papers}',
+  '{paper_and_answer}',
+  '{answer_book}',
 ];
 
 export const ScriptsManagerTab = memo(function ScriptsManagerTab({
@@ -102,8 +106,8 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
       defaultLanguage: isZh ? 'zh-HK' : 'en',
       preferredVoiceURI: '',
       rawScript: isZh
-        ? `[PRE-1:檢查頁數] 請檢查試卷有無漏印題目。[PAUSE:10] 檢查完畢後，請合上試卷。\n[START:宣布開考] 根據時鐘，現在時間是{start_time}。考試的完結時間為{end_time}。考生可以開始作答。\n[REMAIN-15:尚餘 15 分鐘] 考試時間尚餘 15 分鐘。\n[REMAIN-5:尚餘 5 分鐘] 考試時間尚餘 5 分鐘。\n[END:停止作答] 現在時間是{end_time}。考試現已完結。停止作答。請放下所有文具。\n[MANUAL:G.5 離場宣布] 請收拾自己的個人物品。現在可以離開試場。`
-        : `[PRE-1] Check your question paper to make sure there are no missing pages. [PAUSE:10] Close the question paper after checking.\n[START] According to the clock, the time is {start_time}. The finishing time is {end_time}. You may now start.\n[REMAIN-15] You have 15 minutes left.\n[REMAIN-5] You have 5 minutes left.\n[END] The time now is {end_time}. Time is up. Stop working. Put down all your stationery.\n[MANUAL:G.5 Dismissal] You may now pack your personal belongings. You may now leave.`,
+        ? `[PRE-1:檢查頁數] 請檢查{paper}有無漏印題目。[PAUSE:10] 檢查完畢後，請合上{paper}。\n[START:宣布開考] 根據時鐘，現在時間是{start_time}。考試的完結時間為{end_time}。考生可以開始作答。\n[REMAIN-15:尚餘 15 分鐘] 考試時間尚餘 15 分鐘。\n[REMAIN-5:尚餘 5 分鐘] 考試時間尚餘 5 分鐘。\n[END:停止作答] 現在時間是{end_time}。考試現已完結。停止作答。請放下所有文具。\n[MANUAL:G.5 離場宣布] 請收拾自己的個人物品。現在可以離開試場。`
+        : `[PRE-1] Check your {paper} to make sure that there are no missing pages. [PAUSE:10] Close the {paper} after checking.\n[START] According to the clock, the time is {start_time}. The finishing time is {end_time}. You may now start.\n[REMAIN-15] You have 15 minutes left.\n[REMAIN-5] You have 5 minutes left.\n[END] The time now is {end_time}. Time is up. Stop working. Put down all your stationery.\n[MANUAL:G.5 Dismissal] You may now pack your personal belongings. You may now leave.`,
     };
     onAddScript(created);
     setSelectedType(trimmed);
@@ -357,7 +361,14 @@ export const ScriptsManagerTab = memo(function ScriptsManagerTab({
           {/* Quick-Insert Tag & Placeholder Chips */}
           <div>
             <div className="text-xs font-semibold mb-1.5 text-ink-muted">
-              Click to insert trigger, pause, or placeholder at cursor:
+              Click to insert trigger, pause, or placeholder at cursor:{' '}
+              <span className="font-normal">
+                (<code className="font-mono">{'{paper}'}</code>,{' '}
+                <code className="font-mono">{'{papers}'}</code>,{' '}
+                <code className="font-mono">{'{paper_and_answer}'}</code>, and{' '}
+                <code className="font-mono">{'{answer_book}'}</code> auto-adapt to Question-Answer
+                Book vs. Question Paper from each exam&apos;s Desk Materials)
+              </span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {INSERT_CHIPS.map((chip) => (

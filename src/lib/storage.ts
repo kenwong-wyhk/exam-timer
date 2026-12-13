@@ -234,6 +234,58 @@ export function isConfigNewer(
   return parseIsoMs(candidate.configMeta.updatedAt) > parseIsoMs(current.configMeta.updatedAt);
 }
 
+const V8_SCRIPT_PHRASE_MIGRATIONS: ReadonlyArray<[string, string]> = [
+  // English built-in phrases
+  ['The Question Papers will be distributed now.', 'The {papers} will be distributed now.'],
+  ['The examination papers will be distributed now.', 'The {papers} will be distributed now.'],
+  ['Do not turn over your Question Papers', 'Do not turn over your {papers}'],
+  ['Do not turn over your papers and do not start writing', 'Do not turn over your {papers} and do not start writing'],
+  ['Do not turn over your papers until instructed', 'Do not turn over the {paper} until instructed'],
+  ['Do not turn over the question paper', 'Do not turn over the {paper}'],
+  ['Check your question paper to make sure', 'Check your {paper} to make sure'],
+  ['Check your examination paper to make sure', 'Check your {paper} to make sure'],
+  ['Close the question paper after checking.', 'Close the {paper} after checking.'],
+  ['Close the paper after checking.', 'Close the {paper} after checking.'],
+  ['you may read the question paper,', 'you may read the {paper},'],
+  ['You may read the question paper,', 'You may read the {paper},'],
+  ['front cover of the question paper and answer sheet.', 'front cover of the {paper_and_answer}.'],
+  [
+    'on the question paper, answer sheet and supplementary answer sheet.',
+    'on the {paper_and_answer}, as well as any supplementary answer sheets.',
+  ],
+  ['on all answer sheets.', 'on the {paper_and_answer}.'],
+  ['Close your Question Paper and Answer Sheet.', 'Close your {paper_and_answer}.'],
+  ['put them in your Answer Book.', 'put them in your {answer_book}.'],
+  // Chinese built-in phrases
+  ['現在分發試卷。', '現在分發{papers}。'],
+  ['考生不得翻閱桌上的試卷。', '考生不得翻閱桌上的{paper}。'],
+  ['學生切勿翻閱桌上的試卷。', '學生切勿翻閱桌上的{paper}。'],
+  ['請檢查試卷有無漏印題目。', '請檢查{paper}有無漏印題目。'],
+  ['檢查完畢後，請合上試卷。', '檢查完畢後，請合上{paper}。'],
+  ['在試卷及答題卷封面之適當位置', '在{paper_and_answer}封面之適當位置'],
+  ['檢查試卷、答題卷及所有補充答題紙', '檢查{paper_and_answer}，以及所有補充答題紙'],
+  ['合上試卷及答題卷。', '合上{paper_and_answer}。'],
+  ['將補充答題紙放入試題答題簿內。', '將補充答題紙放入{answer_book}內。'],
+];
+
+/**
+ * Non-destructively upgrades v1–v7 saved scripts that still contain legacy hardcoded
+ * "question paper" / "試卷" phrases to dynamic material-aware placeholders while preserving
+ * all custom user cues and edits.
+ */
+function migrateV7ScriptToV8(rawScript: string): string {
+  if (/\{(?:paper|papers|paper_and_answer|answer_book)\}/i.test(rawScript)) {
+    return rawScript;
+  }
+  let next = rawScript;
+  for (const [legacyPhrase, dynamicPhrase] of V8_SCRIPT_PHRASE_MIGRATIONS) {
+    if (next.includes(legacyPhrase)) {
+      next = next.split(legacyPhrase).join(dynamicPhrase);
+    }
+  }
+  return next;
+}
+
 export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Backup JSON must be an object.');
@@ -322,13 +374,14 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
       : v6Exams;
   const exams = migratedExams.length > 0 ? migratedExams : starter.exams;
 
-  const scripts: ScriptConfig[] = Array.isArray(obj.scripts)
+  const normalizedScripts: ScriptConfig[] = Array.isArray(obj.scripts)
     ? obj.scripts
         .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
         .map((item) => {
           const langNorm = normalizeLanguageInput(
             typeof item.defaultLanguage === 'string' ? item.defaultLanguage : 'en',
           );
+          const rawScript = typeof item.rawScript === 'string' ? item.rawScript : '';
           return {
             examType:
               typeof item.examType === 'string' && item.examType.trim()
@@ -337,11 +390,12 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
             defaultLanguage: langNorm === 'auto' ? 'en' : langNorm,
             preferredVoiceURI:
               typeof item.preferredVoiceURI === 'string' ? item.preferredVoiceURI : '',
-            rawScript: typeof item.rawScript === 'string' ? item.rawScript : '',
+            rawScript: rawVersion < 8 ? migrateV7ScriptToV8(rawScript) : rawScript,
           };
         })
         .filter((s) => s.examType.length > 0)
     : starter.scripts;
+  const scripts = normalizedScripts;
 
   const rawVoice = (obj.voiceSettings && typeof obj.voiceSettings === 'object'
     ? obj.voiceSettings

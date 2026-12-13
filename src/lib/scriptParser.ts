@@ -171,8 +171,242 @@ export function parseScript(rawScript: string): ParsedScriptResult {
   return { cues, warnings };
 }
 
+export type ExamMaterialKind =
+  | 'qab'
+  | 'qp_mc'
+  | 'qp_book'
+  | 'qp_sheet'
+  | 'qp_general'
+  | 'sheet_only'
+  | 'generic';
+
+export interface PaperTerminology {
+  kind: ExamMaterialKind;
+  /** Singular primary exam document (e.g. "question-answer book", "question paper", "試題答題簿", "試卷") */
+  paper: string;
+  /** Plural distribution label (e.g. "Question-Answer Books", "Question Papers", "試題答題簿", "試卷") */
+  papers: string;
+  /** Combined item(s) students write details on & close (e.g. "question-answer book", "question paper and answer sheet") */
+  paperAndAnswer: string;
+  /** Container where supplementary answer sheets are placed at [END] */
+  answerBook: string;
+}
+
+/**
+ * Classifies an exam's `materials` string so announcement scripts automatically match
+ * whether candidates have a Question-Answer Book, a separate Question Paper + Answer Sheet/Book,
+ * a Multiple-Choice paper, or a single Answer Sheet.
+ */
+export function classifyExamMaterialKind(materials: string): ExamMaterialKind {
+  const raw = materials.trim();
+  if (!raw) return 'generic';
+
+  const hasQab = /question[\s-]*answer\s*book|q\.?\s*a\.?\s*b\.?|試題答題簿|試題答題本/i.test(raw);
+  const hasQp = /question\s*paper|試卷|題目紙/i.test(raw);
+
+  if (hasQab && hasQp) {
+    return 'generic';
+  }
+  if (hasQab) {
+    return 'qab';
+  }
+  if (hasQp) {
+    if (/multiple[\s-]*choice|\bmc\b|多項選擇題/i.test(raw)) {
+      return 'qp_mc';
+    }
+    const hasAnswerBook = /answer\s*book|答題簿/i.test(raw);
+    const hasAnswerSheet = /answer\s*sheet|作答紙|答題紙/i.test(raw);
+    if (hasAnswerBook && !hasAnswerSheet) {
+      return 'qp_book';
+    }
+    if (hasAnswerSheet && !hasAnswerBook) {
+      return 'qp_sheet';
+    }
+    return 'qp_general';
+  }
+
+  if (/answer\s*sheet|dictation\s*sheet|答題紙|默書紙/i.test(raw)) {
+    return 'sheet_only';
+  }
+  if (/answer\s*book|答題簿/i.test(raw)) {
+    return 'qp_book';
+  }
+
+  return 'generic';
+}
+
+/**
+ * Resolves language-appropriate document wording (`{paper}`, `{papers}`, `{paper_and_answer}`,
+ * `{answer_book}`) from the active exam's Desk Materials (and an optional Dual-Board companion exam
+ * when an announcement addresses both boards simultaneously).
+ */
+export function resolvePaperTerminology(
+  materials: string,
+  lang: ResolvedLanguage,
+  companionMaterials?: string | null,
+): PaperTerminology {
+  const kind1 = classifyExamMaterialKind(materials);
+  const kind2 =
+    companionMaterials !== undefined && companionMaterials !== null
+      ? classifyExamMaterialKind(companionMaterials)
+      : kind1;
+
+  // Dual-Board shared announcement with mixed paper types (e.g. one QAB + one Question Paper)
+  if (kind1 !== kind2) {
+    const involvesQab = kind1 === 'qab' || kind2 === 'qab';
+    if (lang === 'en') {
+      return involvesQab
+        ? {
+            kind: 'generic',
+            paper: 'examination paper',
+            papers: 'examination papers',
+            paperAndAnswer: 'question paper, question-answer book and answer sheet',
+            answerBook: 'question-answer book or answer book',
+          }
+        : {
+            kind: 'qp_general',
+            paper: 'question paper',
+            papers: 'Question Papers',
+            paperAndAnswer: 'question paper and answer sheet',
+            answerBook: 'answer book',
+          };
+    }
+    return involvesQab
+      ? {
+          kind: 'generic',
+          paper: '試卷或試題答題簿',
+          papers: '試卷及試題答題簿',
+          paperAndAnswer: '試卷、試題答題簿及答題卷',
+          answerBook: '答題簿或試題答題簿',
+        }
+      : {
+          kind: 'qp_general',
+          paper: '試卷',
+          papers: '試卷',
+          paperAndAnswer: '試卷及答題卷',
+          answerBook: '答題簿',
+        };
+  }
+
+  if (lang === 'en') {
+    switch (kind1) {
+      case 'qab':
+        return {
+          kind: 'qab',
+          paper: 'question-answer book',
+          papers: 'Question-Answer Books',
+          paperAndAnswer: 'question-answer book',
+          answerBook: 'question-answer book',
+        };
+      case 'qp_mc':
+        return {
+          kind: 'qp_mc',
+          paper: 'question paper',
+          papers: 'Question Papers',
+          paperAndAnswer: 'question paper and Multiple-Choice Answer Sheet',
+          answerBook: 'answer book',
+        };
+      case 'qp_book':
+        return {
+          kind: 'qp_book',
+          paper: 'question paper',
+          papers: 'Question Papers',
+          paperAndAnswer: 'question paper and answer book',
+          answerBook: 'answer book',
+        };
+      case 'qp_sheet':
+      case 'qp_general':
+        return {
+          kind: kind1,
+          paper: 'question paper',
+          papers: 'Question Papers',
+          paperAndAnswer: 'question paper and answer sheet',
+          answerBook: 'answer book',
+        };
+      case 'sheet_only':
+        return {
+          kind: 'sheet_only',
+          paper: 'answer sheet',
+          papers: 'examination papers',
+          paperAndAnswer: 'answer sheet',
+          answerBook: 'answer sheet',
+        };
+      default:
+        return {
+          kind: 'generic',
+          paper: 'examination paper',
+          papers: 'examination papers',
+          paperAndAnswer: 'examination paper and answer sheet',
+          answerBook: 'answer book',
+        };
+    }
+  }
+
+  // Cantonese (zh-HK) & Putonghua (zh-CN)
+  switch (kind1) {
+    case 'qab':
+      return {
+        kind: 'qab',
+        paper: '試題答題簿',
+        papers: '試題答題簿',
+        paperAndAnswer: '試題答題簿',
+        answerBook: '試題答題簿',
+      };
+    case 'qp_mc':
+      return {
+        kind: 'qp_mc',
+        paper: '試卷',
+        papers: '試卷',
+        paperAndAnswer: '試卷及多項選擇題答題紙',
+        answerBook: '答題卷',
+      };
+    case 'qp_book':
+      return {
+        kind: 'qp_book',
+        paper: '試卷',
+        papers: '試卷',
+        paperAndAnswer: '試卷及答題簿',
+        answerBook: '答題簿',
+      };
+    case 'qp_sheet':
+      return {
+        kind: 'qp_sheet',
+        paper: '試卷',
+        papers: '試卷',
+        paperAndAnswer: '試卷及答題紙',
+        answerBook: '答題卷',
+      };
+    case 'qp_general':
+      return {
+        kind: 'qp_general',
+        paper: '試卷',
+        papers: '試卷',
+        paperAndAnswer: '試卷及答題卷',
+        answerBook: '答題簿',
+      };
+    case 'sheet_only':
+      return {
+        kind: 'sheet_only',
+        paper: '答題紙',
+        papers: '試卷',
+        paperAndAnswer: '答題紙',
+        answerBook: '答題紙',
+      };
+    default:
+      return {
+        kind: 'generic',
+        paper: '試卷',
+        papers: '試卷',
+        paperAndAnswer: '試卷及答題卷',
+        answerBook: '試題答題簿',
+      };
+  }
+}
+
 export interface PlaceholderContext {
   exam: ExamItem;
+  /** Optional second exam when an announcement addresses both Dual-Board exams simultaneously */
+  companionExam?: ExamItem | null;
   startTimeMs: number;
   endTimeMs: number;
   currentTimeMs: number;
@@ -182,12 +416,21 @@ export interface PlaceholderContext {
 
 /**
  * Replaces dynamic placeholders ({subject}, {exam_type}, {duration}, {reading_time},
- * {start_time}, {end_time}, {materials}, {notes}, {current_time}).
+ * {start_time}, {end_time}, {materials}, {paper}, {papers}, {paper_and_answer},
+ * {answer_book}, {notes}, {current_time}).
  */
 export function substitutePlaceholders(template: string, ctx: PlaceholderContext): string {
   const defaultMaterials =
-    ctx.resolvedLanguage === 'en' ? 'answer sheet' : '答題紙一張';
+    ctx.resolvedLanguage === 'en' ? 'a question paper and an answer sheet' : '試卷一份及答題卷';
   const materialsValue = ctx.exam.materials.trim() || defaultMaterials;
+  const companionMaterials = ctx.companionExam
+    ? ctx.companionExam.materials.trim() || defaultMaterials
+    : undefined;
+  const terminology = resolvePaperTerminology(
+    materialsValue,
+    ctx.resolvedLanguage,
+    companionMaterials,
+  );
   const startTimeStr = formatSpokenTime(ctx.startTimeMs, ctx.resolvedLanguage, ctx.clockFormat);
   const endTimeStr = formatSpokenTime(ctx.endTimeMs, ctx.resolvedLanguage, ctx.clockFormat);
   const currentTimeStr = formatSpokenTime(ctx.currentTimeMs, ctx.resolvedLanguage, ctx.clockFormat);
@@ -201,6 +444,10 @@ export function substitutePlaceholders(template: string, ctx: PlaceholderContext
     end_time: endTimeStr,
     current_time: currentTimeStr,
     materials: materialsValue,
+    paper: terminology.paper,
+    papers: terminology.papers,
+    paper_and_answer: terminology.paperAndAnswer,
+    answer_book: terminology.answerBook,
     notes: ctx.exam.notes.trim(),
   };
 

@@ -7,10 +7,12 @@ import {
   parseExamsCsv,
 } from '../csvParser';
 import {
+  classifyExamMaterialKind,
   exportScriptToJson,
   importScriptFileContent,
   parseScript,
   parseSpeechSegments,
+  resolvePaperTerminology,
   stripPauseTagsForDisplay,
   substitutePlaceholders,
 } from '../scriptParser';
@@ -268,6 +270,138 @@ describe('Script Parser, Placeholders & Inline Pauses', () => {
       },
     );
     expect(zhResolved).toBe('根據時鐘，現在時間是8時15分。考試的完結時間為9時30分。桌上應有試題答題簿一本。');
+  });
+
+  it('dynamically adapts {paper}, {papers}, {paper_and_answer}, and {answer_book} to Question-Answer Book vs Question Paper (Single & Dual Mode)', () => {
+    expect(classifyExamMaterialKind('one Question-Answer Book')).toBe('qab');
+    expect(classifyExamMaterialKind('one Question-Answer Book and one Rough Work Sheet')).toBe('qab');
+    expect(classifyExamMaterialKind('試題答題簿一本')).toBe('qab');
+    expect(classifyExamMaterialKind('試題答題簿一本及閱讀能力考材一本')).toBe('qab');
+    expect(
+      classifyExamMaterialKind('a question paper, one Multiple-Choice Answer Sheet and one Rough Work Sheet'),
+    ).toBe('qp_mc');
+    expect(classifyExamMaterialKind('試卷一份及寫作答題簿一本')).toBe('qp_book');
+    expect(classifyExamMaterialKind('試卷一份及答題紙一張')).toBe('qp_sheet');
+    expect(classifyExamMaterialKind('試卷一份及作答紙／答題簿')).toBe('qp_general');
+    expect(classifyExamMaterialKind('one Dictation Answer Sheet')).toBe('sheet_only');
+    expect(classifyExamMaterialKind('')).toBe('generic');
+
+    const tStart = new Date(2026, 11, 10, 8, 15, 0).getTime();
+    const enCues = parseScript(STANDARD_WRITTEN_SCRIPT).cues;
+    const zhCues = parseScript(CHINESE_WRITTEN_SCRIPT).cues;
+
+    // 1. English Question-Answer Book exam (F1 Geography): ZERO "question paper" anywhere in E.5, E.6, PRE-1, REMAIN-5, END
+    const f1Geo = STARTER_EXAMS.find((e) => e.subject === 'F1 Geography')!;
+    const sGeo = startExamSession(f1Geo, tStart, { cues: enCues }).session;
+    const renderEn = (cueLabelMatch: string, ex: ExamItem, sess = sGeo, companion: ExamItem | null = null) => {
+      const cue = enCues.find((c) => c.label.includes(cueLabelMatch))!;
+      return buildSmartAnnouncement({
+        cue,
+        board: 1,
+        dualMode: Boolean(companion),
+        exam1: ex,
+        exam2: companion,
+        session1: sess,
+        session2: companion ? startExamSession(companion, tStart, { cues: enCues }).session : null,
+        lang1: 'en',
+        lang2: 'en',
+        nowMs: tStart,
+        clockFormat: '12h',
+      }).resolvedText;
+    };
+
+    const geoE5 = renderEn('E.5', f1Geo);
+    const geoE6 = renderEn('E.6 Check Desk Items', f1Geo);
+    const geoPre1 = renderEn('E.6 Check Pages', f1Geo);
+    const geoRem5 = renderEn('G.1 5 Min Remaining', f1Geo);
+    const geoEnd = renderEn('G.2 Stop Working', f1Geo);
+
+    for (const txt of [geoE5, geoE6, geoPre1, geoRem5, geoEnd]) {
+      expect(txt.toLowerCase()).not.toContain('question paper');
+    }
+    expect(geoE5).toContain('The Question-Answer Books will be distributed now.');
+    expect(geoE5).toContain('Do not turn over your Question-Answer Books');
+    expect(geoE6).toContain('You should have on your desk one Question-Answer Book.');
+    expect(geoE6).toContain('Do not turn over the question-answer book');
+    expect(geoPre1).toContain('Check your question-answer book');
+    expect(geoPre1).toContain('front cover of the question-answer book.');
+    expect(geoRem5).toContain('on the question-answer book, as well as any supplementary answer sheets.');
+    expect(geoEnd).toContain('Close your question-answer book.');
+    expect(geoEnd).toContain('put them in your question-answer book.');
+
+    // 2. English Question Paper + Multiple-Choice Answer Sheet (F1 Maths. 2)
+    const f1Mc = STARTER_EXAMS.find((e) => e.subject === 'F1 Maths. 2 (Multiple Choice)')!;
+    const mcE5 = renderEn('E.5', f1Mc);
+    const mcE6 = renderEn('E.6 Check Desk Items', f1Mc);
+    const mcPre1 = renderEn('E.6 Check Pages', f1Mc);
+    const mcEnd = renderEn('G.2 Stop Working', f1Mc);
+    expect(mcE5).toContain('The Question Papers will be distributed now.');
+    expect(mcE6).toContain('Do not turn over the question paper');
+    expect(mcPre1).toContain('front cover of the question paper and Multiple-Choice Answer Sheet.');
+    expect(mcEnd).toContain('Close your question paper and Multiple-Choice Answer Sheet.');
+
+    // 3. Chinese Question-Answer Book (F1 Chin. 1 Reading) vs Separate Paper + Answer Book (F4 Chin. 2 Writing) vs Putonghua
+    const renderZh = (cueLabelMatch: string, ex: ExamItem, lg: 'zh-HK' | 'zh-CN' = 'zh-HK') => {
+      const cue = zhCues.find((c) => c.label.includes(cueLabelMatch))!;
+      return buildSmartAnnouncement({
+        cue,
+        board: 1,
+        dualMode: false,
+        exam1: ex,
+        exam2: null,
+        session1: startExamSession(ex, tStart, { cues: zhCues }).session,
+        session2: null,
+        lang1: lg,
+        lang2: lg,
+        nowMs: tStart,
+        clockFormat: '12h',
+      }).resolvedText;
+    };
+
+    const f1Chin1 = STARTER_EXAMS.find((e) => e.subject === 'F1 Chin. 1 (Reading)')!;
+    expect(renderZh('E.5', f1Chin1)).toContain('現在分發試題答題簿。');
+    expect(renderZh('E.6 核對試卷', f1Chin1)).toContain('學生切勿翻閱桌上的試題答題簿。');
+    expect(renderZh('E.6 檢查頁數', f1Chin1)).toContain('在試題答題簿封面之適當位置');
+    expect(renderZh('G.1 尚餘 5 分鐘', f1Chin1)).toContain('檢查試題答題簿，以及所有補充答題紙');
+    expect(renderZh('G.2 停止作答', f1Chin1)).toContain('合上試題答題簿。');
+    expect(renderZh('G.2 停止作答', f1Chin1)).toContain('將補充答題紙放入試題答題簿內。');
+
+    const f4Chin2 = STARTER_EXAMS.find((e) => e.subject === 'F4 Chin. 2 (Writing)')!;
+    expect(renderZh('E.5', f4Chin2)).toContain('現在分發試卷。');
+    expect(renderZh('E.6 檢查頁數', f4Chin2)).toContain('在試卷及答題簿封面之適當位置');
+    expect(renderZh('G.2 停止作答', f4Chin2)).toContain('合上試卷及答題簿。');
+    expect(renderZh('G.2 停止作答', f4Chin2)).toContain('將補充答題紙放入答題簿內。');
+
+    const f1Pth = STARTER_EXAMS.find((e) => e.subject === 'F1 Putonghua (Written)')!;
+    expect(renderZh('E.6 檢查頁數', f1Pth, 'zh-CN')).toContain('在試卷及答題紙封面之適當位置');
+    expect(renderZh('G.2 停止作答', f1Pth, 'zh-CN')).toContain('合上試卷及答題紙。');
+
+    // 4. Dual Mode with MIXED paper kinds (QAB + Question Paper MC) uses inclusive phrasing
+    const mixedE5 = renderEn('E.5', f1Geo, sGeo, f1Mc);
+    const mixedE6 = renderEn('E.6 Check Desk Items', f1Geo, sGeo, f1Mc);
+    const mixedPre1 = renderEn('E.6 Check Pages', f1Geo, sGeo, f1Mc);
+    expect(mixedE5).toContain('The examination papers will be distributed now.');
+    expect(mixedE6).toContain('Do not turn over the examination paper');
+    expect(mixedPre1).toContain('front cover of the question paper, question-answer book and answer sheet.');
+
+    // Dual Mode with SAME QAB kind (F1 Geography + F2 IVE) keeps crisp Question-Answer Book phrasing
+    const f2Ive = STARTER_EXAMS.find((e) => e.subject === 'F2 Ignatian Values Education')!;
+    expect(renderEn('E.5', f1Geo, sGeo, f2Ive)).toContain('The Question-Answer Books will be distributed now.');
+    expect(resolvePaperTerminology('試題答題簿一本', 'zh-HK', '試卷一份及寫作答題簿一本').paper).toBe(
+      '試卷或試題答題簿',
+    );
+
+    // 5. Empty materials fallback produces natural complete English & Chinese phrasing
+    const blankMatExam: ExamItem = { ...f1Geo, materials: '' };
+    const blankE6 = substitutePlaceholders('You should have on your desk {materials}.', {
+      exam: blankMatExam,
+      startTimeMs: tStart,
+      endTimeMs: tStart + 60 * 60_000,
+      currentTimeMs: tStart,
+      resolvedLanguage: 'en',
+      clockFormat: '12h',
+    });
+    expect(blankE6).toBe('You should have on your desk a question paper and an answer sheet.');
   });
 
   it('extracts inline [PAUSE:Xs] segments and strips tags for display banner', () => {
@@ -628,11 +762,57 @@ describe('Backup & Pre-Configured Offline HTML Packaging', () => {
       ],
     };
     const migratedV7 = validateAndNormalizeBackup(legacyV6Venues);
-    expect(migratedV7.version).toBe(7);
+    expect(migratedV7.version).toBe(8);
     expect(migratedV7.exams.find((e) => e.id === 'wyhk-2627-f5-22')?.venue).toBe('IHC');
     expect(migratedV7.exams.find((e) => e.id === 'wyhk-2627-f5-23')?.venue).toBe(
       'Rm 5W (Custom Override)',
     );
+
+    // v7 cached configs automatically upgrade hardcoded "question paper" / "試卷" script wording to v8 dynamic placeholders
+    // while preserving custom teacher-added cues and untouched v8 scripts
+    const legacyV7Scripts = {
+      ...JSON.parse(json),
+      version: 7,
+      scripts: [
+        {
+          examType: 'English Written (Calculator)',
+          defaultLanguage: 'en',
+          preferredVoiceURI: '',
+          rawScript:
+            '[MANUAL:E.5 Distribute Papers] The Question Papers will be distributed now. Do not turn over your Question Papers and do not start writing.\n[MANUAL:E.6 Check Desk Items] You should have on your desk {materials}. Do not turn over the question paper and do not start writing.\n[PRE-1:E.6 Check Pages] Check your question paper to make sure no missing questions. Close the question paper after checking. Write name on the front cover of the question paper and answer sheet.\n[END:G.2 Stop Working] Close your Question Paper and Answer Sheet. If you have supplementary answer sheets, put them in your Answer Book.\n[MANUAL:Custom Room Note] Keep coats under chairs.',
+        },
+        {
+          examType: 'Chinese Written',
+          defaultLanguage: 'zh-HK',
+          preferredVoiceURI: '',
+          rawScript:
+            '[MANUAL:E.5 分發試卷] 現在分發試卷。考生不得翻閱桌上的試卷。\n[MANUAL:E.6 核對試卷] 每一學生桌上應有{materials}。學生切勿翻閱桌上的試卷。\n[PRE-1:E.6 檢查頁數] 請檢查試卷有無漏印題目。檢查完畢後，請合上試卷。首先在試卷及答題卷封面之適當位置填寫姓名。\n[END:G.2 停止作答] 合上試卷及答題卷。將補充答題紙放入試題答題簿內。',
+        },
+      ],
+    };
+    const migratedV8 = validateAndNormalizeBackup(legacyV7Scripts);
+    expect(migratedV8.version).toBe(8);
+    const migEn = migratedV8.scripts[0].rawScript;
+    expect(migEn).toContain('The {papers} will be distributed now.');
+    expect(migEn).toContain('Do not turn over the {paper}');
+    expect(migEn).toContain('front cover of the {paper_and_answer}.');
+    expect(migEn).toContain('Close your {paper_and_answer}.');
+    expect(migEn).toContain('put them in your {answer_book}.');
+    expect(migEn).toContain('[MANUAL:Custom Room Note] Keep coats under chairs.');
+
+    const migZh = migratedV8.scripts[1].rawScript;
+    expect(migZh).toContain('現在分發{papers}。');
+    expect(migZh).toContain('學生切勿翻閱桌上的{paper}。');
+    expect(migZh).toContain('在{paper_and_answer}封面之適當位置');
+    expect(migZh).toContain('合上{paper_and_answer}。');
+    expect(migZh).toContain('將補充答題紙放入{answer_book}內。');
+
+    // Explicit v8 scripts are never overwritten by the v7 migration
+    const explicitV8 = validateAndNormalizeBackup({
+      ...legacyV7Scripts,
+      version: 8,
+    });
+    expect(explicitV8.scripts[0].rawScript).toContain('The Question Papers will be distributed now.');
   });
 
   it('embeds escaped JSON config into standalone offline HTML and strips extension DOM nodes', () => {

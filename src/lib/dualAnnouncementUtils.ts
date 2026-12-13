@@ -151,13 +151,19 @@ export function buildSmartAnnouncement(params: {
   const targetSession = board === 2 && session2 ? session2 : session1;
   const targetLang = board === 2 && exam2 ? lang2 : lang1;
 
-  const renderFor = (ex: ExamItem, sess: TimerSession, lg: ResolvedLanguage) => {
+  const renderFor = (
+    ex: ExamItem,
+    sess: TimerSession,
+    lg: ResolvedLanguage,
+    companionEx: ExamItem | null = null,
+  ) => {
     const m = getTimerMetrics(sess, ex, nowMs);
     const startTimeMs = m.displayStartTimeMs ?? nowMs;
     const endTimeMs = m.displayEndTimeMs ?? nowMs + ex.duration * 60_000;
     return {
       text: substitutePlaceholders(cue.templateText, {
         exam: ex,
+        companionExam: companionEx,
         startTimeMs,
         endTimeMs,
         currentTimeMs: nowMs,
@@ -179,6 +185,9 @@ export function buildSmartAnnouncement(params: {
       coveredBothBoards: false,
     };
   }
+
+  const companionExam = board === 2 ? exam1 : exam2;
+  const renderedShared = renderFor(targetExam, targetSession, targetLang, companionExam);
 
   const prefixSingle = (text: string, ex: ExamItem, lg: ResolvedLanguage): SmartDualAnnouncement => {
     const spoken = formatSpokenSubjectName(ex, lg);
@@ -205,7 +214,7 @@ export function buildSmartAnnouncement(params: {
   if (isE4BelongingsCue(cue)) {
     if (!isCalculatorMismatch(exam1, exam2)) {
       return {
-        resolvedText: renderedTarget.text,
+        resolvedText: renderedShared.text,
         targetSubject: null,
         coveredBothBoards: true,
       };
@@ -226,7 +235,7 @@ export function buildSmartAnnouncement(params: {
     const noCalcRegex =
       /Please note that no calculators are permitted[\s\S]*?inside your bag\./i;
 
-    let merged = renderedTarget.text;
+    let merged = renderedShared.text;
     if (calcAllowRegex.test(merged)) {
       merged = merged.replace(calcAllowRegex, splitCalcClause);
     } else if (noCalcRegex.test(merged)) {
@@ -248,7 +257,7 @@ export function buildSmartAnnouncement(params: {
     const mat2 = exam2.materials.trim();
     if (!mat1 || !mat2 || mat1 === mat2) {
       return {
-        resolvedText: renderedTarget.text,
+        resolvedText: renderedShared.text,
         targetSubject: null,
         coveredBothBoards: true,
       };
@@ -262,7 +271,7 @@ export function buildSmartAnnouncement(params: {
     const enDeskRegex = /You should have on your desk[^.]*\./i;
     const zhDeskRegex = /每一學生桌上應有[^。]*。/;
 
-    let merged = renderedTarget.text;
+    let merged = renderedShared.text;
     if (lang === 'en' && enDeskRegex.test(merged)) {
       merged = merged.replace(enDeskRegex, splitMaterialsClause);
     } else if (lang !== 'en' && zhDeskRegex.test(merged)) {
@@ -282,14 +291,14 @@ export function buildSmartAnnouncement(params: {
   if (cue.triggerKind === 'START') {
     if (sameEnd) {
       return {
-        resolvedText: renderedTarget.text,
+        resolvedText: renderedShared.text,
         targetSubject: null,
         coveredBothBoards: true,
       };
     }
 
-    const r1 = renderFor(exam1, session1, lang);
-    const r2 = renderFor(exam2, session2, lang);
+    const r1 = renderFor(exam1, session1, lang, exam2);
+    const r2 = renderFor(exam2, session2, lang, exam1);
     const endSpoken1 = formatSpokenTime(r1.endTimeMs, lang, clockFormat);
     const endSpoken2 = formatSpokenTime(r2.endTimeMs, lang, clockFormat);
 
@@ -321,7 +330,7 @@ export function buildSmartAnnouncement(params: {
   if (cue.triggerKind === 'READING_START') {
     if (exam1.readingTime === exam2.readingTime) {
       return {
-        resolvedText: renderedTarget.text,
+        resolvedText: renderedShared.text,
         targetSubject: null,
         coveredBothBoards: true,
       };
@@ -337,7 +346,7 @@ export function buildSmartAnnouncement(params: {
   ) {
     if (sameEnd) {
       return {
-        resolvedText: renderedTarget.text,
+        resolvedText: renderedShared.text,
         targetSubject: null,
         coveredBothBoards: true,
       };
@@ -347,7 +356,7 @@ export function buildSmartAnnouncement(params: {
 
   // 6. All other shared cues (E.5 Distribute Papers, [PRE-1] Check Pages, custom shared MANUAL cues)
   return {
-    resolvedText: renderedTarget.text,
+    resolvedText: renderedShared.text,
     targetSubject: null,
     coveredBothBoards: true,
   };

@@ -646,7 +646,8 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             htmlFor={`${idPrefix}-edit-materials`}
             className="block text-xs font-semibold mb-1 text-ink-secondary"
           >
-            Desk Materials (<code className="font-mono">{'{materials}'}</code> for E.6)
+            Desk Materials (<code className="font-mono">{'{materials}'}</code>; auto-adapts{' '}
+            <code className="font-mono">{'{paper}'}</code> wording)
           </label>
           <input
             id={`${idPrefix}-edit-materials`}

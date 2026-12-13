@@ -195,7 +195,7 @@ export const STARTER_EXAMS: ExamItem[] = WYHK_2627_MIDYEAR_EXAMS;
 export const DEFAULT_CONFIG_META: ConfigMetadata = {
   schoolName: 'Wah Yan College, Hong Kong',
   termName: '2026-27 Mid-Year Examination (Dec 2026)',
-  updatedAt: '2026-12-03T00:00:00.000Z',
+  updatedAt: '2026-12-13T01:00:00.000Z',
 };
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
@@ -223,7 +223,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   emergencyContact: 'General Office: 2597 8506 (Zero)',
 };
 
-export const APP_DATA_VERSION = 6;
+export const APP_DATA_VERSION = 7;
 
 export function createStarterAppData(): PersistedAppData {
   return {

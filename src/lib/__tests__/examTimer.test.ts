@@ -248,9 +248,12 @@ describe('Script Parser, Placeholders & Inline Pauses', () => {
     const pairedF1Geo = findConcurrentExam(f1Geo, STARTER_EXAMS);
     expect(pairedF1Geo?.subject).toBe('F2 Ignatian Values Education');
 
+    const f4Chin1 = STARTER_EXAMS.find((e) => e.subject === 'F4 Chin. 1 (Reading)')!;
+    const pairedF4Chin = findConcurrentExam(f4Chin1, STARTER_EXAMS);
+    expect(pairedF4Chin?.subject).toBe('F4 NCS Chin. 1 (Reading)');
+
     const f5Chin1 = STARTER_EXAMS.find((e) => e.subject === 'F5 Chin. 1 (Reading)')!;
-    const pairedF5Chin = findConcurrentExam(f5Chin1, STARTER_EXAMS);
-    expect(pairedF5Chin?.subject).toBe('F5 NCS Chin. 1 (Reading)');
+    expect(findConcurrentExam(f5Chin1, STARTER_EXAMS)).toBeNull();
 
     const f1Chin = STARTER_EXAMS.find((e) => e.subject === 'F1 Chin. 1 (Reading)')!;
     const zhResolved = substitutePlaceholders(
@@ -611,6 +614,25 @@ describe('Backup & Pre-Configured Offline HTML Packaging', () => {
     };
     const migratedV6 = validateAndNormalizeBackup(legacyV5WithSpeakingAndOral);
     expect(migratedV6.exams.map((e) => e.id)).toEqual([STARTER_EXAMS[0].id, f1PthWritten.id]);
+
+    // v6 cached configs automatically upgrade untouched built-in Dec 2026 venues to v7
+    // while preserving any teacher's custom manual venue override
+    const f5M1 = STARTER_EXAMS.find((e) => e.id === 'wyhk-2627-f5-22')!;
+    const f5M2 = STARTER_EXAMS.find((e) => e.id === 'wyhk-2627-f5-23')!;
+    const legacyV6Venues = {
+      ...JSON.parse(json),
+      version: 6,
+      exams: [
+        { ...f5M1, venue: 'Hall' },
+        { ...f5M2, venue: 'Rm 5W (Custom Override)' },
+      ],
+    };
+    const migratedV7 = validateAndNormalizeBackup(legacyV6Venues);
+    expect(migratedV7.version).toBe(7);
+    expect(migratedV7.exams.find((e) => e.id === 'wyhk-2627-f5-22')?.venue).toBe('IHC');
+    expect(migratedV7.exams.find((e) => e.id === 'wyhk-2627-f5-23')?.venue).toBe(
+      'Rm 5W (Custom Override)',
+    );
   });
 
   it('embeds escaped JSON config into standalone offline HTML and strips extension DOM nodes', () => {
@@ -1148,15 +1170,21 @@ describe('P0 & P1 Audit Regression Suite', () => {
     expect(pairOf('F1 NCS Chin. 2 (Writing)')).toBe('F2 NCS Chin. 2 (Writing)');
     expect(pairOf('F2 NCS Chin. 2 (Writing)')).toBe('F1 NCS Chin. 2 (Writing)');
 
-    // Other shared F1/F2 rooms & Hall pairs
+    // Other shared F1/F2 rooms, F3/F4 NCS overlapping classrooms, and IHC M1/M2 pairs
     expect(pairOf('F1 Geography')).toBe('F2 Ignatian Values Education');
     expect(pairOf('F1 Maths. 1 (Conventional)')).toBe('F2 Maths. 1 (Conventional)');
+    expect(pairOf('F3 Chin. 1 (Reading)')).toBe('F3 NCS Chin. 1 (Reading)');
+    expect(pairOf('F3 Chin. 2 (Writing)')).toBe('F3 NCS Chin. 2 (Writing)');
     expect(pairOf('F4 Chin. 1 (Reading)')).toBe('F4 NCS Chin. 1 (Reading)');
-    expect(pairOf('F5 Chin. 1 (Reading)')).toBe('F5 NCS Chin. 1 (Reading)');
-    expect(pairOf('F5 Chin. 2 (Writing)')).toBe('F5 NCS Chin. 2 (Writing)');
+    expect(pairOf('F4 Chin. 2 (Writing)')).toBe('F4 NCS Chin. 2 (Writing)');
     expect(pairOf('F5 Mathematics (M1)')).toBe('F5 Mathematics (M2)');
 
-    // Solo-venue exam does NOT falsely suggest an exam from another floor/day
+    // Separate venues do NOT falsely cross-pair: F5 Chin (Hall) vs F5 NCS Chin (Rm 5H-5K),
+    // F1 Putonghua (Rm 2W-1Y) vs F2 Putonghua (Rm 3W-3K), and solo-venue exams
+    expect(pairOf('F5 Chin. 1 (Reading)')).toBeNull();
+    expect(pairOf('F5 Chin. 2 (Writing)')).toBeNull();
+    expect(pairOf('F1 Putonghua (Written)')).toBeNull();
+    expect(pairOf('F2 Putonghua (Written)')).toBeNull();
     expect(pairOf('F3 History')).toBeNull();
     expect(pairOf('F4 Information & Communication Technology')).toBeNull();
   });
@@ -1520,45 +1548,71 @@ describe('Venue & Date-First Room Schedule', () => {
       }
     }
 
-    // 2026-12-04 08:15 in F1/F2 rooms has F1/F2 Chin. 1 (Regular) and F1/F2 NCS Chin. 1 (NCS) -> 2 Dual cards
-    const dec04Morning = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-04').filter(
+    // 2026-12-04 08:15: Rm 3W has F1/F2 Chin. 1 (Dual Regular) + F1 NCS Chin. 1 (Solo NCS),
+    // while Rm 3K hosts BOTH Dual Regular and Dual NCS (since F2 NCS Chin. is in Rm 3K only)
+    const rm3wDec04Morning = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-04').filter(
       (s) => s.scheduledStart === '08:15',
     );
-    expect(dec04Morning).toHaveLength(2);
-    const regularCard = dec04Morning.find((s) => s.streamLabel === 'Regular');
-    const ncsCard = dec04Morning.find((s) => s.streamLabel === 'NCS');
-    expect(regularCard?.isDual).toBe(true);
-    expect(regularCard?.primaryExam.subject).toBe('F1 Chin. 1 (Reading)');
-    expect(regularCard?.secondaryExam?.subject).toBe('F2 Chin. 1 (Reading)');
-    expect(ncsCard?.isDual).toBe(true);
-    expect(ncsCard?.primaryExam.subject).toBe('F1 NCS Chin. 1 (Reading)');
-    expect(ncsCard?.secondaryExam?.subject).toBe('F2 NCS Chin. 1 (Reading)');
+    expect(rm3wDec04Morning).toHaveLength(2);
+    const regularCard3W = rm3wDec04Morning.find((s) => s.streamLabel === 'Regular');
+    const ncsCard3W = rm3wDec04Morning.find((s) => s.streamLabel === 'NCS');
+    expect(regularCard3W?.isDual).toBe(true);
+    expect(regularCard3W?.primaryExam.subject).toBe('F1 Chin. 1 (Reading)');
+    expect(regularCard3W?.secondaryExam?.subject).toBe('F2 Chin. 1 (Reading)');
+    expect(ncsCard3W?.isDual).toBe(false);
+    expect(ncsCard3W?.primaryExam.subject).toBe('F1 NCS Chin. 1 (Reading)');
+
+    const rm3kDec04Morning = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3K', '2026-12-04').filter(
+      (s) => s.scheduledStart === '08:15',
+    );
+    expect(rm3kDec04Morning).toHaveLength(2);
+    const ncsCard3K = rm3kDec04Morning.find((s) => s.streamLabel === 'NCS');
+    expect(ncsCard3K?.isDual).toBe(true);
+    expect(ncsCard3K?.primaryExam.subject).toBe('F1 NCS Chin. 1 (Reading)');
+    expect(ncsCard3K?.secondaryExam?.subject).toBe('F2 NCS Chin. 1 (Reading)');
   });
 
-  it('handles multi-paper Hall schedules (2026-12-09 & 2026-12-12) cleanly', () => {
-    // Hall on 2026-12-09 at 10:30 has F4 Chin. 2 (Writing), F4 NCS Chin. 2 (Writing), and F5 Chemistry
-    const dec09_1030 = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-09').filter(
+  it('handles multi-paper Hall, IHC, and F4 classroom schedules (2026-12-09, 12-12, 12-16) cleanly', () => {
+    // 2026-12-09 at 10:30: F5 Chemistry is solo in Hall; F4 Chin. 2 + F4 NCS Chin. 2 pair in Rm 4Y & Rm 4K
+    const hallDec09_1030 = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-09').filter(
       (s) => s.scheduledStart === '10:30',
     );
-    expect(dec09_1030).toHaveLength(2);
-    const dualChin = dec09_1030.find((s) => s.isDual);
-    const soloChem = dec09_1030.find((s) => !s.isDual);
-    expect(dualChin?.primaryExam.subject).toBe('F4 Chin. 2 (Writing)');
-    expect(dualChin?.secondaryExam?.subject).toBe('F4 NCS Chin. 2 (Writing)');
-    expect(soloChem?.primaryExam.subject).toBe('F5 Chemistry');
+    expect(hallDec09_1030).toHaveLength(1);
+    expect(hallDec09_1030[0].isDual).toBe(false);
+    expect(hallDec09_1030[0].primaryExam.subject).toBe('F5 Chemistry');
 
-    // Saturday Hall exams on 2026-12-12
+    for (const room of ['Rm 4Y', 'Rm 4K']) {
+      const f4Chin2Slot = buildVenueSessionsForDay(STARTER_EXAMS, room, '2026-12-09').filter(
+        (s) => s.scheduledStart === '10:30',
+      );
+      expect(f4Chin2Slot).toHaveLength(1);
+      expect(f4Chin2Slot[0].isDual).toBe(true);
+      expect(f4Chin2Slot[0].primaryExam.subject).toBe('F4 Chin. 2 (Writing)');
+      expect(f4Chin2Slot[0].secondaryExam?.subject).toBe('F4 NCS Chin. 2 (Writing)');
+    }
+
+    // Saturday Hall exams on 2026-12-12 (08:15 has F4 History, F5 Geography, F5 BAFS)
     const dec12Hall = buildVenueSessionsForDay(STARTER_EXAMS, 'Hall', '2026-12-12');
     expect(dec12Hall.length).toBeGreaterThan(0);
     for (const s of dec12Hall) {
       expect(examMatchesVenue(s.primaryExam, 'Hall')).toBe(true);
     }
+
+    // 2026-12-16 at 10:00: F5 M1 & M2 share IHC (moved from Hall)
+    const ihcDec16_1000 = buildVenueSessionsForDay(STARTER_EXAMS, 'IHC', '2026-12-16').filter(
+      (s) => s.scheduledStart === '10:00',
+    );
+    expect(ihcDec16_1000).toHaveLength(1);
+    expect(ihcDec16_1000[0].isDual).toBe(true);
+    expect(ihcDec16_1000[0].primaryExam.subject).toBe('F5 Mathematics (M1)');
+    expect(ihcDec16_1000[0].secondaryExam?.subject).toBe('F5 Mathematics (M2)');
   });
 
-  it('isolates room-specific exceptions: Rm 5W excludes Putonghua Oral (2026-12-08), Rm 3W keeps Putonghua Written (2026-12-14), and Rm 4K vs Rm 4W (2026-12-09)', () => {
+  it('isolates room-specific exceptions: Rm 5W excludes Putonghua Oral (2026-12-08), F1/F2 Putonghua split (2026-12-14), and Rm 4Y/4K vs Rm 4W (2026-12-09)', () => {
     const rm5wDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5W', '2026-12-08');
     const rm5yDec08 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5Y', '2026-12-08');
     const rm3wDec14 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 3W', '2026-12-14');
+    const rm2wDec14 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 2W', '2026-12-14');
     const hasPutonghua = (sessions: ReturnType<typeof buildVenueSessionsForDay>) =>
       sessions.some(
         (s) =>
@@ -1567,14 +1621,39 @@ describe('Venue & Date-First Room Schedule', () => {
       );
     expect(hasPutonghua(rm5wDec08)).toBe(false);
     expect(hasPutonghua(rm5yDec08)).toBe(false);
-    expect(hasPutonghua(rm3wDec14)).toBe(true);
+    // 2026-12-14 08:15: F2 Putonghua is in Rm 3W-3K; F1 Putonghua is in Rm 2W-2K, 1W-1Y
+    expect(rm3wDec14.find((s) => s.scheduledStart === '08:15')?.primaryExam.subject).toBe(
+      'F2 Putonghua (Written)',
+    );
+    expect(rm3wDec14.find((s) => s.scheduledStart === '08:15')?.isDual).toBe(false);
+    expect(rm2wDec14.find((s) => s.scheduledStart === '08:15')?.primaryExam.subject).toBe(
+      'F1 Putonghua (Written)',
+    );
+    expect(rm2wDec14.find((s) => s.scheduledStart === '08:15')?.isDual).toBe(false);
 
+    // 2026-12-03 08:15: F5 NCS Chin. 1 is in Rm 5H-5K (not Hall or Rm 5W)
+    const rm5hDec03 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5H', '2026-12-03').find(
+      (s) => s.scheduledStart === '08:15',
+    );
+    const rm5wDec03 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 5W', '2026-12-03').find(
+      (s) => s.scheduledStart === '08:15',
+    );
+    expect(rm5hDec03?.isDual).toBe(true);
+    expect(rm5hDec03?.secondaryExam?.subject).toBe('F5 NCS Chin. 1 (Reading)');
+    expect(rm5wDec03?.isDual).toBe(false);
+    expect(rm5wDec03?.primaryExam.subject).toBe('F3 Eng. 1 (Comprehension and Usage)');
+
+    const rm4y0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4Y', '2026-12-09').find(
+      (s) => s.scheduledStart === '08:15',
+    );
     const rm4k0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4K', '2026-12-09').find(
       (s) => s.scheduledStart === '08:15',
     );
     const rm4w0815 = buildVenueSessionsForDay(STARTER_EXAMS, 'Rm 4W', '2026-12-09').find(
       (s) => s.scheduledStart === '08:15',
     );
+    expect(rm4y0815?.isDual).toBe(true);
+    expect(rm4y0815?.secondaryExam?.subject).toBe('F4 NCS Chin. 1 (Reading)');
     expect(rm4k0815?.isDual).toBe(true);
     expect(rm4k0815?.primaryExam.subject).toBe('F4 Chin. 1 (Reading)');
     expect(rm4k0815?.secondaryExam?.subject).toBe('F4 NCS Chin. 1 (Reading)');

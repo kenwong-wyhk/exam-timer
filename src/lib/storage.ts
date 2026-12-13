@@ -5,6 +5,7 @@ import {
   DEFAULT_PREFERENCES,
   DEFAULT_VOICE_SETTINGS,
 } from '../data/starterData';
+import { V7_TIMETABLE_VENUE_MIGRATIONS } from '../data/wyhk2627Timetable';
 import type {
   ConfigMetadata,
   ExamItem,
@@ -302,10 +303,23 @@ export function validateAndNormalizeBackup(raw: unknown): PersistedAppData {
     : starter.exams;
 
   // Migrate v1-v5 saved configs to v6: exclude Speaking & Oral exams (not timed by the Exam Timer)
-  const migratedExams =
+  const v6Exams =
     rawVersion < 6
       ? normalizedExams.filter((e) => !isSpeakingExam(e))
       : normalizedExams;
+
+  // Migrate v1-v6 saved configs to v7: apply updated official Dec 2026 venue assignments
+  // for built-in WYHK papers whose venues were not manually customized
+  const migratedExams =
+    rawVersion < 7
+      ? v6Exams.map((exam) => {
+          const patch = V7_TIMETABLE_VENUE_MIGRATIONS[exam.id];
+          if (patch && exam.venue.trim().toLowerCase() === patch.oldVenue.toLowerCase()) {
+            return { ...exam, venue: patch.newVenue };
+          }
+          return exam;
+        })
+      : v6Exams;
   const exams = migratedExams.length > 0 ? migratedExams : starter.exams;
 
   const scripts: ScriptConfig[] = Array.isArray(obj.scripts)

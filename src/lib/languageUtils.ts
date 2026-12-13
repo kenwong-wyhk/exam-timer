@@ -380,10 +380,54 @@ export function isCalculatorMismatch(
   return (p1 === 'allowed' && p2 === 'forbidden') || (p1 === 'forbidden' && p2 === 'allowed');
 }
 
+const STD_CLASS_LETTERS = ['W', 'Y', 'H', 'K'] as const;
+const F1_CLASS_LETTERS = ['W', 'Y', 'C', 'H', 'K'] as const;
+
+function expandVenueTokensLower(venueStr: string): Set<string> {
+  const tokens = new Set<string>();
+  const parts = venueStr
+    .split(/[,;]|\s+\/\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  for (const part of parts) {
+    const rangeMatch = part.match(
+      /^Rm\.?\s*(\d+)([WYCHK])\s*(?:-|–|—|\bto\b)\s*(?:Rm\.?\s*)?(\d+)([WYCHK])$/i,
+    );
+    if (rangeMatch && rangeMatch[1] === rangeMatch[3]) {
+      const form = rangeMatch[1];
+      const order: readonly string[] = form === '1' ? F1_CLASS_LETTERS : STD_CLASS_LETTERS;
+      const i1 = order.indexOf(rangeMatch[2].toUpperCase());
+      const i2 = order.indexOf(rangeMatch[4].toUpperCase());
+      if (i1 !== -1 && i2 !== -1 && i1 <= i2) {
+        for (let i = i1; i <= i2; i++) {
+          tokens.add(`rm ${form}${order[i].toLowerCase()}`);
+        }
+        continue;
+      }
+    }
+    tokens.add(part.replace(/^Rm\.?\s+/i, 'Rm ').toLowerCase());
+  }
+  return tokens;
+}
+
+function venuesShareAnyRoom(venueA: string, venueB: string): boolean {
+  const a = venueA.trim().toLowerCase();
+  const b = venueB.trim().toLowerCase();
+  if (!a || !b) return true;
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+  const setA = expandVenueTokensLower(venueA);
+  const setB = expandVenueTokensLower(venueB);
+  for (const room of setA) {
+    if (setB.has(room)) return true;
+  }
+  return false;
+}
+
 /**
  * Finds the best concurrent exam sharing the same date, start time, and venue
  * (e.g., F1 Chin. 1 <-> F2 Chin. 1, F1 NCS Chin. 1 <-> F2 NCS Chin. 1,
- * F1 Geography <-> F2 IVE in Rm 3W-1Y, or F5 Chin. 1 <-> F5 NCS Chin. 1 in Hall).
+ * F1 Geography <-> F2 IVE in Rm 3W-1Y, or F4 Chin. 1 <-> F4 NCS Chin. 1 in Rm 4Y/4K).
  *
  * Returns null if no concurrent exam shares the venue (or time slot when venues are omitted).
  */
@@ -414,7 +458,7 @@ export function findConcurrentExam(
     const cVenue = normVenue(e.venue);
     // If both exams specify venues, require exact or overlapping venue (don't pair different buildings/floors)
     if (pVenue && cVenue) {
-      return pVenue === cVenue || pVenue.includes(cVenue) || cVenue.includes(pVenue);
+      return venuesShareAnyRoom(primary.venue, e.venue);
     }
     return true;
   });
@@ -428,18 +472,18 @@ export function findConcurrentExam(
     let score = 0;
     const cVenue = normVenue(cand.venue);
 
-    // 1. Venue alignment (exact same venue > overlapping room range)
+    // 1. Venue alignment (exact same venue slightly ahead of overlapping room subset)
     if (pVenue && cVenue) {
       if (pVenue === cVenue) {
-        score += 1000;
-      } else if (pVenue.includes(cVenue) || cVenue.includes(pVenue)) {
+        score += 600;
+      } else if (venuesShareAnyRoom(primary.venue, cand.venue)) {
         score += 500;
       }
     }
 
-    // 2. Match stream: Regular Chin <-> Regular Chin; NCS Chin <-> NCS Chin
+    // 2. Match stream strongly: Regular Chin <-> Regular Chin; NCS Chin <-> NCS Chin
     if (pNcs === isNcs(cand)) {
-      score += 100;
+      score += 200;
     }
 
     // 3. Pair across Forms in shared multi-form rooms (e.g., F1 <-> F2 in Rm 3W-1Y)

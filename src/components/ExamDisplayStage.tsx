@@ -447,7 +447,7 @@ function ExamBoardCard({
             : 'border-board2-border bg-board2-tint px-[2vw] py-[1.8vh]'
           : 'border-edge bg-surface-muted px-[3vw] py-[2vh]'
       }`
-    : 'px-4 py-4 sm:px-6 sm:py-5';
+    : 'px-4 py-5 sm:px-6 sm:py-6';
 
   return (
     <div
@@ -588,50 +588,51 @@ function ExamBoardCard({
           </div>
         </form>
       ) : (
-        /* Clean Centered Exam Details: Form, Subject, Start – End Time */
-        <div
-          className={`w-full flex flex-col items-center justify-center ${
-            projectorMode ? 'gap-[1.3vh] min-h-0' : 'space-y-1.5 sm:space-y-2'
-          }`}
-        >
-          <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1">
-            <div
-              className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
-                isDual
-                  ? boardIndex === 1
-                    ? 'text-board1-accent'
-                    : 'text-board2-accent'
-                  : 'text-gold-text'
-              }`}
+        /* Clean Optically Centered Exam Details: Form, Subject, Start – End Time */
+        <>
+          {allowInlineEdit && (
+            <button
+              type="button"
+              onClick={openEditor}
+              data-testid={`quick-edit-board-${boardIndex}`}
+              aria-label={`Edit Board ${boardIndex} exam info`}
+              title="Edit exam info"
+              className="btn-instrument absolute top-2.5 right-2.5 inline-flex min-h-7 items-center gap-1 border border-transparent px-2 py-0.5 text-xs font-semibold text-ink-muted hover:border-edge-strong hover:bg-surface hover:text-ink cursor-pointer"
             >
-              {formLabel || exam.examType}
-            </div>
-            <span
-              className={`font-semibold tabular-nums text-ink-muted ${
-                projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
-              }`}
-            >
-              · {exam.duration} min
-              {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
-              {adjustmentMins !== 0 && session.phase !== 'IDLE'
-                ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
-                : ''}
-              {pausedMins > 0 && session.phase !== 'IDLE' ? ` · +${pausedMins}m paused` : ''}
-            </span>
-            {allowInlineEdit && !isEditing && (
-              <button
-                type="button"
-                onClick={openEditor}
-                data-testid={`quick-edit-board-${boardIndex}`}
-                aria-label={`Edit Board ${boardIndex} exam info`}
-                title="Edit exam info"
-                className="btn-instrument inline-flex min-h-7 items-center gap-1 border border-transparent px-2 py-0.5 text-xs font-semibold text-ink-muted hover:border-edge hover:bg-surface-hover hover:text-ink cursor-pointer self-center"
+              <Pencil className="h-3 w-3" aria-hidden="true" />
+              <span>Edit</span>
+            </button>
+          )}
+          <div
+            className={`w-full flex flex-col items-center justify-center ${
+              projectorMode ? 'gap-[1.3vh] min-h-0' : 'space-y-1.5 sm:space-y-2'
+            }`}
+          >
+            <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-1">
+              <div
+                className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
+                  isDual
+                    ? boardIndex === 1
+                      ? 'text-board1-accent'
+                      : 'text-board2-accent'
+                    : 'text-gold-text'
+                }`}
               >
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Edit</span>
-              </button>
-            )}
-          </div>
+                {formLabel || exam.examType}
+              </div>
+              <span
+                className={`font-semibold tabular-nums text-ink-muted ${
+                  projectorMode ? 'projector-duration' : 'text-sm sm:text-base xl:text-lg'
+                }`}
+              >
+                · {exam.duration} min
+                {exam.readingTime > 0 ? ` + ${exam.readingTime}m reading` : ''}
+                {adjustmentMins !== 0 && session.phase !== 'IDLE'
+                  ? ` (${adjustmentMins > 0 ? `+${adjustmentMins}` : adjustmentMins}m)`
+                  : ''}
+                {pausedMins > 0 && session.phase !== 'IDLE' ? ` · +${pausedMins}m paused` : ''}
+              </span>
+            </div>
 
           <div
             className={`font-bold break-words text-ink ${
@@ -666,6 +667,7 @@ function ExamBoardCard({
             <span className={endTimeColorClass}>{endText}</span>
           </div>
         </div>
+        </>
       )}
     </div>
   );
@@ -765,7 +767,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
       className={`stage-surface relative overflow-hidden flex flex-col text-ink ${
         projectorMode
           ? 'h-screen h-dvh w-full px-[3vw] py-[2vh] gap-[2vh]'
-          : `instrument-frame flex-1 justify-between gap-4 px-5 py-4 sm:px-8 sm:py-6 ${
+          : `instrument-frame flex-1 justify-between ${
               anyFinished ? 'border-wyhk-red!' : ''
             }`
       }`}
@@ -794,7 +796,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
         className={
           projectorMode
             ? 'flex-1 basis-1/2 min-h-0 flex flex-col items-center justify-center w-full'
-            : 'flex-1 flex flex-col items-center justify-center w-full'
+            : 'flex-1 flex flex-col items-center justify-center w-full px-5 py-5 sm:px-8 sm:py-6'
         }
       >
         {projectorMode ? (
@@ -879,13 +881,13 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
             {!hasIndependentCountdowns ? (
               <div className="w-full">
                 <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 sm:gap-8 w-full">
-                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge-subtle sm:pr-8">
+                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge sm:pr-8">
                     <div className="text-xs font-semibold uppercase tracking-[0.18em] mb-1.5 text-ink-muted">
                       {isChinese ? '現時時間' : 'Current Time'}
                     </div>
                     <div
                       data-testid="wall-clock"
-                      className={`tabular-nums font-wyhk-display font-extrabold select-none text-clock-text ${wallClockClass}`}
+                      className={`tabular-nums font-wyhk-display font-bold select-none text-clock-text ${wallClockClass}`}
                     >
                       {wallClockText}
                     </div>
@@ -917,13 +919,13 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                   </div>
                 </div>
 
-                <div className="mt-5 w-full">
+                <div className="mt-6 w-full">
                   <ExamProgressBar
                     percent={metrics.progressPercent}
                     fillClass={progressFillClass}
                     marker15Pct={marker15Pct}
                     marker5Pct={marker5Pct}
-                    heightClass="h-1.5 sm:h-2"
+                    heightClass="h-2"
                     label="Examination time progress"
                   />
                 </div>
@@ -976,9 +978,9 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
             ? `flex-1 basis-1/2 min-h-0 grid w-full ${
                 dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
               }`
-            : `flex-1 grid border-t border-edge-subtle pt-3 ${
+            : `flex-1 grid border-t border-edge bg-surface-muted/55 ${
                 dualMode
-                  ? 'grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge-subtle'
+                  ? 'grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge'
                   : 'grid-cols-1 w-full'
               }`
         }
@@ -1021,7 +1023,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           className={`pointer-events-none mx-auto max-w-4xl rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-2 text-center font-bold text-status-success-text ${
             projectorMode
               ? `absolute inset-x-[3vw] ${isAnnouncing ? 'bottom-[15vh]' : 'bottom-[2.5vh]'} z-20 text-base sm:text-xl lg:text-2xl`
-              : 'w-full text-xs sm:text-sm'
+              : 'mx-4 mb-3 text-xs sm:text-sm'
           }`}
         >
           {extensionNotice.message}
@@ -1037,7 +1039,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
           className={`${
             projectorMode
               ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-[10px] border-2 px-6 py-4 sm:px-8 sm:py-5'
-              : 'rounded-[6px] border px-5 py-3.5 sm:px-6 sm:py-4'
+              : 'mx-4 mb-4 rounded-control border px-5 py-3.5 sm:mx-6 sm:px-6 sm:py-4'
           } border-status-info-border bg-status-info-bg text-ink`}
         >
           <div className="flex flex-col gap-1.5">

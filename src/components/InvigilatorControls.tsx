@@ -228,213 +228,233 @@ export const InvigilatorControls = memo(function InvigilatorControls({
     'border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover text-secondary-btn-text';
 
   return (
-    <div className="instrument-frame p-3 sm:p-3.5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Primary Timer Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          {isIdle ? (
-            <>
-              <button
-                type="button"
-                disabled={!exam}
-                onClick={onStartNow}
-                data-testid="start-now-btn"
-                className="btn-instrument inline-flex min-h-11 items-center gap-2 bg-success hover:bg-success-hover px-5 py-2.5 text-sm font-bold text-success-on disabled:opacity-40 cursor-pointer"
-              >
-                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                {exam && exam.readingTime > 0 ? 'Start Reading Now' : 'Start Exam Now'}
-              </button>
+    <div className="instrument-frame overflow-hidden">
+      {/* Dedicated Paused Telemetry Strip — never pushes Reset or Projector actions onto an orphan row */}
+      {pausedBadgeText && (
+        <div
+          data-testid="paused-duration-badge"
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 border-b border-status-warn-border bg-status-warn-bg px-3.5 py-1.5 text-xs font-bold tabular-nums text-status-warn-text"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {pausedBadgeText}
+          </span>
+          <span className="hidden sm:inline text-[11px] font-semibold opacity-90">
+            End time extends automatically while paused
+          </span>
+        </div>
+      )}
 
-              <button
-                type="button"
-                disabled={!exam}
-                aria-expanded={showPreExamPanel}
-                onClick={() => {
-                  setScheduledTime(
-                    getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
-                  );
-                  setScheduleError('');
-                  setShowPreExamPanel((v) => !v);
-                }}
-                data-testid="arm-pre-exam-toggle"
-                title="Schedule an automatic start time (announces Check Pages 1 min before start)"
-                className={`btn-instrument inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm font-bold cursor-pointer disabled:opacity-40 ${
-                  showPreExamPanel ? 'bg-brand text-brand-on' : secondaryBtn
-                }`}
-              >
-                <Timer className="h-4 w-4" aria-hidden="true" />
-                Schedule Start
-              </button>
-            </>
-          ) : (
-            <>
-              {isAnyActive && (
+      <div className="p-3 sm:px-3.5 sm:py-3 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Primary Timer Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            {isIdle ? (
+              <>
                 <button
                   type="button"
-                  onClick={onPauseResume}
-                  data-testid="pause-resume-btn"
-                  className={`btn-instrument inline-flex min-h-11 items-center gap-2 px-5 py-2.5 text-sm font-bold cursor-pointer ${
-                    isAnyPaused
-                      ? 'bg-success hover:bg-success-hover text-success-on'
-                      : 'bg-pause-btn hover:bg-pause-btn-hover text-pause-btn-text'
+                  disabled={!exam}
+                  onClick={onStartNow}
+                  data-testid="start-now-btn"
+                  className="btn-instrument inline-flex min-h-11 items-center gap-2 bg-success hover:bg-success-hover px-5 py-2.5 text-sm font-bold text-success-on disabled:opacity-40 cursor-pointer"
+                >
+                  <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                  {exam && exam.readingTime > 0 ? 'Start Reading Now' : 'Start Exam Now'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!exam}
+                  aria-expanded={showPreExamPanel}
+                  onClick={() => {
+                    setScheduledTime(
+                      getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
+                    );
+                    setScheduleError('');
+                    setShowPreExamPanel((v) => !v);
+                  }}
+                  data-testid="arm-pre-exam-toggle"
+                  title="Schedule an automatic start time (announces Check Pages 1 min before start)"
+                  className={`btn-instrument inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm font-bold cursor-pointer disabled:opacity-40 ${
+                    showPreExamPanel ? 'bg-brand text-brand-on' : secondaryBtn
                   }`}
                 >
-                  {isAnyPaused ? (
-                    <>
-                      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                      Resume
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-4 w-4" aria-hidden="true" />
-                      Pause
-                    </>
-                  )}
+                  <Timer className="h-4 w-4" aria-hidden="true" />
+                  Schedule Start
                 </button>
-              )}
+              </>
+            ) : (
+              <>
+                {isAnyActive && (
+                  <button
+                    type="button"
+                    onClick={onPauseResume}
+                    data-testid="pause-resume-btn"
+                    className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 px-4 py-2 text-sm font-bold cursor-pointer ${
+                      isAnyPaused
+                        ? 'bg-success hover:bg-success-hover text-success-on'
+                        : 'bg-pause-btn hover:bg-pause-btn-hover text-pause-btn-text'
+                    }`}
+                  >
+                    {isAnyPaused ? (
+                      <>
+                        <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                        Resume
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-4 w-4" aria-hidden="true" />
+                        Pause
+                      </>
+                    )}
+                  </button>
+                )}
 
-              {pausedBadgeText && (
-                <span
-                  data-testid="paused-duration-badge"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-3 py-2 text-xs font-bold tabular-nums text-status-warn-text"
-                >
-                  <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {pausedBadgeText}
-                </span>
-              )}
+                {session.phase === 'PRE_EXAM' && onStartFromPreExam && (
+                  <button
+                    type="button"
+                    onClick={onStartFromPreExam}
+                    data-testid="start-from-pre-exam-btn"
+                    title="Skip remaining pre-exam wait and start the examination immediately"
+                    className="btn-instrument inline-flex min-h-10 items-center gap-1.5 border border-status-success-border bg-status-success-bg px-3 py-2 text-xs sm:text-sm font-bold text-status-success-text hover:opacity-90 cursor-pointer"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    Start Now
+                  </button>
+                )}
 
-              {session.phase === 'PRE_EXAM' && onStartFromPreExam && (
-                <button
-                  type="button"
-                  onClick={onStartFromPreExam}
-                  data-testid="start-from-pre-exam-btn"
-                  title="Skip remaining pre-exam wait and start the examination immediately"
-                  className="btn-instrument inline-flex min-h-11 items-center gap-1.5 border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs sm:text-sm font-bold text-status-success-text hover:opacity-90 cursor-pointer"
-                >
-                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  Start Now
-                </button>
-              )}
+                {/* Live Time Adjustments (+ Compact Dual Target Switcher when Dual Mode active) */}
+                {isAnyActive && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {dualMode && (
+                      <div
+                        role="group"
+                        aria-label="Time adjustment target board"
+                        className="inline-flex items-center overflow-hidden rounded-control border border-edge-strong bg-surface-muted divide-x divide-edge-subtle text-xs font-bold"
+                      >
+                        {(
+                          [
+                            ['both', 'Both', 'Both', 'Adjust both boards'],
+                            ['board1', 'Board 1', 'B1', 'Adjust Board 1 only'],
+                            ['board2', 'Board 2', 'B2', 'Adjust Board 2 only'],
+                          ] as const
+                        ).map(([val, fullLabel, shortLabel, titleText]) => {
+                          const activeCls =
+                            val === 'board2'
+                              ? 'bg-gold-btn text-gold-btn-text'
+                              : 'bg-brand text-brand-on';
+                          return (
+                            <button
+                              key={val}
+                              type="button"
+                              aria-pressed={adjustTarget === val}
+                              aria-label={titleText}
+                              title={titleText}
+                              onClick={() => onSetAdjustTarget(val)}
+                              className={`inline-flex min-h-10 items-center px-2.5 py-1.5 transition-colors cursor-pointer ${
+                                adjustTarget === val
+                                  ? activeCls
+                                  : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
+                              }`}
+                            >
+                              <span className="hidden 2xl:inline">{fullLabel}</span>
+                              <span className="2xl:hidden">{shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
-              {/* Live Time Adjustments (+ Dual Target Switcher when Dual Mode active) */}
-              {isAnyActive && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {dualMode && (
                     <div
                       role="group"
-                      aria-label="Time adjustment target board"
-                      className="inline-flex items-center overflow-hidden rounded-[6px] border border-edge bg-surface-muted divide-x divide-edge-subtle text-xs font-bold"
+                      aria-label="Live time adjustment"
+                      className="inline-flex items-center overflow-hidden rounded-control border border-edge-strong bg-surface-muted divide-x divide-edge-subtle"
                     >
-                      {(
-                        [
-                          ['both', 'Both'],
-                          ['board1', 'Board 1'],
-                          ['board2', 'Board 2'],
-                        ] as const
-                      ).map(([val, label]) => {
-                        const activeCls =
-                          val === 'board2'
-                            ? 'bg-gold-btn text-gold-btn-text'
-                            : 'bg-brand text-brand-on';
-                        return (
-                          <button
-                            key={val}
-                            type="button"
-                            aria-pressed={adjustTarget === val}
-                            onClick={() => onSetAdjustTarget(val)}
-                            className={`inline-flex min-h-10 items-center px-3 py-1.5 transition-colors cursor-pointer ${
-                              adjustTarget === val
-                                ? activeCls
-                                : 'text-ink-secondary hover:bg-surface-hover hover:text-ink'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
+                      {[-5, -1, 1, 5].map((delta) => (
+                        <button
+                          key={delta}
+                          type="button"
+                          onClick={() => onAdjustMinutes(delta)}
+                          data-testid={`adjust-${delta > 0 ? `plus-${delta}` : `minus-${Math.abs(delta)}`}`}
+                          aria-label={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
+                          title={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
+                          className={`inline-flex min-h-10 items-center gap-0.5 px-2 xl:px-2.5 py-1.5 text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+                            delta < 0
+                              ? 'text-danger-text hover:bg-status-crit-bg'
+                              : 'text-success-text hover:bg-status-success-bg'
+                          }`}
+                        >
+                          {delta < 0 ? (
+                            <Minus className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Plus className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {Math.abs(delta)}m
+                        </button>
+                      ))}
                     </div>
-                  )}
-
-                  <div
-                    role="group"
-                    aria-label="Live time adjustment"
-                    className="inline-flex items-center overflow-hidden rounded-[6px] border border-edge bg-surface-muted divide-x divide-edge-subtle"
-                  >
-                    {[-5, -1, 1, 5].map((delta) => (
-                      <button
-                        key={delta}
-                        type="button"
-                        onClick={() => onAdjustMinutes(delta)}
-                        data-testid={`adjust-${delta > 0 ? `plus-${delta}` : `minus-${Math.abs(delta)}`}`}
-                        aria-label={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
-                        title={`${delta > 0 ? 'Add' : 'Deduct'} ${Math.abs(delta)} minute${Math.abs(delta) === 1 ? '' : 's'} on ${adjustTargetDesc}`}
-                        className={`inline-flex min-h-10 items-center gap-0.5 px-2.5 py-1.5 text-xs font-bold tabular-nums transition-colors cursor-pointer ${
-                          delta < 0
-                            ? 'text-danger-text hover:bg-status-crit-bg'
-                            : 'text-success-text hover:bg-status-success-bg'
-                        }`}
-                      >
-                        {delta < 0 ? (
-                          <Minus className="h-3 w-3" aria-hidden="true" />
-                        ) : (
-                          <Plus className="h-3 w-3" aria-hidden="true" />
-                        )}
-                        {Math.abs(delta)}m
-                      </button>
-                    ))}
                   </div>
-                </div>
-              )}
+                )}
 
-              <button
-                type="button"
-                onClick={onRequestReset}
-                data-testid="reset-btn"
-                className="btn-instrument inline-flex min-h-11 items-center gap-1.5 border border-status-crit-border bg-status-crit-bg px-3.5 py-2.5 text-sm font-bold text-status-crit-text hover:opacity-90 cursor-pointer"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Reset
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Right: Projector Display Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenProjectorWindow}
-            data-testid="popout-projector-btn"
-            title={
-              isPopupOpen
-                ? 'Student Display window is open — click to bring it to the front'
-                : 'Opens a student-only display window you can drag onto an extended projector screen'
-            }
-            className={`btn-instrument inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${secondaryBtn}`}
-          >
-            {isPopupOpen ? (
-              <span
-                className="h-2 w-2 rounded-[2px] bg-success shrink-0"
-                aria-hidden="true"
-              />
-            ) : (
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={onRequestReset}
+                  data-testid="reset-btn"
+                  className="btn-instrument inline-flex min-h-10 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs sm:text-sm font-bold text-danger-text hover:border-status-crit-border hover:bg-status-crit-bg cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset
+                </button>
+              </>
             )}
-            {isPopupOpen ? 'Pop-Out Live' : 'Pop-Out Display'}
-          </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={onEnterFullscreen}
-            data-testid="fullscreen-btn"
-            title="Full-Screen Projector Mode hides all invigilator controls and reminders"
-            className="btn-instrument inline-flex min-h-11 items-center gap-1.5 bg-brand hover:bg-brand-hover px-4 py-2 text-xs sm:text-sm font-bold text-brand-on cursor-pointer"
-          >
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
-            Full-Screen Projector
-          </button>
+          {/* Right: Projector Display Controls (compact labels on 1280px laptops so the entire deck stays 1 row!) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenProjectorWindow}
+              data-testid="popout-projector-btn"
+              title={
+                isPopupOpen
+                  ? 'Student Display window is open — click to bring it to the front'
+                  : 'Opens a student-only display window you can drag onto an extended projector screen'
+              }
+              className={`btn-instrument inline-flex min-h-10 items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold cursor-pointer ${secondaryBtn}`}
+            >
+              {isPopupOpen ? (
+                <span
+                  className="h-2 w-2 rounded-[2px] bg-success shrink-0"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              {isPopupOpen ? (
+                <span>Pop-Out Live</span>
+              ) : (
+                <>
+                  <span className="hidden min-[1360px]:inline">Pop-Out Display</span>
+                  <span className="min-[1360px]:hidden">Pop-Out</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onEnterFullscreen}
+              data-testid="fullscreen-btn"
+              title="Full-Screen Projector Mode hides all invigilator controls and reminders"
+              className="btn-instrument inline-flex min-h-10 items-center gap-1.5 bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs sm:text-sm font-bold text-brand-on cursor-pointer"
+            >
+              <Maximize2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden min-[1360px]:inline">Full-Screen Projector</span>
+              <span className="min-[1360px]:hidden">Projector</span>
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Expandable Scheduled Start Configurator — flat hairline shelf (zero nested cards) */}
       {isIdle && showPreExamPanel && (
@@ -578,6 +598,7 @@ export const InvigilatorControls = memo(function InvigilatorControls({
           )}
         </form>
       )}
+      </div>
     </div>
   );
 });

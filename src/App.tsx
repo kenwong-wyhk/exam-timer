@@ -2606,7 +2606,7 @@ function ExamTimerConsole() {
         {activeExamNotes.length > 0 && (
           <div
             data-testid="exam-notes-banner"
-            className="flex flex-wrap items-center gap-2 rounded-[6px] border border-status-info-border bg-status-info-bg px-4 py-2.5 text-xs text-status-info-text"
+            className="flex flex-wrap items-center gap-2 rounded-control border border-status-info-border bg-status-info-bg px-3.5 py-2 text-xs text-status-info-text"
           >
             <Info className="h-4 w-4 shrink-0 text-brand-text" aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -2893,6 +2893,13 @@ function ExamTimerConsole() {
 }
 
 export default function App() {
-  const [projectorWindow] = useState<boolean>(() => isProjectorRoute());
+  const [projectorWindow, setProjectorWindow] = useState<boolean>(() => isProjectorRoute());
+
+  useEffect(() => {
+    const onHashChange = () => setProjectorWindow(isProjectorRoute());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   return projectorWindow ? <ProjectorWindowView /> : <ExamTimerConsole />;
 }

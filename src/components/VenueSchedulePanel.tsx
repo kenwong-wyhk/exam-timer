@@ -159,11 +159,15 @@ export const VenueSchedulePanel = memo(function VenueSchedulePanel({
                       Select This Room / Venue
                     </h2>
                   </div>
-                  <p className="mt-1.5 text-xs text-ink-muted max-w-prose">
-                    Saved on this laptop only.
+                  <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted max-w-prose">
+                    <span>Saved on this laptop only.</span>
                     {selectedDate && activeVenuesOnSelectedDate.length > 0 && (
-                      <span className="ml-1.5 font-semibold text-ink-secondary">
-                        Highlighted rooms have exams on {formatWyhkDate(selectedDate, true)}.
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-ink-secondary">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block h-2 w-2 rounded-[2px] bg-gold-text"
+                        />
+                        Has exams on {formatWyhkDate(selectedDate, true)}
                       </span>
                     )}
                   </p>
@@ -510,10 +514,10 @@ export const VenueSchedulePanel = memo(function VenueSchedulePanel({
                               </span>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 shrink-0">
                               {s.streamLabel && (
                                 <span
-                                  className={`rounded-[4px] border px-2 py-0.5 text-[11px] font-extrabold uppercase ${
+                                  className={`rounded-tag border px-2 py-0.5 text-[11px] font-extrabold uppercase ${
                                     s.streamLabel === 'NCS'
                                       ? 'border-badge-ncs-border bg-badge-ncs-bg text-badge-ncs-text'
                                       : 'border-badge-reg-border bg-badge-reg-bg text-badge-reg-text'
@@ -523,21 +527,21 @@ export const VenueSchedulePanel = memo(function VenueSchedulePanel({
                                 </span>
                               )}
 
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-extrabold uppercase ${
-                                  s.isDual
-                                    ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
-                                    : 'border-status-neutral-border bg-status-neutral-bg text-status-neutral-text'
-                                }`}
-                              >
-                                {s.isDual && <Layers className="h-3 w-3" aria-hidden="true" />}
-                                {s.isDual ? 'Dual Boards' : 'Solo'}
-                              </span>
-
-                              {isLoadedFull && (
-                                <span className="inline-flex items-center gap-1 rounded-[4px] bg-success px-2 py-0.5 text-[11px] font-extrabold uppercase text-success-on">
+                              {isLoadedFull ? (
+                                <span className="inline-flex items-center gap-1 rounded-tag bg-success px-2 py-0.5 text-[11px] font-extrabold uppercase text-success-on">
                                   <Check className="h-3 w-3" aria-hidden="true" />
                                   Loaded
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-[11px] font-extrabold uppercase ${
+                                    s.isDual
+                                      ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
+                                      : 'border-status-neutral-border bg-status-neutral-bg text-status-neutral-text'
+                                  }`}
+                                >
+                                  {s.isDual && <Layers className="h-3 w-3" aria-hidden="true" />}
+                                  {s.isDual ? 'Dual' : 'Solo'}
                                 </span>
                               )}
                             </div>
@@ -620,29 +624,32 @@ export const VenueSchedulePanel = memo(function VenueSchedulePanel({
 
                           {s.isDual && secondary ? (
                             <div className="relative z-10 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-ink-muted">Solo:</span>
                               <button
                                 type="button"
                                 data-testid={`venue-only-primary-${s.id}`}
                                 onClick={() => onLoadSession(s, 'primaryOnly')}
-                                className={`btn-instrument inline-flex min-h-8 items-center border px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                                className={`btn-instrument inline-flex min-h-8 items-center border px-2 py-1 text-xs font-semibold cursor-pointer ${
                                   isPrimarySoloLoaded
                                     ? 'border-success bg-success text-success-on'
-                                    : 'border-edge-strong bg-surface text-ink-secondary hover:bg-secondary-btn hover:text-secondary-btn-text'
+                                    : 'border-edge bg-surface/80 text-ink-secondary hover:border-edge-strong hover:bg-secondary-btn hover:text-secondary-btn-text'
                                 }`}
                               >
-                                {isPrimarySoloLoaded ? '✓ ' : ''}Only {primary.subject}
+                                {isPrimarySoloLoaded ? '✓ ' : ''}
+                                {primary.subject}
                               </button>
                               <button
                                 type="button"
                                 data-testid={`venue-only-secondary-${s.id}`}
                                 onClick={() => onLoadSession(s, 'secondaryOnly')}
-                                className={`btn-instrument inline-flex min-h-8 items-center border px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                                className={`btn-instrument inline-flex min-h-8 items-center border px-2 py-1 text-xs font-semibold cursor-pointer ${
                                   isSecondarySoloLoaded
                                     ? 'border-success bg-success text-success-on'
-                                    : 'border-edge-strong bg-surface text-ink-secondary hover:bg-secondary-btn hover:text-secondary-btn-text'
+                                    : 'border-edge bg-surface/80 text-ink-secondary hover:border-edge-strong hover:bg-secondary-btn hover:text-secondary-btn-text'
                                 }`}
                               >
-                                {isSecondarySoloLoaded ? '✓ ' : ''}Only {secondary.subject}
+                                {isSecondarySoloLoaded ? '✓ ' : ''}
+                                {secondary.subject}
                               </button>
                             </div>
                           ) : (

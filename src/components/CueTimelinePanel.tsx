@@ -1,11 +1,14 @@
 import { memo, useEffect, useState } from 'react';
 import {
+  Calculator,
   CheckCircle2,
+  FileText,
   Pause,
   Phone,
   Play,
   ShieldAlert,
   SkipForward,
+  SlidersHorizontal,
   Square,
   Volume2,
   VolumeX,
@@ -18,7 +21,11 @@ import type {
   ResolvedLanguage,
   TimerSession,
 } from '../types';
-import { formatClockTime } from '../lib/languageUtils';
+import {
+  formatClockTime,
+  getCalculatorPolicy,
+  isCalculatorMismatch,
+} from '../lib/languageUtils';
 import { getDualCueHintBadge, haveSameWritingEnd } from '../lib/dualAnnouncementUtils';
 import { getCueScheduledTimestamp, getTimerMetrics } from '../lib/timerEngine';
 import { getNextRecommendedCueId } from '../lib/uxHelpers';
@@ -164,6 +171,17 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
     },
   ].filter((g) => g.items.length > 0);
 
+  const calcMismatch = Boolean(dualMode && exam && secondaryExam && isCalculatorMismatch(exam, secondaryExam));
+  const calcPolicy = exam ? getCalculatorPolicy(exam) : 'neutral';
+  const materialsDiffer = Boolean(
+    dualMode &&
+      exam &&
+      secondaryExam &&
+      exam.materials.trim() &&
+      secondaryExam.materials.trim() &&
+      exam.materials.trim() !== secondaryExam.materials.trim(),
+  );
+
   return (
     <div className="instrument-frame h-full flex flex-col overflow-hidden">
       {/* Compact Precision Header */}
@@ -302,14 +320,14 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                     <div
                       key={`${activeBoard}-${cue.id}`}
                       data-testid={`cue-row-${cue.id}`}
-                      className={`flex items-center justify-between gap-2 px-3 py-2 xl:px-3.5 transition-colors border-l-2 ${
+                      className={`flex items-center justify-between gap-2 px-3.5 py-2.5 transition-colors ${
                         isThisCueActive
-                          ? 'border-l-brand bg-surface-active'
+                          ? 'bg-surface-active'
                           : isUpNext
-                            ? 'border-l-gold-text bg-surface-hover'
+                            ? 'bg-surface-hover'
                             : status === 'done'
-                              ? 'border-l-transparent bg-surface-muted/50'
-                              : 'border-l-transparent hover:bg-surface-hover/60'
+                              ? 'bg-surface-muted/45'
+                              : 'hover:bg-surface-hover/60'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -349,6 +367,12 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                           >
                             {cleanLabel}
                           </span>
+
+                          {isUpNext && !activeBadgeLabel && (
+                            <span className="rounded-tag border border-status-warn-border bg-status-warn-bg px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide shrink-0 text-status-warn-text">
+                              Next
+                            </span>
+                          )}
 
                           {status === 'queued' && (
                             <span className="text-[11px] font-bold text-brand-text shrink-0">
@@ -449,9 +473,9 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                             title={status === 'done' ? 'Replay announcement' : 'Play announcement'}
                             className={`btn-instrument inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center cursor-pointer ${
                               status === 'done'
-                                ? 'border border-secondary-btn-border bg-secondary-btn hover:bg-brand text-ink-muted hover:text-brand-on'
+                                ? 'border border-edge-strong bg-surface-muted hover:bg-brand text-ink-muted hover:text-brand-on'
                                 : isUpNext
-                                  ? 'bg-brand hover:bg-brand-hover text-brand-on ring-2 ring-gold-text'
+                                  ? 'bg-brand hover:bg-brand-hover text-brand-on'
                                   : 'border border-secondary-btn-border bg-secondary-btn hover:bg-brand text-secondary-btn-text hover:text-brand-on'
                             }`}
                           >
@@ -464,6 +488,72 @@ export const CueTimelinePanel = memo(function CueTimelinePanel({
                 })}
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Invigilator-Only Exam Materials & Script Footer — anchors sidebar cleanly without static script paragraphs */}
+        {exam && (
+          <div className="mt-auto border-t border-edge bg-surface-muted/55 px-3.5 py-3 space-y-2 text-xs">
+            <div className="flex items-start gap-2">
+              <FileText
+                className="h-3.5 w-3.5 shrink-0 mt-0.5 text-brand-text"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Desk Materials
+                </div>
+                {materialsDiffer && secondaryExam ? (
+                  <div className="space-y-0.5 text-ink-secondary leading-snug">
+                    <div className="truncate" title={exam.materials}>
+                      <span className="font-bold text-board1-accent">B1:</span> {exam.materials}
+                    </div>
+                    <div className="truncate" title={secondaryExam.materials}>
+                      <span className="font-bold text-board2-accent">B2:</span>{' '}
+                      {secondaryExam.materials}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className="font-semibold text-ink-secondary leading-snug"
+                    title={exam.materials}
+                  >
+                    {exam.materials.trim() || 'Default question paper & answer sheet'}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-edge-subtle">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {calcMismatch ? (
+                  <span className="inline-flex items-center gap-1 rounded-tag border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
+                    <Calculator className="h-3 w-3" aria-hidden="true" />
+                    Split Calc
+                  </span>
+                ) : calcPolicy !== 'neutral' ? (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-tag border px-2 py-0.5 text-[11px] font-bold ${
+                      calcPolicy === 'allowed'
+                        ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                        : 'border-status-crit-border bg-status-crit-bg text-status-crit-text'
+                    }`}
+                  >
+                    <Calculator className="h-3 w-3" aria-hidden="true" />
+                    {calcPolicy === 'allowed' ? 'Calc OK' : 'No Calc'}
+                  </span>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenScriptsSettings}
+                className="btn-instrument inline-flex min-h-8 items-center gap-1 px-2 py-1 text-xs font-semibold text-brand-text hover:bg-surface-hover cursor-pointer"
+              >
+                <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
+                Edit Script
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -519,7 +609,7 @@ export const InvigilatorRemindersStrip = memo(function InvigilatorRemindersStrip
     <section
       aria-label="Invigilator-only handbook reminders"
       data-testid="invigilator-reminders"
-      className="instrument-frame border-l-2 border-l-status-warn-border px-4 py-3 text-xs text-ink-secondary"
+      className="instrument-frame border-status-warn-border! px-4 py-3 text-xs text-ink-secondary"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-xs text-ink">

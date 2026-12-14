@@ -98,23 +98,95 @@ export function shouldDefaultToClockSchedule(
 }
 
 /**
- * Returns the soonest clean `:00` start timestamp that leaves a full minute for
- * `[PRE-1]` Check Pages: Check Pages triggers at the next `:00`, and the exam
- * starts at the next-next `:00`. If fewer than `minLeadToCheckPagesMs` (default 5s)
- * remain before the next `:00`, advances by one more minute so the `:00` boundary
- * is not missed mid-click.
+ * Returns the lead time (in minutes before exam start) needed for the Check Pages
+ * pre-exam cue. Prioritizes an explicit Check Pages / 檢查頁數 `[PRE-N]` cue when
+ * present, otherwise uses the closest positive `[PRE-N]` cue offset (or `0` when
+ * the script has no pre-exam cues).
+ */
+export function getPreExamLeadMinutes(cues: ParsedCue[]): number {
+  const preCues = cues.filter(
+    (c) => c.triggerKind === 'PRE' && c.minutesOffset !== undefined && c.minutesOffset > 0,
+  );
+  if (preCues.length === 0) return 0;
+
+  const checkPagesCue = preCues.find((c) => /check\s*pages?|檢查頁數/i.test(c.label));
+  if (checkPagesCue?.minutesOffset) {
+    return checkPagesCue.minutesOffset;
+  }
+
+  return Math.min(...preCues.map((c) => c.minutesOffset!));
+}
+
+/**
+ * Returns the soonest clean `:00` start timestamp that leaves a full `preLeadMinutes`
+ * window (default 1 min for `[PRE-1]` Check Pages): Check Pages triggers at the next `:00`,
+ * and the exam starts `preLeadMinutes` minutes after that. If fewer than
+ * `minLeadToCheckPagesMs` (default 5s) remain before the next `:00`, advances by one
+ * more minute so the `:00` boundary is not missed mid-click.
  */
 export function getNextCleanScheduleStartMs(
   nowMs: number,
   minLeadToCheckPagesMs = 5_000,
+  preLeadMinutes = 1,
 ): number {
+  const leadMin = Math.max(0, Math.round(preLeadMinutes));
   const floorMin = new Date(nowMs);
   floorMin.setSeconds(0, 0);
   const nextMinuteMs = floorMin.getTime() + 60_000;
-  if (nextMinuteMs - nowMs < minLeadToCheckPagesMs) {
-    return nextMinuteMs + 2 * 60_000;
+  const checkPagesAtMs =
+    nextMinuteMs - nowMs < minLeadToCheckPagesMs ? nextMinuteMs + 60_000 : nextMinuteMs;
+  return checkPagesAtMs + leadMin * 60_000;
+}
+
+export interface AutoSchedulePlan {
+  targetStartMs: number;
+  checkPagesAtMs: number | null;
+  preLeadMinutes: number;
+  /** 'planned' when arming the exam's timetable start time on schedule; 'next-ready' when late or unscheduled */
+  source: 'planned' | 'next-ready';
+  /** True when the exam had a timetable start time today that was already too late for Check Pages */
+  isLateStart: boolean;
+}
+
+/**
+ * Resolves the exact target start timestamp for one-click automated `Schedule Start`:
+ * - On time: uses the exam's planned `scheduledStart` when enough time remains to
+ *   announce Check Pages (`preLeadMinutes` before planned start; or >= 5s if no PRE cues).
+ * - Starting late (or unscheduled): automatically picks the next clean ready time via
+ *   `getNextCleanScheduleStartMs` so Check Pages announces at the next `:00` and the
+ *   exam starts cleanly `preLeadMinutes` later.
+ */
+export function resolveAutoScheduleStart(
+  examScheduledStart: string | undefined,
+  nowMs: number,
+  preLeadMinutes: number,
+  minLeadToCheckPagesMs = 5_000,
+): AutoSchedulePlan {
+  const leadMin = Math.max(0, Math.round(preLeadMinutes));
+  const leadMs = leadMin * 60_000;
+  const plannedMs = parseScheduleTimeToTodayMs(examScheduledStart, nowMs);
+
+  if (plannedMs !== null) {
+    const requiredLeadMs = leadMin > 0 ? leadMs : minLeadToCheckPagesMs;
+    if (plannedMs - nowMs >= requiredLeadMs) {
+      return {
+        targetStartMs: plannedMs,
+        checkPagesAtMs: leadMin > 0 ? plannedMs - leadMs : null,
+        preLeadMinutes: leadMin,
+        source: 'planned',
+        isLateStart: false,
+      };
+    }
   }
-  return nextMinuteMs + 60_000;
+
+  const nextStartMs = getNextCleanScheduleStartMs(nowMs, minLeadToCheckPagesMs, leadMin);
+  return {
+    targetStartMs: nextStartMs,
+    checkPagesAtMs: leadMin > 0 ? nextStartMs - leadMs : null,
+    preLeadMinutes: leadMin,
+    source: 'next-ready',
+    isLateStart: plannedMs !== null,
+  };
 }
 
 /**

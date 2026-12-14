@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import {
+  ChevronDown,
   Clock,
   ExternalLink,
   Maximize2,
@@ -18,6 +19,7 @@ import {
   formatPausedDuration,
   formatRelativeCountdown,
   getNextCleanScheduleStartMs,
+  resolveAutoScheduleStart,
 } from '../lib/uxHelpers';
 
 export type AdjustTarget = 'both' | 'board1' | 'board2';
@@ -33,10 +35,13 @@ interface InvigilatorControlsProps {
   theme: 'dark' | 'light';
   clockFormat: '24h' | '12h';
   hasPreCues: boolean;
+  preCueLeadMinutes?: number;
+  hasFiredPreCue?: boolean;
   isPopupOpen?: boolean;
   onSetAdjustTarget: (target: AdjustTarget) => void;
   onStartNow: () => void;
   onStartFromPreExam?: () => void;
+  onAutoScheduleStart: () => void;
   onArmPreExam: (preExamMs: number, exactTargetStartMs?: number) => void;
   onPauseResume: () => void;
   onAdjustMinutes: (delta: number) => void;
@@ -53,18 +58,10 @@ function formatHHMMFromMs(ms: number): string {
 function getDefaultScheduledTime(
   nowMs: number,
   examScheduledStart: string | undefined,
-  hasPreCues: boolean,
+  preLeadMinutes: number,
 ): string {
-  const minLeadMs = hasPreCues ? 65_000 : 15_000;
-  if (examScheduledStart && /^\d{1,2}:\d{2}$/.test(examScheduledStart)) {
-    const [h, m] = examScheduledStart.split(':').map(Number);
-    const candidate = new Date(nowMs);
-    candidate.setHours(h, m, 0, 0);
-    if (candidate.getTime() > nowMs + minLeadMs) {
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    }
-  }
-  return formatHHMMFromMs(getNextCleanScheduleStartMs(nowMs));
+  const plan = resolveAutoScheduleStart(examScheduledStart, nowMs, preLeadMinutes);
+  return formatHHMMFromMs(plan.targetStartMs);
 }
 
 export const InvigilatorControls = memo(function InvigilatorControls({
@@ -77,10 +74,13 @@ export const InvigilatorControls = memo(function InvigilatorControls({
   nowMs,
   clockFormat,
   hasPreCues,
+  preCueLeadMinutes,
+  hasFiredPreCue = false,
   isPopupOpen = false,
   onSetAdjustTarget,
   onStartNow,
   onStartFromPreExam,
+  onAutoScheduleStart,
   onArmPreExam,
   onPauseResume,
   onAdjustMinutes,
@@ -88,24 +88,19 @@ export const InvigilatorControls = memo(function InvigilatorControls({
   onEnterFullscreen,
   onOpenProjectorWindow,
 }: InvigilatorControlsProps) {
+  const effectivePreLeadMin = preCueLeadMinutes ?? (hasPreCues ? 1 : 0);
   const [showPreExamPanel, setShowPreExamPanel] = useState(false);
   const [scheduledTime, setScheduledTime] = useState<string>(() =>
-    getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
+    getDefaultScheduledTime(nowMs, exam?.scheduledStart, effectivePreLeadMin),
   );
   const [scheduleError, setScheduleError] = useState<string>('');
 
-  const soonestStartMs = getNextCleanScheduleStartMs(nowMs);
-
-  const timetableStartIsFuture = useMemo(() => {
-    if (!exam?.scheduledStart || !/^\d{1,2}:\d{2}$/.test(exam.scheduledStart)) {
-      return false;
-    }
-    const [h, m] = exam.scheduledStart.split(':').map(Number);
-    const candidate = new Date(nowMs);
-    candidate.setHours(h, m, 0, 0);
-    const minLeadMs = hasPreCues ? 65_000 : 15_000;
-    return candidate.getTime() > nowMs + minLeadMs;
-  }, [exam?.scheduledStart, nowMs, hasPreCues]);
+  const autoPlan = useMemo(
+    () => resolveAutoScheduleStart(exam?.scheduledStart, nowMs, effectivePreLeadMin),
+    [exam?.scheduledStart, nowMs, effectivePreLeadMin],
+  );
+  const soonestStartMs = getNextCleanScheduleStartMs(nowMs, 5_000, effectivePreLeadMin);
+  const timetableStartIsFuture = autoPlan.source === 'planned';
 
   const schedulePreview = useMemo(() => {
     if (!exam) return null;
@@ -136,9 +131,9 @@ export const InvigilatorControls = memo(function InvigilatorControls({
       previewStartMs,
       writingStartMs,
       writingEndMs,
-      pre1TimeMs: previewStartMs - 60_000,
+      preCheckTimeMs: previewStartMs - effectivePreLeadMin * 60_000,
     };
-  }, [exam, scheduledTime, nowMs]);
+  }, [exam, scheduledTime, nowMs, effectivePreLeadMin]);
 
   const handleArmSubmit = () => {
     setScheduleError('');
@@ -165,12 +160,14 @@ export const InvigilatorControls = memo(function InvigilatorControls({
 
   const applyNextReadyPreset = () => {
     setScheduleError('');
-    setScheduledTime(formatHHMMFromMs(getNextCleanScheduleStartMs(nowMs)));
+    setScheduledTime(
+      formatHHMMFromMs(getNextCleanScheduleStartMs(nowMs, 5_000, effectivePreLeadMin)),
+    );
   };
 
   const nudgeScheduledTime = (deltaMinutes: number) => {
     setScheduleError('');
-    let baseMs = getNextCleanScheduleStartMs(nowMs);
+    let baseMs = getNextCleanScheduleStartMs(nowMs, 5_000, effectivePreLeadMin);
     const [hStr, mStr] = scheduledTime.split(':');
     const hours = Number(hStr);
     const mins = Number(mStr);
@@ -227,6 +224,35 @@ export const InvigilatorControls = memo(function InvigilatorControls({
   const secondaryBtn =
     'border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover text-secondary-btn-text';
 
+  const autoStartTimeLabel = formatClockTime(autoPlan.targetStartMs, clockFormat, false);
+  const autoCheckPagesLabel =
+    autoPlan.checkPagesAtMs !== null
+      ? formatClockTime(autoPlan.checkPagesAtMs, clockFormat, false)
+      : null;
+  const autoScheduleTitle = autoPlan.isLateStart
+    ? autoCheckPagesLabel
+      ? `Planned ${exam?.scheduledStart ? formatScheduleTime(exam.scheduledStart, clockFormat) : ''} start passed — click to arm next ready start at ${autoStartTimeLabel} (Check Pages at ${autoCheckPagesLabel})`
+      : `Planned ${exam?.scheduledStart ? formatScheduleTime(exam.scheduledStart, clockFormat) : ''} start passed — click to arm next ready start at ${autoStartTimeLabel}`
+    : autoCheckPagesLabel
+      ? `Click to arm planned ${autoStartTimeLabel} start (announces Check Pages at ${autoCheckPagesLabel})`
+      : `Click to arm planned ${autoStartTimeLabel} start`;
+
+  let preExamTelemetryText: string | null = null;
+  if (session.phase === 'PRE_EXAM' && !isAnyPaused && session.preExamEndMs !== null) {
+    const startClock = formatClockTime(session.preExamEndMs, clockFormat, false);
+    if (effectivePreLeadMin > 0) {
+      const checkPagesAtMs = session.preExamEndMs - effectivePreLeadMin * 60_000;
+      if (hasFiredPreCue || nowMs >= checkPagesAtMs) {
+        preExamTelemetryText = `Check Pages announced · Exam starts at ${startClock}`;
+      } else {
+        const checkPagesClock = formatClockTime(checkPagesAtMs, clockFormat, false);
+        preExamTelemetryText = `Check Pages at ${checkPagesClock} · Exam starts at ${startClock}`;
+      }
+    } else {
+      preExamTelemetryText = `Scheduled start at ${startClock}`;
+    }
+  }
+
   return (
     <div className="cq-controls instrument-frame overflow-hidden">
       {/* Dedicated Paused Telemetry Strip — never pushes Reset or Projector actions onto an orphan row */}
@@ -247,11 +273,29 @@ export const InvigilatorControls = memo(function InvigilatorControls({
         </div>
       )}
 
+      {/* Dedicated Pre-Exam Scheduled Start Telemetry Strip (invigilator-only confirmation of Check Pages + Start time) */}
+      {preExamTelemetryText && (
+        <div
+          data-testid="pre-exam-schedule-strip"
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 border-b border-status-info-border bg-status-info-bg px-3.5 py-1.5 text-xs font-bold tabular-nums text-status-info-text"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Timer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {preExamTelemetryText}
+          </span>
+          <span className="hidden @[560px]:inline text-[11px] font-semibold opacity-90">
+            Use ±1m / ±5m to adjust start time
+          </span>
+        </div>
+      )}
+
       <div className="p-2.5 sm:px-3 sm:py-2.5 space-y-2.5">
         <div className="flex flex-col gap-2 @[580px]:flex-row @[580px]:flex-wrap @[580px]:items-center @[580px]:justify-between @[580px]:gap-1.5">
           {/* Left: Primary Timer Actions (zero DOM/visual order divergence; balanced rows on mobile, single row on 1024px+) */}
           {isIdle ? (
-            <div className="grid grid-cols-2 gap-2 @[480px]:flex @[480px]:flex-wrap @[480px]:items-center">
+            <div className="grid grid-cols-1 @[360px]:grid-cols-2 gap-2 @[520px]:flex @[520px]:flex-wrap @[520px]:items-center">
               <button
                 type="button"
                 disabled={!exam}
@@ -263,26 +307,58 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                 {exam && exam.readingTime > 0 ? 'Start Reading Now' : 'Start Exam Now'}
               </button>
 
-              <button
-                type="button"
-                disabled={!exam}
-                aria-expanded={showPreExamPanel}
-                onClick={() => {
-                  setScheduledTime(
-                    getDefaultScheduledTime(nowMs, exam?.scheduledStart, hasPreCues),
-                  );
-                  setScheduleError('');
-                  setShowPreExamPanel((v) => !v);
-                }}
-                data-testid="arm-pre-exam-toggle"
-                title="Schedule an automatic start time (announces Check Pages 1 min before start)"
-                className={`btn-instrument inline-flex min-h-10 items-center justify-center gap-1.5 px-3 @[580px]:px-4 py-2 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
-                  showPreExamPanel ? 'bg-brand text-brand-on' : secondaryBtn
-                }`}
+              {/* Automated One-Click Schedule Start + Optional Custom Time Chevron */}
+              <div
+                role="group"
+                aria-label="Schedule exam start"
+                className="inline-flex min-h-10 items-stretch overflow-hidden rounded-control border border-secondary-btn-border bg-secondary-btn divide-x divide-secondary-btn-border"
               >
-                <Timer className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Schedule Start
-              </button>
+                <button
+                  type="button"
+                  disabled={!exam}
+                  onClick={() => {
+                    setShowPreExamPanel(false);
+                    setScheduleError('');
+                    onAutoScheduleStart();
+                  }}
+                  data-testid="arm-pre-exam-toggle"
+                  title={autoScheduleTitle}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 px-3 @[580px]:px-3.5 py-2 text-xs sm:text-sm font-bold text-secondary-btn-text hover:bg-secondary-btn-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <Timer className="h-4 w-4 shrink-0 text-gold-text" aria-hidden="true" />
+                  <span>Schedule Start</span>
+                  {exam && (
+                    <span className="hidden @[500px]:inline text-xs font-semibold tabular-nums text-ink-muted">
+                      · {autoStartTimeLabel}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={!exam}
+                  aria-expanded={showPreExamPanel}
+                  aria-label="Choose custom start time"
+                  title="Choose a custom start time or +15m delay (E.2)"
+                  data-testid="schedule-custom-toggle"
+                  onClick={() => {
+                    setScheduledTime(
+                      getDefaultScheduledTime(nowMs, exam?.scheduledStart, effectivePreLeadMin),
+                    );
+                    setScheduleError('');
+                    setShowPreExamPanel((v) => !v);
+                  }}
+                  className={`inline-flex min-h-10 w-9 shrink-0 items-center justify-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    showPreExamPanel
+                      ? 'bg-brand text-brand-on'
+                      : 'text-ink-secondary hover:bg-secondary-btn-hover hover:text-ink'
+                  }`}
+                >
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`h-4 w-4 transition-transform ${showPreExamPanel ? 'rotate-180' : ''}`}
+                  />
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5 @[760px]:gap-2">
@@ -533,6 +609,14 @@ export const InvigilatorControls = memo(function InvigilatorControls({
               >
                 +5m
               </button>
+              <button
+                type="button"
+                onClick={() => nudgeScheduledTime(15)}
+                title="Push start time forward by 15 minutes (Handbook E.2 delay)"
+                className="btn-instrument inline-flex min-h-9 items-center border border-secondary-btn-border bg-secondary-btn hover:bg-secondary-btn-hover px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-btn-text cursor-pointer"
+              >
+                +15m Delay (E.2)
+              </button>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -560,7 +644,8 @@ export const InvigilatorControls = memo(function InvigilatorControls({
               aria-live="polite"
               data-testid="schedule-preview-strip"
               className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border px-3 py-1.5 text-xs ${
-                schedulePreview.passed || (hasPreCues && schedulePreview.diffMs < 60_000)
+                schedulePreview.passed ||
+                (effectivePreLeadMin > 0 && schedulePreview.diffMs < effectivePreLeadMin * 60_000)
                   ? 'border-status-warn-border bg-status-warn-bg text-status-warn-text'
                   : 'border-status-info-border bg-status-info-bg text-status-info-text'
               }`}
@@ -573,20 +658,28 @@ export const InvigilatorControls = memo(function InvigilatorControls({
                   </strong>
                   .
                 </span>
-              ) : hasPreCues && schedulePreview.diffMs < 60_000 ? (
+              ) : effectivePreLeadMin > 0 &&
+                schedulePreview.diffMs < effectivePreLeadMin * 60_000 ? (
                 <span>
-                  Under 1 min left — Check Pages ([PRE-1]) will be skipped. Use{' '}
+                  Under {effectivePreLeadMin} min left — Check Pages ([PRE-{effectivePreLeadMin}])
+                  will be skipped. Use{' '}
                   <strong>
                     Next Ready ({formatClockTime(soonestStartMs, clockFormat, false)})
                   </strong>{' '}
-                  for Check Pages at {formatClockTime(soonestStartMs - 60_000, clockFormat, false)}.
+                  for Check Pages at{' '}
+                  {formatClockTime(
+                    soonestStartMs - effectivePreLeadMin * 60_000,
+                    clockFormat,
+                    false,
+                  )}
+                  .
                 </span>
               ) : (
                 <span className="font-bold tabular-nums">
-                  {hasPreCues && (
+                  {effectivePreLeadMin > 0 && (
                     <>
-                      Check Pages at {formatClockTime(schedulePreview.pre1TimeMs, clockFormat, false)}{' '}
-                      ·{' '}
+                      Check Pages at{' '}
+                      {formatClockTime(schedulePreview.preCheckTimeMs, clockFormat, false)} ·{' '}
                     </>
                   )}
                   Starts {formatClockTime(schedulePreview.previewStartMs, clockFormat, false)} (

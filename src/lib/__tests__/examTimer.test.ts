@@ -52,6 +52,8 @@ import {
   getLocalIsoDate,
   getNextCleanScheduleStartMs,
   getNextRecommendedCueId,
+  getPreExamLeadMinutes,
+  resolveAutoScheduleStart,
   shouldDefaultToClockSchedule,
 } from '../uxHelpers';
 import {
@@ -1911,6 +1913,118 @@ describe('Venue & Date-First Room Schedule', () => {
         value: prevStorage,
       });
     }
+  });
+
+  it('automates Schedule Start: arms planned start when on time for Check Pages, or falls back to next ready time when late', () => {
+    const standardCues = parseScript(STANDARD_WRITTEN_SCRIPT).cues;
+    const chineseCues = parseScript(CHINESE_WRITTEN_SCRIPT).cues;
+    const customPre2Cues = parseScript(
+      `[PRE-2:E.6 Check Pages] Check your paper.\n[START] Begin.`,
+    ).cues;
+    const multiPreCues = parseScript(
+      `[PRE-5:Prepare Seats] Take your seats.\n[PRE-1:E.6 Check Pages] Check pages.\n[START] Begin.`,
+    ).cues;
+    const oralNoPreCues = parseScript(`[START] Begin speaking.\n[END] Stop.`).cues;
+
+    expect(getPreExamLeadMinutes(standardCues)).toBe(1);
+    expect(getPreExamLeadMinutes(chineseCues)).toBe(1);
+    expect(getPreExamLeadMinutes(customPre2Cues)).toBe(2);
+    expect(getPreExamLeadMinutes(multiPreCues)).toBe(1);
+    expect(getPreExamLeadMinutes(oralNoPreCues)).toBe(0);
+
+    const t = (h: number, m: number, s = 0) => new Date(2026, 11, 4, h, m, s).getTime();
+
+    // 1. On time (08:10:00 for 08:15 exam, PRE-1) -> arms planned 08:15, Check Pages at 08:14
+    const onTimePlan = resolveAutoScheduleStart('08:15', t(8, 10, 0), 1);
+    expect(onTimePlan).toEqual({
+      targetStartMs: t(8, 15, 0),
+      checkPagesAtMs: t(8, 14, 0),
+      preLeadMinutes: 1,
+      source: 'planned',
+      isLateStart: false,
+    });
+
+    const exam = STARTER_EXAMS.find((e) => e.subject === 'F1 Maths. 1 (Conventional)')!;
+    const pre1Cue = standardCues.find((c) => c.triggerTag === '[PRE-1]')!;
+    const startCue = standardCues.find((c) => c.triggerTag === '[START]')!;
+
+    const armedOnTime = startExamSession(exam, t(8, 10, 0), {
+      preExamMs: onTimePlan.targetStartMs - t(8, 10, 0),
+      cues: standardCues,
+    });
+    expect(armedOnTime.session.phase).toBe('PRE_EXAM');
+    expect(armedOnTime.cuesToFire).toHaveLength(0);
+    const firedPre = tickSession(armedOnTime.session, t(8, 14, 0), standardCues);
+    expect(firedPre.cuesToFire.map((c) => c.id)).toEqual([pre1Cue.id]);
+    const firedStart = tickSession(firedPre.session, t(8, 15, 0), standardCues);
+    expect(firedStart.session.phase).toBe('WRITING');
+    expect(firedStart.cuesToFire.map((c) => c.id)).toEqual([startCue.id]);
+
+    // 2. Exact Check Pages moment (08:14:00 for 08:15 exam) -> still on time, fires PRE-1 immediately & starts 08:15
+    const boundaryPlan = resolveAutoScheduleStart('08:15', t(8, 14, 0), 1);
+    expect(boundaryPlan.source).toBe('planned');
+    expect(boundaryPlan.isLateStart).toBe(false);
+    expect(boundaryPlan.targetStartMs).toBe(t(8, 15, 0));
+    const armedAtBoundary = startExamSession(exam, t(8, 14, 0), {
+      preExamMs: boundaryPlan.targetStartMs - t(8, 14, 0),
+      cues: standardCues,
+    });
+    expect(armedAtBoundary.cuesToFire.map((c) => c.id)).toEqual([pre1Cue.id]);
+
+    // 3. Missed Check Pages by 1s (08:14:01 for 08:15 exam) -> late start, next ready 08:16 (Check Pages 08:15)
+    const justLatePlan = resolveAutoScheduleStart('08:15', t(8, 14, 1), 1);
+    expect(justLatePlan).toEqual({
+      targetStartMs: t(8, 16, 0),
+      checkPagesAtMs: t(8, 15, 0),
+      preLeadMinutes: 1,
+      source: 'next-ready',
+      isLateStart: true,
+    });
+
+    // 4. Late after planned start (08:17:22 and 08:17:56 for 08:15 exam)
+    const latePlan = resolveAutoScheduleStart('08:15', t(8, 17, 22), 1);
+    expect(latePlan).toEqual({
+      targetStartMs: t(8, 19, 0),
+      checkPagesAtMs: t(8, 18, 0),
+      preLeadMinutes: 1,
+      source: 'next-ready',
+      isLateStart: true,
+    });
+    const lateBoundaryPlan = resolveAutoScheduleStart('08:15', t(8, 17, 56), 1);
+    expect(lateBoundaryPlan.targetStartMs).toBe(t(8, 20, 0));
+    expect(lateBoundaryPlan.checkPagesAtMs).toBe(t(8, 19, 0));
+
+    // 5. Custom [PRE-2] lead time: on time at 08:12 -> 08:15; late at 08:13:10 -> Check Pages 08:14, Start 08:16
+    expect(resolveAutoScheduleStart('08:15', t(8, 12, 0), 2)).toEqual({
+      targetStartMs: t(8, 15, 0),
+      checkPagesAtMs: t(8, 13, 0),
+      preLeadMinutes: 2,
+      source: 'planned',
+      isLateStart: false,
+    });
+    expect(resolveAutoScheduleStart('08:15', t(8, 13, 10), 2)).toEqual({
+      targetStartMs: t(8, 16, 0),
+      checkPagesAtMs: t(8, 14, 0),
+      preLeadMinutes: 2,
+      source: 'next-ready',
+      isLateStart: true,
+    });
+
+    // 6. Zero-PRE script (Oral): on time at 08:10 -> 08:15; late at 08:17:22 -> 08:18 (no Check Pages offset)
+    expect(resolveAutoScheduleStart('08:15', t(8, 10, 0), 0)).toEqual({
+      targetStartMs: t(8, 15, 0),
+      checkPagesAtMs: null,
+      preLeadMinutes: 0,
+      source: 'planned',
+      isLateStart: false,
+    });
+    expect(resolveAutoScheduleStart('08:15', t(8, 17, 22), 0)).toEqual({
+      targetStartMs: t(8, 18, 0),
+      checkPagesAtMs: null,
+      preLeadMinutes: 0,
+      source: 'next-ready',
+      isLateStart: true,
+    });
   });
 });
 

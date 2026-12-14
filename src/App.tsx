@@ -88,6 +88,8 @@ import {
 import {
   formatDocumentTitle,
   getLocalIsoDate,
+  getPreExamLeadMinutes,
+  resolveAutoScheduleStart,
 } from './lib/uxHelpers';
 import {
   buildVenueSessionsForDay,
@@ -978,7 +980,14 @@ function ExamTimerConsole() {
     // Only speak Board 2 separately if NOT already handled in Board 1's smart combined announcement
     if (dualMode && secondaryExam && res2Session && res2Cues.length > 0) {
       for (const cue of res2Cues) {
-        if (cue.triggerKind !== 'START' && cue.triggerKind !== 'READING_START') continue;
+        if (
+          cue.triggerKind !== 'PRE' &&
+          cue.triggerKind !== 'START' &&
+          cue.triggerKind !== 'READING_START'
+        ) {
+          continue;
+        }
+        if (sameLang && cue.triggerKind === 'PRE') continue;
         if (sameLang && cue.triggerKind === 'START' && coveredStartBoth) continue;
         if (sameLang && cue.triggerKind === 'READING_START' && coveredReadingBoth) continue;
         enqueueSmartCue({
@@ -1041,6 +1050,19 @@ function ExamTimerConsole() {
     guardRehearsalBeforeAction('scheduling the exam start', (useRealNow) =>
       executeStartBoth(preExamMs, exactTargetStartMs, useRealNow),
     );
+  };
+
+  const handleAutoScheduleStart = () => {
+    if (!activeExam) return;
+    guardRehearsalBeforeAction('scheduling the exam start', (useRealNow) => {
+      const now = useRealNow ? Date.now() : getVirtualNow();
+      const lead1 = getPreExamLeadMinutes(parsedScript.cues);
+      const lead2 =
+        dualMode && secondaryExam ? getPreExamLeadMinutes(parsedSecondaryScript.cues) : 0;
+      const leadMin = lead1 > 0 && lead2 > 0 ? Math.min(lead1, lead2) : Math.max(lead1, lead2);
+      const plan = resolveAutoScheduleStart(activeExam.scheduledStart, now, leadMin);
+      executeStartBoth(Math.max(0, plan.targetStartMs - now), plan.targetStartMs, useRealNow);
+    });
   };
 
   const handlePauseResume = () => {
@@ -1942,7 +1964,22 @@ function ExamTimerConsole() {
   };
 
   const isDark = appData.preferences.theme === 'dark';
-  const hasPreCues = parsedScript.cues.some((c) => c.triggerKind === 'PRE');
+  const preLead1 = getPreExamLeadMinutes(parsedScript.cues);
+  const preLead2 =
+    dualMode && secondaryExam ? getPreExamLeadMinutes(parsedSecondaryScript.cues) : 0;
+  const preCueLeadMinutes =
+    preLead1 > 0 && preLead2 > 0 ? Math.min(preLead1, preLead2) : Math.max(preLead1, preLead2);
+  const hasPreCues = preCueLeadMinutes > 0;
+  const hasFiredPreCue =
+    parsedScript.cues.some(
+      (c) => c.triggerKind === 'PRE' && session.firedCueIds.includes(c.id),
+    ) ||
+    Boolean(
+      dualMode &&
+        parsedSecondaryScript.cues.some(
+          (c) => c.triggerKind === 'PRE' && session2.firedCueIds.includes(c.id),
+        ),
+    );
   const minuteNowMs = Math.floor(virtualNowMs / 60_000) * 60_000;
 
   // Stable ref-backed callbacks so React.memo children (SetupModal, VenueSchedulePanel, CueTimelinePanel, etc.)
@@ -1973,6 +2010,7 @@ function ExamTimerConsole() {
     handleStartNow,
     handleStartFromPreExam,
     handleArmPreExam,
+    handleAutoScheduleStart,
     handlePauseResume,
     handleAdjustMinutes,
     handleEnterFullscreen,
@@ -2007,6 +2045,7 @@ function ExamTimerConsole() {
     handleStartNow,
     handleStartFromPreExam,
     handleArmPreExam,
+    handleAutoScheduleStart,
     handlePauseResume,
     handleAdjustMinutes,
     handleEnterFullscreen,
@@ -2078,6 +2117,7 @@ function ExamTimerConsole() {
       startFromPreExam: () => handlersRef.current.handleStartFromPreExam(),
       armPreExam: (preMs: number, exactMs?: number) =>
         handlersRef.current.handleArmPreExam(preMs, exactMs),
+      autoScheduleStart: () => handlersRef.current.handleAutoScheduleStart(),
       pauseResume: () => handlersRef.current.handlePauseResume(),
       adjustMinutes: (delta: number) => handlersRef.current.handleAdjustMinutes(delta),
       enterFullscreen: () => handlersRef.current.handleEnterFullscreen(),
@@ -2748,10 +2788,13 @@ function ExamTimerConsole() {
               theme={appData.preferences.theme}
               clockFormat={appData.preferences.clockFormat}
               hasPreCues={hasPreCues}
+              preCueLeadMinutes={preCueLeadMinutes}
+              hasFiredPreCue={hasFiredPreCue}
               isPopupOpen={isPopupOpen}
               onSetAdjustTarget={setAdjustTarget}
               onStartNow={stableHandlers.startNow}
               onStartFromPreExam={stableHandlers.startFromPreExam}
+              onAutoScheduleStart={stableHandlers.autoScheduleStart}
               onArmPreExam={stableHandlers.armPreExam}
               onPauseResume={stableHandlers.pauseResume}
               onAdjustMinutes={stableHandlers.adjustMinutes}

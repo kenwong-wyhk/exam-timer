@@ -55,19 +55,19 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
     const availability = testLang ? hasVoiceForLanguage(voices, testLang) : null;
     return (
       <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <label htmlFor={fieldId} className="text-xs font-semibold text-ink-secondary">
               {label}
             </label>
             {availability && !availability.hasAny && (
-              <span className="inline-flex items-center gap-1 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
+              <span className="inline-flex items-center gap-1 rounded-tag border border-status-warn-border bg-status-warn-bg px-2 py-0.5 text-[11px] font-bold text-status-warn-text">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Voice Pack Missing
               </span>
             )}
             {availability && availability.hasAny && !availability.hasLocal && (
-              <span className="inline-flex items-center gap-1 rounded-[4px] border border-status-info-border bg-status-info-bg px-2 py-0.5 text-[11px] font-bold text-status-info-text">
+              <span className="inline-flex items-center gap-1 rounded-tag border border-status-info-border bg-status-info-bg px-2 py-0.5 text-[11px] font-bold text-status-info-text">
                 Online Only
               </span>
             )}
@@ -394,7 +394,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
                   chimeStyle: e.target.value as ChimeStyle,
                 })
               }
-              className={`${selectCls} disabled:opacity-45`}
+              className={`${selectCls} disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <option value="two-tone">Two-Tone Exam Hall Chime</option>
               <option value="gentle-bell">Gentle Single Bell</option>
@@ -423,7 +423,7 @@ export const VoiceAudioTab = memo(function VoiceAudioTab({
               onChange={(e) =>
                 onUpdateVoiceSettings({ ...voiceSettings, chimeVolume: Number(e.target.value) })
               }
-              className="w-full min-h-6 cursor-pointer disabled:opacity-45"
+              className="w-full min-h-6 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             />
           </div>
         </div>

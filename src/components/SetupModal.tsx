@@ -108,11 +108,26 @@ export const SetupModal = memo(function SetupModal({
     allowEscape: true,
   });
 
-  const tabs: Array<{ id: SetupTabId; label: string; icon: typeof BookOpen }> = [
-    { id: 'exams', label: `Timetable & Exams (${appData.exams.length})`, icon: BookOpen },
-    { id: 'scripts', label: 'Scripts', icon: FileText },
-    { id: 'voice', label: 'Voice & Audio', icon: Volume2 },
-    { id: 'rehearsal', label: 'Publish, Rehearsal & Backup', icon: Sliders },
+  const tabs: Array<{
+    id: SetupTabId;
+    label: string;
+    shortLabel: string;
+    icon: typeof BookOpen;
+  }> = [
+    {
+      id: 'exams',
+      label: `Timetable & Exams (${appData.exams.length})`,
+      shortLabel: `Exams (${appData.exams.length})`,
+      icon: BookOpen,
+    },
+    { id: 'scripts', label: 'Scripts', shortLabel: 'Scripts', icon: FileText },
+    { id: 'voice', label: 'Voice & Audio', shortLabel: 'Voice', icon: Volume2 },
+    {
+      id: 'rehearsal',
+      label: 'Publish, Rehearsal & Backup',
+      shortLabel: 'Publish',
+      icon: Sliders,
+    },
   ];
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
@@ -147,7 +162,7 @@ export const SetupModal = memo(function SetupModal({
                 Exam Timetable &amp; Settings Manager
               </h2>
               <p className="text-xs opacity-90 truncate">
-                {appData.configMeta.schoolName} • {appData.configMeta.termName}
+                {appData.configMeta.schoolName} · {appData.configMeta.termName}
               </p>
             </div>
             <button
@@ -193,7 +208,8 @@ export const SetupModal = memo(function SetupModal({
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {tab.label}
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
                 </button>
               );
             })}

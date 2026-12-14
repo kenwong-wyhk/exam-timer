@@ -47,7 +47,7 @@ export const ConfirmModal = memo(function ConfirmModal({
       {...({ closedby: 'closerequest' } as Record<string, string>)}
     >
       {isOpen && (
-        <div className="instrument-frame w-full border-edge-strong! p-6 text-ink">
+        <div className="instrument-frame max-h-[90dvh] w-full overflow-y-auto border-edge-strong! p-5 sm:p-6 text-ink">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div

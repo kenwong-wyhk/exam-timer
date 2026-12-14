@@ -160,7 +160,7 @@ export function ProjectorWindowView() {
           role="status"
           aria-live="polite"
           data-testid="projector-stale-indicator"
-          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-[4px] border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-bold text-status-warn-text"
+          className="fixed top-3 right-3 z-30 inline-flex items-center gap-1.5 rounded-tag border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-bold text-status-warn-text"
         >
           <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
           Console Disconnected
@@ -188,7 +188,7 @@ export function ProjectorWindowView() {
           isFullscreen
             ? controlsVisible
               ? 'opacity-95 pointer-events-auto'
-              : 'opacity-0 pointer-events-none hover:opacity-90 hover:pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
             : 'opacity-85 hover:opacity-100 pointer-events-auto'
         }`}
       >

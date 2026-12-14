@@ -93,7 +93,8 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
   const [pageSize, setPageSize] = useState<25 | 50 | 'all'>(25);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Add (top drawer) / Inline Row Edit (expanded under clicked row) state
+  // Add (top drawer) / Inline Row Edit (expanded under clicked row) & Collapsible School/Term Metadata
+  const [showSchoolMeta, setShowSchoolMeta] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [inlineEditId, setInlineEditId] = useState<string | null>(null);
   const [editing, setEditing] = useState<ExamItem>(() => createBlankExam(defaultType));
@@ -676,7 +677,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           />
         </div>
 
-        <div className="sm:col-span-4">
+        <div className="sm:col-span-2 lg:col-span-4">
           <label
             htmlFor={`${idPrefix}-edit-voice`}
             className="block text-xs font-semibold mb-1 text-ink-secondary"
@@ -734,132 +735,157 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Term / School Header Metadata */}
-      <div className={cardCls}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor={`${idPrefix}-school-name`}
-              className="block text-xs font-bold uppercase tracking-wider mb-1 text-ink-secondary"
-            >
-              School Name
-            </label>
-            <input
-              id={`${idPrefix}-school-name`}
-              type="text"
-              value={configMeta.schoolName}
-              onChange={(e) => onUpdateConfigMeta({ ...configMeta, schoolName: e.target.value })}
-              className={inputCls}
-            />
+    <div className="space-y-3.5">
+      {/* Compact Collapsible School & Term Metadata Bar (keeps Row 1 high above fold on 720p) */}
+      <div className="rounded-frame border border-edge bg-surface-elevated px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 text-xs text-ink-secondary">
+            <span className="font-bold text-ink">{configMeta.schoolName}</span>
+            {configMeta.termName && (
+              <>
+                <span aria-hidden="true" className="mx-1.5 text-ink-muted">
+                  ·
+                </span>
+                <span>{configMeta.termName}</span>
+              </>
+            )}
           </div>
-          <div>
-            <label
-              htmlFor={`${idPrefix}-term-name`}
-              className="block text-xs font-bold uppercase tracking-wider mb-1 text-ink-secondary"
-            >
-              Examination Term / Period Name
-            </label>
-            <input
-              id={`${idPrefix}-term-name`}
-              type="text"
-              value={configMeta.termName}
-              onChange={(e) => onUpdateConfigMeta({ ...configMeta, termName: e.target.value })}
-              placeholder="e.g., 2026-27 Final Examination (Jun 2027)"
-              className={inputCls}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Top Action Bar: Filter by Form + Add Exam + CSV Import/Export */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by form">
           <button
             type="button"
-            aria-pressed={formFilter === 'ALL'}
-            onClick={() => {
-              setFormFilter('ALL');
-              setCurrentPage(1);
-            }}
-            className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
-              formFilter === 'ALL'
-                ? 'bg-brand text-brand-on'
-                : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
-            }`}
+            aria-expanded={showSchoolMeta}
+            onClick={() => setShowSchoolMeta((v) => !v)}
+            className="btn-instrument inline-flex min-h-8 items-center gap-1 border border-secondary-btn-border bg-secondary-btn px-2.5 py-1 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
           >
-            All ({exams.length})
+            <Edit3 className="h-3 w-3" aria-hidden="true" />
+            {showSchoolMeta ? 'Hide Term Info' : 'Edit School / Term'}
           </button>
-          {availableForms.map((f) => {
-            const count = formCounts.get(f) ?? 0;
-            return (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={formFilter === f}
-                onClick={() => {
-                  setFormFilter(f);
-                  setCurrentPage(1);
-                }}
-                className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
-                  formFilter === f
-                    ? 'bg-brand text-brand-on'
-                    : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
-                }`}
+        </div>
+
+        {showSchoolMeta && (
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-edge-subtle pt-3">
+            <div>
+              <label
+                htmlFor={`${idPrefix}-school-name`}
+                className="block text-xs font-bold uppercase tracking-wider mb-1 text-ink-secondary"
               >
-                {f} ({count})
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-expanded={showAddForm}
-            onClick={() => {
-              setInlineEditId(null);
-              setEditing(createBlankExam(defaultType, formFilter !== 'ALL' ? formFilter : 'F1'));
-              setIsCustomTypeMode(false);
-              setFormError('');
-              setShowAddForm((v) => !v);
-              scrollEditorIntoView();
-            }}
-            data-testid="toggle-add-exam-btn"
-            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add Exam
-          </button>
-
-          <button
-            type="button"
-            aria-expanded={showCsvPanel}
-            onClick={() => setShowCsvPanel((v) => !v)}
-            data-testid="toggle-csv-panel-btn"
-            className={`btn-instrument inline-flex min-h-9 items-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer ${
-              showCsvPanel
-                ? 'bg-success text-success-on'
-                : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
-            }`}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
-            Excel / CSV Import
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Export Excel CSV
-          </button>
-        </div>
+                School Name
+              </label>
+              <input
+                id={`${idPrefix}-school-name`}
+                type="text"
+                value={configMeta.schoolName}
+                onChange={(e) => onUpdateConfigMeta({ ...configMeta, schoolName: e.target.value })}
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor={`${idPrefix}-term-name`}
+                className="block text-xs font-bold uppercase tracking-wider mb-1 text-ink-secondary"
+              >
+                Examination Term / Period Name
+              </label>
+              <input
+                id={`${idPrefix}-term-name`}
+                type="text"
+                value={configMeta.termName}
+                onChange={(e) => onUpdateConfigMeta({ ...configMeta, termName: e.target.value })}
+                placeholder="e.g., 2026-27 Final Examination (Jun 2027)"
+                className={inputCls}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Date Filter + Search Bar + Showing X of Y badge */}
-      <div className="space-y-2">
+      {/* Cohesive Filter & Action Toolbar (Form + Date + Search grouped together, Actions aligned right) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by form">
+            <button
+              type="button"
+              aria-pressed={formFilter === 'ALL'}
+              onClick={() => {
+                setFormFilter('ALL');
+                setCurrentPage(1);
+              }}
+              className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                formFilter === 'ALL'
+                  ? 'bg-brand text-brand-on'
+                  : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
+              }`}
+            >
+              All ({exams.length})
+            </button>
+            {availableForms.map((f) => {
+              const count = formCounts.get(f) ?? 0;
+              return (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={formFilter === f}
+                  onClick={() => {
+                    setFormFilter(f);
+                    setCurrentPage(1);
+                  }}
+                  className={`btn-instrument inline-flex min-h-9 items-center px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                    formFilter === f
+                      ? 'bg-brand text-brand-on'
+                      : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
+                  }`}
+                >
+                  {f} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showAddForm}
+              onClick={() => {
+                setInlineEditId(null);
+                setEditing(createBlankExam(defaultType, formFilter !== 'ALL' ? formFilter : 'F1'));
+                setIsCustomTypeMode(false);
+                setFormError('');
+                setShowAddForm((v) => !v);
+                scrollEditorIntoView();
+              }}
+              data-testid="toggle-add-exam-btn"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add Exam
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={showCsvPanel}
+              onClick={() => setShowCsvPanel((v) => !v)}
+              data-testid="toggle-csv-panel-btn"
+              className={`btn-instrument inline-flex min-h-9 items-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer ${
+                showCsvPanel
+                  ? 'bg-success text-success-on'
+                  : 'border border-secondary-btn-border bg-secondary-btn text-secondary-btn-text hover:bg-secondary-btn-hover'
+              }`}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              Excel / CSV Import
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 border border-secondary-btn-border bg-secondary-btn px-3 py-2 text-xs font-semibold text-secondary-btn-text hover:bg-secondary-btn-hover cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export Excel CSV
+            </button>
+          </div>
+        </div>
+
+        {/* Date Filter + Search Bar + Showing X of Y badge */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             <label htmlFor={`${idPrefix}-date-filter`} className="sr-only">
@@ -900,18 +926,19 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                 setCurrentPage(1);
               }}
               placeholder="Filter by subject, venue (e.g. Hall, IHC), or notes..."
-              className={`${inputCls} pl-9 ${searchQuery ? 'pr-11' : ''}`}
+              className={`${inputCls} pl-9 ${searchQuery ? 'pr-10' : ''}`}
             />
             {searchQuery && (
               <button
                 type="button"
+                data-inline-link=""
                 onClick={() => {
                   setSearchQuery('');
                   setCurrentPage(1);
                 }}
                 aria-label="Clear search"
                 title="Clear search"
-                className="btn-instrument absolute right-1 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
+                className="btn-instrument absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -934,6 +961,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
           {(formFilter !== 'ALL' || dateFilter !== 'ALL' || searchQuery.trim()) && (
             <button
               type="button"
+              data-inline-link=""
               onClick={() => {
                 setFormFilter('ALL');
                 setDateFilter('ALL');
@@ -964,6 +992,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                data-inline-link=""
                 onClick={() => {
                   setCsvText(SAMPLE_CSV);
                   setCsvFeedback(null);
@@ -1069,7 +1098,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               disabled={!csvText.trim()}
               onClick={() => handleCsvProcess(csvText)}
               data-testid="import-csv-btn"
-              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-success px-4 py-2 text-xs font-bold text-success-on hover:bg-success-hover disabled:opacity-40 cursor-pointer"
+              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-success px-4 py-2 text-xs font-bold text-success-on hover:bg-success-hover disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {replaceOnImport ? 'Replace Timetable from CSV' : 'Import Rows'}
@@ -1196,7 +1225,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
               <th scope="col" className="p-2 min-w-[116px]">
                 Language
               </th>
-              <th scope="col" className="p-2 text-right">
+              <th scope="col" className="p-2 pr-3 text-right">
                 Actions
               </th>
             </tr>
@@ -1256,7 +1285,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                         <div className="font-bold text-ink">{exam.form || '—'}</div>
                         <div className="text-xs text-ink-muted tabular-nums">
                           {exam.examDate ? formatWyhkDate(exam.examDate, true) : ''}
-                          {exam.examDay ? ` • ${exam.examDay}` : ''}
+                          {exam.examDay ? ` · ${exam.examDay}` : ''}
                         </div>
                       </td>
                       <td className="p-2.5 align-top whitespace-nowrap tabular-nums">
@@ -1348,7 +1377,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                             }}
                             aria-label={`Edit details for ${exam.subject}`}
                             title={isRowEditing ? 'Close inline editor' : 'Edit all details inline'}
-                            className={`btn-instrument inline-flex h-8 w-8 items-center justify-center cursor-pointer ${
+                            className={`btn-instrument inline-flex h-9 w-9 items-center justify-center cursor-pointer ${
                               isRowEditing
                                 ? 'bg-brand text-brand-on'
                                 : 'text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text'
@@ -1361,7 +1390,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                             onClick={() => handleDuplicate(exam)}
                             aria-label={`Duplicate ${exam.subject}`}
                             title="Duplicate row"
-                            className="btn-instrument inline-flex h-8 w-8 items-center justify-center text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text cursor-pointer"
+                            className="btn-instrument inline-flex h-9 w-9 items-center justify-center text-brand-text hover:bg-secondary-btn hover:text-secondary-btn-text cursor-pointer"
                           >
                             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1372,7 +1401,7 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                             }
                             aria-label={`Delete ${exam.subject}`}
                             title="Delete exam"
-                            className="btn-instrument inline-flex h-8 w-8 items-center justify-center text-danger-text hover:bg-status-crit-bg cursor-pointer"
+                            className="btn-instrument inline-flex h-9 w-9 items-center justify-center text-danger-text hover:bg-status-crit-bg cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -1382,7 +1411,9 @@ export const ExamsManagerTab = memo(function ExamsManagerTab({
                     {isRowEditing && (
                       <tr className="bg-surface-elevated">
                         <td colSpan={8} className="p-0">
-                          {renderExamEditorForm(true)}
+                          <div className="sticky left-0 max-w-[calc(100vw-3rem)]">
+                            {renderExamEditorForm(true)}
+                          </div>
                         </td>
                       </tr>
                     )}

@@ -138,21 +138,23 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
 
         <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge-subtle pt-1">
           {/* Option 1: Hosted School Web Server */}
-          <div className="space-y-2 pb-4 md:pb-0 md:pr-5">
-            <h3 className="text-xs font-bold text-brand-text">
-              Option 1 — School Intranet / Web Hosting (Recommended)
-            </h3>
-            <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
-              Edit the timetable in the <strong>Timetable &amp; Exams</strong> tab, click below to
-              download <code className="font-mono">exam-config.json</code>, and replace that single
-              file next to <code className="font-mono">index.html</code> on the school web server.
-              All exam-room laptops auto-detect updates on next open (and stay cached offline).
-            </p>
+          <div className="flex flex-col justify-between gap-3 pb-4 md:pb-0 md:pr-5">
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-brand-text">
+                Option 1 — School Intranet / Web Hosting (Recommended)
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
+                Edit the timetable in the <strong>Timetable &amp; Exams</strong> tab, click below to
+                download <code className="font-mono">exam-config.json</code>, and replace that single
+                file next to <code className="font-mono">index.html</code> on the school web server.
+                All exam-room laptops auto-detect updates on next open (and stay cached offline).
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleExportPublishedJson}
               data-testid="export-backup-btn"
-              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
+              className="btn-instrument self-start inline-flex min-h-9 items-center gap-1.5 bg-brand px-3.5 py-2 text-xs font-bold text-brand-on hover:bg-brand-hover cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export exam-config.json
@@ -160,20 +162,22 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
           </div>
 
           {/* Option 2: Zero-Server Offline HTML */}
-          <div className="space-y-2 pt-4 md:pt-0 md:pl-5">
-            <h3 className="text-xs font-bold text-success-text">
-              Option 2 — Pre-Configured Standalone Offline HTML (USB)
-            </h3>
-            <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
-              Packages the entire app + your latest edited timetable &amp; scripts into a single
-              self-contained <code className="font-mono">.html</code> file. Copy onto USB sticks and
-              double-click on any offline room laptop — no manual import needed.
-            </p>
+          <div className="flex flex-col justify-between gap-3 pt-4 md:pt-0 md:pl-5">
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold text-success-text">
+                Option 2 — Pre-Configured Standalone Offline HTML (USB)
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-muted max-w-prose">
+                Packages the entire app + your latest edited timetable &amp; scripts into a single
+                self-contained <code className="font-mono">.html</code> file. Copy onto USB sticks and
+                double-click on any offline room laptop — no manual import needed.
+              </p>
+            </div>
             <button
               type="button"
               onClick={handleExportPreconfiguredHtml}
               data-testid="export-offline-html-btn"
-              className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-success px-3.5 py-2 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
+              className="btn-instrument self-start inline-flex min-h-9 items-center gap-1.5 bg-success px-3.5 py-2 text-xs font-bold text-success-on hover:bg-success-hover cursor-pointer"
             >
               <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
               Download Pre-Configured Offline HTML
@@ -274,7 +278,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
             disabled={!nextPendingCue}
             onClick={onJumpToNextCue}
             data-testid="jump-next-cue-btn"
-            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-gold-btn px-3.5 py-2 text-xs font-bold text-gold-btn-text hover:bg-gold-btn-hover disabled:opacity-40 cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-gold-btn px-3.5 py-2 text-xs font-bold text-gold-btn-text hover:bg-gold-btn-hover disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             {nextPendingCue
@@ -287,7 +291,7 @@ export const RehearsalBackupTab = memo(function RehearsalBackupTab({
             disabled={!canTestNextAnnouncement}
             onClick={onTestNextAnnouncement}
             data-testid="test-next-announcement-btn"
-            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs font-bold text-brand-on disabled:opacity-40 cursor-pointer"
+            className="btn-instrument inline-flex min-h-9 items-center gap-1.5 bg-brand hover:bg-brand-hover px-3.5 py-2 text-xs font-bold text-brand-on disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
             Test Next Announcement

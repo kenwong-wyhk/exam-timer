@@ -220,21 +220,22 @@ function IndependentCountdownTile({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center ${
+      className={`grid h-full grid-rows-[minmax(1.75rem,auto)_1fr_auto] items-center justify-items-center ${
         projectorMode
-          ? `rounded-[10px] border px-4 py-[1.6vh] sm:px-6 ${
+          ? `grid-rows-[minmax(2.25rem,auto)_1fr_auto] rounded-frame border px-4 py-[1.4vh] sm:px-6 ${
               boardIndex === 1
                 ? 'border-board1-border bg-board1-tint'
                 : 'border-board2-border bg-board2-tint'
             }`
-          : 'px-4 py-2.5'
+          : 'px-4 py-3.5 sm:px-6 sm:py-4'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-center gap-2 mb-1.5 w-full">
+      <div className="flex flex-wrap items-center justify-center gap-2 w-full">
         <span
           className={`inline-flex items-center gap-2 font-semibold truncate max-w-full leading-normal py-0.5 ${
             projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
           } ${boardIndex === 1 ? 'text-board1-accent' : 'text-board2-accent'}`}
+          title={boardTitle}
         >
           <span
             aria-hidden="true"
@@ -248,7 +249,7 @@ function IndependentCountdownTile({
           <span
             role="status"
             aria-live="polite"
-            className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 ${
+            className={`rounded-tag border font-bold uppercase tracking-wide transition-colors duration-300 ${
               projectorMode
                 ? 'px-3 py-0.5 text-sm sm:text-base lg:text-lg'
                 : 'px-2 py-0.5 text-[11px]'
@@ -261,14 +262,14 @@ function IndependentCountdownTile({
 
       <div
         data-testid={`board-countdown-${boardIndex}`}
-        className={`tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 ${
+        className={`my-1 tabular-nums font-wyhk-display font-extrabold select-none transition-colors duration-300 ${
           projectorMode ? 'countdown-dual-col-projector' : 'countdown-dual-col'
         } ${countdownColor}`}
       >
         {formatCountdown(metrics.phaseRemainingMs)}
       </div>
 
-      <div className="mt-2.5 w-full">
+      <div className="mt-2 w-full">
         <ExamProgressBar
           percent={metrics.progressPercent}
           fillClass={progressFill}
@@ -342,7 +343,7 @@ function ExamBoardCard({
     return (
       <div
         className={`flex items-center justify-center p-6 text-sm h-full text-ink-muted ${
-          projectorMode ? 'rounded-[10px] border border-dashed border-edge bg-surface-muted/60' : ''
+          projectorMode ? 'rounded-frame border border-dashed border-edge bg-surface-muted/60' : ''
         }`}
       >
         {studentOnly
@@ -440,14 +441,16 @@ function ExamBoardCard({
     'w-full min-h-9 rounded-control border border-input-border bg-input px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-ink placeholder:text-ink-muted';
 
   const containerCls = projectorMode
-    ? `rounded-[10px] border ${
+    ? `rounded-frame border ${
         isDual
           ? boardIndex === 1
             ? 'border-board1-border bg-board1-tint px-[2vw] py-[1.8vh]'
             : 'border-board2-border bg-board2-tint px-[2vw] py-[1.8vh]'
           : 'border-edge bg-surface-muted px-[3vw] py-[2vh]'
       }`
-    : 'px-4 py-5 sm:px-6 sm:py-6';
+    : isDual
+      ? 'px-4 py-4 sm:px-6 sm:py-5'
+      : 'px-4 py-5 sm:px-6 sm:py-6';
 
   return (
     <div
@@ -588,7 +591,8 @@ function ExamBoardCard({
           </div>
         </form>
       ) : (
-        /* Clean Optically Centered Exam Details: Form, Subject, Start – End Time */
+        /* Clean Optically Centered Exam Details: Form, Subject, Start – End Time
+           Dual boards use a 3-track vertical grid so Form & Start–End align on matching datums across columns */
         <>
           {allowInlineEdit && (
             <button
@@ -597,18 +601,24 @@ function ExamBoardCard({
               data-testid={`quick-edit-board-${boardIndex}`}
               aria-label={`Edit Board ${boardIndex} exam info`}
               title="Edit exam info"
-              className="btn-instrument absolute top-2.5 right-2.5 inline-flex min-h-7 items-center gap-1 border border-transparent px-2 py-0.5 text-xs font-semibold text-ink-muted hover:border-edge-strong hover:bg-surface hover:text-ink cursor-pointer"
+              className="btn-instrument absolute top-2 right-2 inline-flex min-h-8 items-center gap-1 border border-transparent px-2 py-1 text-xs font-semibold text-ink-muted hover:border-edge-strong hover:bg-surface hover:text-ink cursor-pointer"
             >
               <Pencil className="h-3 w-3" aria-hidden="true" />
               <span>Edit</span>
             </button>
           )}
           <div
-            className={`w-full flex flex-col items-center justify-center ${
-              projectorMode ? 'gap-[1.3vh] min-h-0' : 'space-y-1.5 sm:space-y-2'
+            className={`w-full ${
+              projectorMode
+                ? isDual
+                  ? 'grid h-full grid-rows-[auto_1fr_auto] items-center justify-items-center gap-[1vh] min-h-0'
+                  : 'flex flex-col items-center justify-center gap-[1.3vh] min-h-0'
+                : isDual
+                  ? 'grid h-full grid-rows-[auto_1fr_auto] items-center justify-items-center gap-2 pt-4'
+                  : 'flex flex-col items-center justify-center space-y-1.5 sm:space-y-2'
             }`}
           >
-            <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-1">
+            <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5">
               <div
                 className={`font-wyhk-display font-bold tracking-tight ${formSizeClass} ${
                   isDual
@@ -634,39 +644,39 @@ function ExamBoardCard({
               </span>
             </div>
 
-          <div
-            className={`font-bold break-words text-ink ${
-              projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
-            } ${subjectSizeClass}`}
-            title={exam.subject}
-          >
-            {subjectLabel}
-          </div>
+            <div
+              className={`font-bold break-words text-ink ${
+                projectorMode ? 'pb-0.5' : 'leading-normal pb-0.5'
+              } ${subjectSizeClass}`}
+              title={exam.subject}
+            >
+              {subjectLabel}
+            </div>
 
-          <div
-            data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
-            className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 text-ink-secondary ${
-              projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
-            } ${timeSizeClass}`}
-          >
-            {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
-              <span
-                className={`font-sans font-semibold uppercase tracking-wider text-ink-muted ${
-                  projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
-                }`}
-              >
-                {isChinese ? '預定' : 'Scheduled'}
+            <div
+              data-testid={boardIndex === 2 ? 'end-time-display-2' : 'end-time-display'}
+              className={`tabular-nums font-wyhk-display font-bold flex flex-wrap items-baseline justify-center gap-x-2.5 text-ink-secondary ${
+                projectorMode ? 'pt-[0.3vh]' : 'pt-0.5'
+              } ${timeSizeClass}`}
+            >
+              {session.phase === 'IDLE' && metrics.displayStartTimeMs !== null && (
+                <span
+                  className={`font-sans font-semibold uppercase tracking-wider text-ink-muted ${
+                    projectorMode ? 'projector-label' : 'text-xs sm:text-sm'
+                  }`}
+                >
+                  {isChinese ? '預定' : 'Scheduled'}
+                </span>
+              )}
+              <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
+                {startText}
               </span>
-            )}
-            <span data-testid={boardIndex === 2 ? 'start-time-display-2' : 'start-time-display'}>
-              {startText}
-            </span>
-            <span aria-hidden="true" className="text-ink-muted">
-              –
-            </span>
-            <span className={endTimeColorClass}>{endText}</span>
+              <span aria-hidden="true" className="text-ink-muted">
+                –
+              </span>
+              <span className={endTimeColorClass}>{endText}</span>
+            </div>
           </div>
-        </div>
         </>
       )}
     </div>
@@ -767,7 +777,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
       className={`stage-surface relative overflow-hidden flex flex-col text-ink ${
         projectorMode
           ? 'h-screen h-dvh w-full px-[3vw] py-[2vh] gap-[2vh]'
-          : `instrument-frame flex-1 justify-between ${
+          : `cq-stage instrument-frame flex-1 justify-between ${
               anyFinished ? 'border-wyhk-red!' : ''
             }`
       }`}
@@ -796,7 +806,9 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
         className={
           projectorMode
             ? 'flex-1 basis-1/2 min-h-0 flex flex-col items-center justify-center w-full'
-            : 'flex-1 flex flex-col items-center justify-center w-full px-5 py-5 sm:px-8 sm:py-6'
+            : hasIndependentCountdowns
+              ? 'flex-1 flex flex-col w-full'
+              : 'flex-1 flex flex-col items-center justify-center w-full px-5 py-5 sm:px-8 sm:py-6'
         }
       >
         {projectorMode ? (
@@ -826,7 +838,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                       role="status"
                       aria-live="polite"
                       data-testid="status-pill"
-                      className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 px-3.5 py-0.5 projector-label ${statusPill.className}`}
+                      className={`rounded-tag border font-bold uppercase tracking-wide transition-colors duration-300 px-3.5 py-0.5 projector-label ${statusPill.className}`}
                     >
                       {statusPill.label}
                     </span>
@@ -853,9 +865,9 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
               </div>
             )}
 
-            {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES */}
+            {/* ROW 2B: DUAL INDEPENDENT REMAINING TIMES (stays 2-col down to 520px for 200% zoom safety) */}
             {hasIndependentCountdowns && exam && secondaryExam && secondarySession && (
-              <div className="grid grid-cols-1 md:grid-cols-2 w-full mt-[1.2vh] gap-[2vw]">
+              <div className="grid grid-cols-1 min-[520px]:grid-cols-2 items-stretch w-full mt-[1.2vh] gap-[2vw]">
                 <IndependentCountdownTile
                   exam={exam}
                   session={session}
@@ -880,8 +892,8 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
             {/* Precision Invigilator Chronometer Stage */}
             {!hasIndependentCountdowns ? (
               <div className="w-full">
-                <div className="grid grid-cols-1 sm:grid-cols-2 items-center gap-4 sm:gap-8 w-full">
-                  <div className="flex flex-col items-center justify-center text-center sm:border-r sm:border-edge sm:pr-8">
+                <div className="grid grid-cols-1 @[500px]:grid-cols-2 items-center gap-4 @[500px]:gap-8 w-full">
+                  <div className="flex flex-col items-center justify-center text-center @[500px]:border-r @[500px]:border-edge @[500px]:pr-8">
                     <div className="text-xs font-semibold uppercase tracking-[0.18em] mb-1.5 text-ink-muted">
                       {isChinese ? '現時時間' : 'Current Time'}
                     </div>
@@ -903,7 +915,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                           role="status"
                           aria-live="polite"
                           data-testid="status-pill"
-                          className={`rounded-[4px] border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
+                          className={`rounded-tag border font-bold uppercase tracking-wide transition-colors duration-300 px-2.5 py-0.5 text-xs ${statusPill.className}`}
                         >
                           {statusPill.label}
                         </span>
@@ -919,7 +931,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                   </div>
                 </div>
 
-                <div className="mt-6 w-full">
+                <div className="mt-5 w-full">
                   <ExamProgressBar
                     percent={metrics.progressPercent}
                     fillClass={progressFillClass}
@@ -932,7 +944,8 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 pb-3 mb-3 w-full border-b border-edge-subtle">
+                {/* Flush Top Wall-Clock Band + Edge-Aligned Dual Countdowns (vertical divider meets boards below) */}
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 px-5 py-3 w-full border-b border-edge-subtle bg-surface-muted/35">
                   <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
                     {isChinese ? '現時時間' : 'Current Time'}
                   </span>
@@ -945,7 +958,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                 </div>
 
                 {exam && secondaryExam && secondarySession && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 w-full divide-y md:divide-y-0 md:divide-x divide-edge-subtle">
+                  <div className="flex-1 grid grid-cols-1 @[520px]:grid-cols-2 items-stretch w-full divide-y @[520px]:divide-y-0 @[520px]:divide-x divide-edge">
                     <IndependentCountdownTile
                       exam={exam}
                       session={session}
@@ -976,11 +989,11 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
         className={
           projectorMode
             ? `flex-1 basis-1/2 min-h-0 grid w-full ${
-                dualMode ? 'grid-cols-1 md:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
+                dualMode ? 'grid-cols-1 min-[520px]:grid-cols-2 gap-[2vw]' : 'grid-cols-1'
               }`
             : `flex-1 grid border-t border-edge bg-surface-muted/55 ${
                 dualMode
-                  ? 'grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-edge'
+                  ? 'grid-cols-1 @[520px]:grid-cols-2 divide-y @[520px]:divide-y-0 @[520px]:divide-x divide-edge'
                   : 'grid-cols-1 w-full'
               }`
         }
@@ -1014,33 +1027,92 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
         )}
       </div>
 
-      {/* Non-overlapping Student-Facing Extension Confirmation Toast (anchored at bottom, never covers Current Time!) */}
-      {showExtensionBanner && extensionNotice && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="extension-notice-banner"
-          className={`pointer-events-none mx-auto max-w-4xl rounded-[6px] border border-status-success-border bg-status-success-bg px-4 py-2 text-center font-bold text-status-success-text ${
-            projectorMode
-              ? `absolute inset-x-[3vw] ${isAnnouncing ? 'bottom-[15vh]' : 'bottom-[2.5vh]'} z-20 text-base sm:text-xl lg:text-2xl`
-              : 'mx-4 mb-3 text-xs sm:text-sm'
-          }`}
-        >
-          {extensionNotice.message}
+      {/* Projector Mode Unified Overlay Stack (zero vertical overlap between extension toast and captions) */}
+      {projectorMode && (showExtensionBanner || isAnnouncing) && (
+        <div className="pointer-events-none absolute inset-x-[3vw] bottom-[2vh] z-20 flex flex-col items-center gap-2">
+          {showExtensionBanner && extensionNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="extension-notice-banner"
+              className="max-w-4xl rounded-control border border-status-success-border bg-status-success-bg px-4 py-2 text-center text-base sm:text-xl lg:text-2xl font-bold text-status-success-text"
+            >
+              {extensionNotice.message}
+            </div>
+          )}
+
+          {isAnnouncing && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="announcement-banner"
+              className="pointer-events-auto w-full rounded-frame border-2 border-status-info-border bg-status-info-bg px-6 py-3.5 sm:px-8 sm:py-4 text-ink"
+            >
+              <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Volume2
+                    aria-hidden="true"
+                    className={`h-5 w-5 shrink-0 text-gold-text ${
+                      announcement.isLingering || announcement.isPaused ? '' : 'animate-gentle-pulse'
+                    }`}
+                  />
+                  {announcement.targetSubject && (
+                    <span
+                      data-testid="announcement-target-badge"
+                      className="rounded-tag bg-gold-btn px-2.5 py-0.5 text-sm sm:text-base lg:text-lg font-extrabold uppercase tracking-wide text-gold-btn-text"
+                    >
+                      {isChinese
+                        ? `只適用於：${announcement.targetSubject}`
+                        : `FOR ${announcement.targetSubject} ONLY`}
+                    </span>
+                  )}
+                  <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-brand-text">
+                    {announcement.isChimePlaying
+                      ? isChinese
+                        ? '提示音'
+                        : 'Chime...'
+                      : studentOnly
+                        ? isChinese
+                          ? '試場宣布'
+                          : 'Announcement'
+                        : announcement.activeLabel || 'Announcement'}
+                  </span>
+                </div>
+
+                <p className="text-lg sm:text-2xl lg:text-3xl font-semibold leading-snug pb-0.5 line-clamp-2 text-ink">
+                  {announcement.isChimePlaying
+                    ? isChinese
+                      ? '考生請留意⋯⋯'
+                      : 'Attention candidates...'
+                    : announcement.currentSegmentText || announcement.displayText}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Live Announcement Banner (Overlays bottom cleanly in Projector Mode — zero layout jump!) */}
-      {isAnnouncing && (
+      {/* Console Mode Non-Shifting Floating Snackbar (never covers Current Time, End Time, or shifts controls) */}
+      {!projectorMode && showExtensionBanner && extensionNotice && (
+        <div className="pointer-events-none fixed bottom-3 inset-x-3 sm:left-auto sm:right-4 z-40 flex justify-center sm:justify-end">
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="extension-notice-banner"
+            className="max-w-md rounded-control border border-status-success-border bg-status-success-bg px-3.5 py-2 text-center sm:text-left text-xs font-bold leading-snug text-status-success-text shadow-lg"
+          >
+            {extensionNotice.message}
+          </div>
+        </div>
+      )}
+
+      {/* Console Mode Live Announcement Banner (anchored cleanly when captions toggled ON) */}
+      {!projectorMode && isAnnouncing && (
         <div
           role="status"
           aria-live="polite"
           data-testid="announcement-banner"
-          className={`${
-            projectorMode
-              ? 'absolute inset-x-[3vw] bottom-[2.5vh] z-20 rounded-[10px] border-2 px-6 py-4 sm:px-8 sm:py-5'
-              : 'mx-4 mb-4 rounded-control border px-5 py-3.5 sm:mx-6 sm:px-6 sm:py-4'
-          } border-status-info-border bg-status-info-bg text-ink`}
+          className="border-t border-status-info-border bg-status-info-bg px-4 py-3 sm:px-6 sm:py-3.5 text-ink"
         >
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1054,20 +1126,14 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
                 {announcement.targetSubject && (
                   <span
                     data-testid="announcement-target-badge"
-                    className={`rounded-[4px] bg-gold-btn px-2.5 py-0.5 font-extrabold uppercase tracking-wide text-gold-btn-text ${
-                      projectorMode ? 'text-sm sm:text-base lg:text-lg' : 'text-xs'
-                    }`}
+                    className="rounded-tag bg-gold-btn px-2.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-gold-btn-text"
                   >
                     {isChinese
                       ? `只適用於：${announcement.targetSubject}`
                       : `FOR ${announcement.targetSubject} ONLY`}
                   </span>
                 )}
-                <span
-                  className={`font-bold uppercase tracking-wider text-brand-text ${
-                    projectorMode ? 'text-sm sm:text-base' : 'text-xs sm:text-sm'
-                  }`}
-                >
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-brand-text">
                   {announcement.isChimePlaying
                     ? isChinese
                       ? '提示音'
@@ -1151,11 +1217,7 @@ export const ExamDisplayStage = memo(function ExamDisplayStage({
               )}
             </div>
 
-            <p
-              className={`font-semibold leading-relaxed pb-0.5 line-clamp-3 text-ink ${
-                projectorMode ? 'text-xl sm:text-2xl lg:text-3xl' : 'text-sm sm:text-lg'
-              }`}
-            >
+            <p className="text-sm sm:text-lg font-semibold leading-relaxed pb-0.5 line-clamp-3 text-ink">
               {announcement.isChimePlaying
                 ? isChinese
                   ? '考生請留意⋯⋯'
